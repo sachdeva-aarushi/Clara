@@ -144,7 +144,61 @@ Append-only audit trail for system, seed, and human reviewer actions.
 | `details` | `JSON` / `JSONB` | Not Null, Default `{}` | Structured metadata; no PII/secrets |
 | `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Append-only event timestamp |
 
-### 4.2 Idempotent Seed Entry Point
+### 4.2 Stage 1 Domain Tables (Prompt 2)
+
+#### `Role` (`roles`)
+
+Persists audited role metadata, verbatim original description, revised role brief, structured extraction, competency map, versioned rubric, and human approval state.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `title` | `String(200)` | Not Null | Role title (e.g., `"Senior Software Engineer"`) |
+| `role_family` | `String(120)` | Not Null | e.g., `"Engineering"` |
+| `seniority` | `String(80)` | Not Null | e.g., `"Senior (L5)"` |
+| `original_description` | `Text` | Not Null | Exact normalized source job description text |
+| `revised_description` | `Text` | Not Null | Proposed/approved revised role brief |
+| `extracted_data` | `JSON` / `JSONB` | Not Null | Responsibilities, essential/preferred requirements, skills, ambiguous wording, seniority assessment |
+| `competencies` | `JSON` / `JSONB` | Not Null | Observable competencies mapped to requirements |
+| `rubric` | `JSON` / `JSONB` | Not Null | Structured interview rubric (`version`, `summary`, `criteria`) |
+| `rubric_version` | `Integer` | Not Null, Default `1` | Increments when rubric or revised wording is updated on approval |
+| `status` | `String(40)` | Not Null, Default `"draft_audited"` | `"draft_audited"` or `"approved"` |
+| `approved_by` | `String(120)` | Nullable | Human reviewer identifier |
+| `approved_at` | `DateTime(timezone=True)` | Nullable | Approval UTC timestamp |
+| `approval_notes` | `Text` | Nullable | Optional reviewer notes |
+| `ai_provider` | `String(40)` | Not Null | `"groq"` |
+| `ai_model` | `String(120)` | Not Null | Model identifier used for audit |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+#### `Finding` (`findings`)
+
+Evidence-grounded findings across stages (`role_integrity` in Prompt 2; reused by Stages 2–3 in Prompts 3–4). Every finding must reference an exact verified excerpt and character span from the source text.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `role_id` | `UUID` | Foreign Key -> `roles.id`, Nullable, Indexed | Associated role (nullable for cross-stage reuse) |
+| `stage` | `String(40)` | Not Null, Indexed | `"role_integrity"` in Stage 1 |
+| `category` | `String(60)` | Not Null | `"vague"`, `"duplicated"`, `"inflated"`, `"weakly_justified"` |
+| `severity` | `String(20)` | Not Null | `"low"`, `"medium"`, `"high"` |
+| `source_type` | `String(60)` | Not Null | `"job_description"` in Stage 1 |
+| `source_record_id` | `String(120)` | Not Null, Indexed | Stringified role ID |
+| `excerpt` | `Text` | Not Null | Verbatim substring from `original_description` |
+| `char_start` | `Integer` | Not Null | 0-based inclusive start offset (`original_description[char_start:char_end] == excerpt`) |
+| `char_end` | `Integer` | Not Null | 0-based exclusive end offset |
+| `rationale` | `Text` | Not Null | Explanation of why the span was flagged |
+| `suggested_revision` | `Text` | Nullable | Proposed clearer, observable wording |
+| `review_status` | `String(40)` | Not Null, Default `"open"` | `"open"`, `"accepted"`, `"dismissed"`, `"needs_more_evidence"` |
+| `review_rationale` | `Text` | Nullable | Reviewer reason when acting on finding |
+| `reviewed_by` | `String(120)` | Nullable | Human reviewer identifier |
+| `reviewed_at` | `DateTime(timezone=True)` | Nullable | Review UTC timestamp |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+### 4.3 Idempotent Seed Entry Point
 
 - **Command (run from `backend/`):**
   ```bash
@@ -157,23 +211,96 @@ Append-only audit trail for system, seed, and human reviewer actions.
 
 ---
 
-## 5. Planned Route Surface (Reserved / Upcoming — Prompts 2–5)
+## 5. Implemented Stage 1 Endpoints (Prompt 2)
 
-The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented in the Prompt 1 foundation and will be specified with full request/response schemas as each stage is built.
+### 5.1 `POST /api/roles/audit`
 
-### Stage 1 — Role Integrity (Prompt 2)
-- `POST /api/roles/audit` — Ingest pasted or `.txt` uploaded job description + role metadata; extract requirements, flag vague/duplicated/inflated criteria with exact source spans, map to competencies, and generate rubric + revised brief.
-- `GET /api/roles/{role_id}` — Retrieve persisted role, extracted requirements, rubric version, and linked findings.
+Ingests a pasted or `.txt` uploaded job description along with role metadata, calls the Groq provider adapter (`AIProvider.generate_structured`) to extract structured criteria and draft findings/rubric, verifies every source excerpt and character span deterministically against `original_description`, and persists the `Role`, `Finding` rows, and an `AuditEvent(action="audited")`.
+
+- **Accepted Content-Types:**
+  - `application/json`: `{ "title", "role_family", "seniority", "job_description" }`
+  - `multipart/form-data`: form fields `title`, `role_family`, `seniority`, optional `job_description`, and optional `.txt` `file` (`text/plain` or `.txt`, UTF-8, `<= MAX_UPLOAD_MB` MB, non-empty). If both `file` and `job_description` are supplied, `file` takes precedence or returns `400 VALIDATION_ERROR` if invalid.
+- **Validation Rules:**
+  - `title`: 2–200 characters after trim.
+  - `role_family`: 2–120 characters after trim.
+  - `seniority`: 2–80 characters after trim.
+  - Normalized `job_description`: minimum 50 characters after trim; non-`.txt` uploads, binary/non-UTF-8 files, empty files, or oversized files return `400 VALIDATION_ERROR`.
+  - If `GROQ_API_KEY` is missing/placeholder or `AI_PROVIDER != "groq"`, returns `503 CONFIGURATION_ERROR` in the standard error envelope without fabricating AI output.
+  - If Groq output contains any finding whose `excerpt` cannot be grounded verbatim in `original_description`, returns `502 AI_PROVIDER_ERROR`.
+- **Response (`201 Created`):** `RoleDetailResponse`.
+
+### 5.2 `GET /api/roles`
+
+Lists audited/saved roles for Northstar Technologies ordered by `created_at DESC`.
+
+- **Response (`200 OK`):**
+  ```json
+  {
+    "items": [RoleSummary],
+    "total": 1
+  }
+  ```
+
+### 5.3 `GET /api/roles/{role_id}`
+
+Retrieves a persisted role with original + revised descriptions, extracted criteria, competency map, rubric version, findings, and audit events. Returns `404 NOT_FOUND` if `role_id` does not exist.
+
+- **Response (`200 OK`):** `RoleDetailResponse`.
+
+### 5.4 `POST /api/roles/{role_id}/approve`
+
+Human reviewer approval and save action.
+
+- **Request Body (`application/json`):**
+  ```json
+  {
+    "revised_description": "string",
+    "rubric": "RoleRubric | null",
+    "reviewer_name": "string",
+    "approval_notes": "string | null"
+  }
+  ```
+- **Behavior:**
+  - Persists edited `revised_description` (and optional edited `rubric`), sets `status = "approved"`, sets `approved_by`, `approved_at`, and `approval_notes`, increments `rubric_version` when the rubric or revised brief changed from the prior saved state (or on re-approval), and appends `AuditEvent(actor="reviewer:<reviewer_name>", entity_type="role", entity_id="<role_id>", action="approved")`.
+- **Response (`200 OK`):** `RoleDetailResponse`.
+
+### 5.5 `GET /api/findings` and `PATCH /api/findings/{finding_id}`
+
+- **`GET /api/findings`**
+  - Optional query parameters: `role_id` (UUID), `stage` (string), `review_status` (`open | accepted | dismissed | needs_more_evidence`), `severity` (`low | medium | high`).
+  - **Response (`200 OK`):** `{ "items": [FindingResponse], "total": int }`.
+- **`PATCH /api/findings/{finding_id}`**
+  - Request JSON: `{ "review_status": "accepted | dismissed | needs_more_evidence", "review_rationale": "string (min 3 chars)", "reviewed_by": "string (min 2 chars)" }`.
+  - Persists review decision and appends `AuditEvent(actor="reviewer:<reviewed_by>", entity_type="finding", entity_id="<finding_id>", action="reviewed")`.
+  - **Response (`200 OK`):** `FindingResponse`.
+
+### 5.6 Stage 1 Nested Schema Reference (`snake_case`)
+
+- **`EvidenceSpan` fields** (included on extracted items & findings): `excerpt: string`, `char_start: int`, `char_end: int` (`original_description[char_start:char_end] == excerpt`).
+- **`RoleExtractionData`**:
+  - `responsibilities`: `Array<{ text, excerpt, char_start, char_end }>`
+  - `requirements`: `Array<{ text, classification: "essential" | "preferred", justification_note, excerpt, char_start, char_end }>`
+  - `skills`: `Array<{ name, category: "technical" | "domain" | "collaboration" | "leadership", classification: "essential" | "preferred", excerpt, char_start, char_end }>`
+  - `ambiguous_wording`: `Array<{ phrase, reason, suggested_clarification, excerpt, char_start, char_end }>`
+  - `seniority_assessment`: `{ stated_seniority, observed_signals: string[], alignment: "aligned" | "inflated" | "under_specified" | "mixed", summary }`
+- **`CompetencyMapping`**: `{ key, name, description, mapped_requirements: string[], observable_signals: string[] }`
+- **`RoleRubric`**: `{ version: int, summary: string, criteria: Array<{ competency_key, competency_name, question_prompt, linked_requirements: string[], scoring_anchors: { level_1_below_bar, level_2_developing, level_3_meets_bar, level_4_exceeds_bar } }> }`
+- **`FindingResponse`**: `{ id, role_id, stage, category: "vague" | "duplicated" | "inflated" | "weakly_justified", severity: "low" | "medium" | "high", source_type, source_record_id, excerpt, char_start, char_end, rationale, suggested_revision, review_status: "open" | "accepted" | "dismissed" | "needs_more_evidence", review_rationale, reviewed_by, reviewed_at, created_at }`
+- **`AuditEventResponse`**: `{ id, actor, entity_type, entity_id, action, details, created_at }`
+- **`RoleSummary`**: `{ id, title, role_family, seniority, status: "draft_audited" | "approved", rubric_version, finding_count, open_finding_count, approved_by, approved_at, created_at, updated_at }`
+- **`RoleDetailResponse`**: extends `RoleSummary` with `organization_id`, `original_description`, `revised_description`, `ai_provider`, `ai_model`, `approval_notes`, `extracted_data`, `competencies`, `rubric`, `findings`, `audit_events`.
+
+---
+
+## 6. Planned Route Surface (Reserved / Upcoming — Prompts 3–5)
+
+The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented yet and will be specified with full schemas in Prompts 3–5.
 
 ### Stage 2 — Evaluation Integrity (Prompt 3)
 - `POST /api/interviews` — Create or load an interview record for a candidate and approved role rubric.
 - `POST /api/interviews/{interview_id}/transcribe` — MVP loads the verified reference transcript fallback (`TRANSCRIPTION_MODE=verified_transcript`; no live STT dependency).
 - `POST /api/interviews/{interview_id}/analyze` — Extract transcript evidence mapped to rubric questions and competencies.
 - `POST /api/evaluations/compare` — Compare interviewer feedback across candidates (e.g., Daniel vs. Maya) against shared rubric evidence and flag potential evaluation inconsistencies with paired source excerpts.
-
-### Cross-Stage Findings (Prompts 2–4)
-- `GET /api/findings` — List evidence-linked findings filtered by stage, entity, status, or severity.
-- `PATCH /api/findings/{finding_id}` — Record human review decision (`accepted`, `dismissed`, `needs_more_evidence`) with required rationale and append-only `AuditEvent`.
 
 ### Stage 3 — Decision Transparency (Prompt 4)
 - `POST /api/decision-records` — Compile role/rubric version, transcript evidence, human scores, interviewer comments, findings, and evidence-grounded rationale draft.
@@ -185,11 +312,11 @@ The routes below are **reserved** in accordance with `AGENT.md` Section 5. They 
 
 ---
 
-## 6. Environment Variable Contract
+## 7. Environment Variable Contract
 
 Secrets must remain server-side only and must never be committed to Git. `.env.example` files contain placeholders only.
 
-### 6.1 Backend (`backend/.env.example`)
+### 7.1 Backend (`backend/.env.example`)
 
 | Variable | Required | Default / Placeholder | Purpose |
 |---|---|---|---|
@@ -210,7 +337,7 @@ Secrets must remain server-side only and must never be committed to Git. `.env.e
 
 > **AI Stack Constraint:** Use **only** the official `groq` Python SDK and Groq configuration variables above. **Do NOT add Gemini packages or Gemini environment variables** (such as `google-genai`, `google-generativeai`, or `GEMINI_API_KEY`).
 
-### 6.2 Frontend (`frontend/.env.example`)
+### 7.2 Frontend (`frontend/.env.example`)
 
 | Variable | Required | Default / Placeholder | Purpose |
 |---|---|---|---|

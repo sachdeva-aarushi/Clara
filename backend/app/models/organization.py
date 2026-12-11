@@ -11,6 +11,8 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.audit_event import AuditEvent
+    from app.models.finding import Finding
+    from app.models.role import Role
 
 
 def _utc_now() -> datetime:
@@ -56,6 +58,14 @@ class Organization(Base):
     )
 
     audit_events: Mapped[list["AuditEvent"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    roles: Mapped[list["Role"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    findings: Mapped[list["Finding"]] = relationship(
         back_populates="organization",
         cascade="all, delete-orphan",
     )

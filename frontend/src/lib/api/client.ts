@@ -2,7 +2,13 @@ import { frontendEnv } from "@/lib/env";
 import type {
   ApiErrorDetails,
   ApiErrorEnvelope,
+  FindingResponse,
+  FindingReviewRequest,
   HealthResponse,
+  RoleApproveRequest,
+  RoleAuditRequest,
+  RoleDetailResponse,
+  RoleListResponse,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -147,4 +153,79 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
     cache: "no-store",
     signal,
   });
+}
+
+export async function listRoles(signal?: AbortSignal): Promise<RoleListResponse> {
+  return apiRequest<RoleListResponse>("/api/roles", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function getRole(
+  roleId: string,
+  signal?: AbortSignal
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(`/api/roles/${encodeURIComponent(roleId)}`, {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function auditRole(
+  payload: RoleAuditRequest
+): Promise<RoleDetailResponse> {
+  if (payload.file) {
+    const formData = new FormData();
+    formData.append("title", payload.title);
+    formData.append("role_family", payload.role_family);
+    formData.append("seniority", payload.seniority);
+    if (payload.job_description) {
+      formData.append("job_description", payload.job_description);
+    }
+    formData.append("file", payload.file);
+
+    return apiRequest<RoleDetailResponse>("/api/roles/audit", {
+      method: "POST",
+      body: formData,
+    });
+  }
+
+  return apiRequest<RoleDetailResponse>("/api/roles/audit", {
+    method: "POST",
+    body: JSON.stringify({
+      title: payload.title,
+      role_family: payload.role_family,
+      seniority: payload.seniority,
+      job_description: payload.job_description ?? "",
+    }),
+  });
+}
+
+export async function approveRole(
+  roleId: string,
+  payload: RoleApproveRequest
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(
+    `/api/roles/${encodeURIComponent(roleId)}/approve`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function reviewFinding(
+  findingId: string,
+  payload: FindingReviewRequest
+): Promise<FindingResponse> {
+  return apiRequest<FindingResponse>(
+    `/api/findings/${encodeURIComponent(findingId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
 }
