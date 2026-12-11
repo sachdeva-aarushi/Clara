@@ -1,0 +1,61 @@
+"""Organization ORM model representing the single-tenant enterprise workspace."""
+
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING
+import uuid
+
+from sqlalchemy import Boolean, DateTime, String, Uuid, func, text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.audit_event import AuditEvent
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Organization(Base):
+    """Enterprise tenant workspace (e.g., Northstar Technologies)."""
+
+    __tablename__ = "organizations"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(
+        String(120),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    industry: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now,
+        server_default=func.now(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now,
+        onupdate=_utc_now,
+        server_default=func.now(),
+    )
+
+    audit_events: Mapped[list["AuditEvent"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )

@@ -1,0 +1,35 @@
+"""FastAPI application factory and ASGI entrypoint."""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.router import api_router
+from app.core.config import Settings, get_settings
+from app.core.exceptions import register_exception_handlers
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the Clara FastAPI application instance."""
+    active_settings = settings or get_settings()
+
+    application = FastAPI(
+        title="Clara API",
+        description="AI Hiring-Integrity Agent backend API for Northstar Technologies.",
+        version=active_settings.app_version,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=active_settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(application)
+    application.include_router(api_router, prefix="/api")
+
+    return application
+
+
+app = create_app()

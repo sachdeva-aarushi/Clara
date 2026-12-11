@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --clara-bg: #F1F5F9;
+  --clara-surface: #FFFFFF;
+  --clara-surface-secondary: #F8FAFC;
+  --clara-text: #0F172A;
+  --clara-text-muted: #526987;
+  --clara-navy: #183B63;
+  --clara-navy-deep: #152F4D;
+  --clara-border: #CBD5E1;
+  --clara-teal: #0F766E;
+  --clara-success: #059669;
+  --clara-warning: #B45309;
+  --clara-critical: #BE123C;
+  --clara-font-serif: Georgia, "Times New Roman", serif;
+  --clara-font-sans: Inter, Arial, sans-serif;
+  --clara-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--clara-bg);
+  --color-foreground: var(--clara-text);
+  --color-surface: var(--clara-surface);
+  --color-surface-secondary: var(--clara-surface-secondary);
+  --color-muted: var(--clara-text-muted);
+  --color-navy: var(--clara-navy);
+  --color-navy-deep: var(--clara-navy-deep);
+  --color-border: var(--clara-border);
+  --color-teal: var(--clara-teal);
+  --color-success: var(--clara-success);
+  --color-warning: var(--clara-warning);
+  --color-critical: var(--clara-critical);
+  --font-serif: var(--clara-font-serif);
+  --font-sans: var(--clara-font-sans);
+  --font-mono: var(--clara-font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--clara-bg);
+  color: var(--clara-text);
+  font-family: var(--clara-font-sans);
+  -webkit-font-smoothing: antialiased;
 }
