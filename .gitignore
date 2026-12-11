@@ -1,0 +1,38 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+.next-cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test / coverage
+.coverage
+htmlcov/
+coverage/
+
+# Local uploads and generated files
+backend/uploads/
+backend/.data/
+```
