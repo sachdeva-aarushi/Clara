@@ -12,6 +12,8 @@ from app.services.ai.base import AIProvider
 TModel = TypeVar("TModel", bound=BaseModel)
 
 DEFAULT_GROQ_ROOT_URL = "https://api.groq.com"
+DEFAULT_STRUCTURED_MAX_TOKENS = 5000
+_STRIPPED_SCHEMA_KEYS = {"default", "title"}
 _GROQ_PLACEHOLDER_MARKERS = (
     "your_gro",
     "your_groq_api_key_here",
@@ -59,12 +61,27 @@ def _is_valid_api_key(api_key: str | None) -> bool:
     return not any(marker in lowered for marker in _GROQ_PLACEHOLDER_MARKERS)
 
 
-def _enforce_strict_object_schema(schema: Any) -> Any:
-    """Recursively set additionalProperties=False on JSON schema object nodes."""
+def _enforce_strict_object_schema(schema: Any, *, inside_properties_map: bool = False) -> Any:
+    """Normalize JSON schema for Groq strict structured outputs.
+
+    Groq strict ``json_schema`` requires every object node to set
+    ``additionalProperties: False`` and list every property key in ``required``.
+    Stripping redundant ``default`` and ``title`` metadata also trims prompt tokens.
+    """
     if isinstance(schema, dict):
-        updated = {k: _enforce_strict_object_schema(v) for k, v in schema.items()}
-        if updated.get("type") == "object" and "additionalProperties" not in updated:
+        updated: dict[str, Any] = {}
+        for key, value in schema.items():
+            if not inside_properties_map and key in _STRIPPED_SCHEMA_KEYS:
+                continue
+            updated[key] = _enforce_strict_object_schema(
+                value,
+                inside_properties_map=(not inside_properties_map and key == "properties"),
+            )
+        if not inside_properties_map and updated.get("type") == "object":
             updated["additionalProperties"] = False
+            props = updated.get("properties")
+            if isinstance(props, dict):
+                updated["required"] = list(props.keys())
         return updated
     if isinstance(schema, list):
         return [_enforce_strict_object_schema(item) for item in schema]
@@ -168,6 +185,7 @@ class GroqAIProvider(AIProvider):
                 {"role": "user", "content": user_prompt},
             ],
             "temperature": temperature,
+            "max_tokens": max_tokens if max_tokens is not None else DEFAULT_STRUCTURED_MAX_TOKENS,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
@@ -177,15 +195,25 @@ class GroqAIProvider(AIProvider):
                 },
             },
         }
-        if max_tokens is not None:
-            kwargs["max_tokens"] = max_tokens
+
+        if "gpt-oss" in self.model_name.lower():
+            kwargs["extra_body"] = {"reasoning_effort": "low"}
 
         try:
             response = client.chat.completions.create(**kwargs)
         except GroqError as exc:
+            status_code = getattr(exc, "status_code", None)
+            if status_code == 413 or "rate_limit_exceeded" in str(exc):
+                message = "Groq token or rate limit reached; please wait a moment and retry."
+            else:
+                message = f"Groq structured request failed: {exc.__class__.__name__}."
             raise AIProviderError(
-                f"Groq structured request failed: {exc.__class__.__name__}.",
-                details={"provider": self.provider_name, "model": self.model_name},
+                message,
+                details={
+                    "provider": self.provider_name,
+                    "model": self.model_name,
+                    "status_code": status_code,
+                },
             ) from exc
 
         raw_content = response.choices[0].message.content if response.choices else None
