@@ -2,20 +2,18 @@
 
 :root {
   color-scheme: light;
-  --clara-bg: #F1F5F9;
+  --clara-bg: #FFFFFF;
   --clara-surface: #FFFFFF;
-  --clara-surface-secondary: #F8FAFC;
-  --clara-text: #0F172A;
-  --clara-text-muted: #526987;
-  --clara-navy: #183B63;
-  --clara-navy-deep: #152F4D;
-  --clara-border: #CBD5E1;
-  --clara-teal: #0F766E;
-  --clara-success: #059669;
-  --clara-warning: #B45309;
-  --clara-critical: #BE123C;
-  --clara-font-serif: Georgia, "Times New Roman", serif;
-  --clara-font-sans: Inter, Arial, sans-serif;
+  --clara-surface-secondary: #F6F6F6;
+  --clara-text: #141414;
+  --clara-text-muted: #7A7A7A;
+  --clara-black: #141414;
+  --clara-orange: #EF6131;
+  --clara-border: #E7E7E7;
+  --clara-shadow-float: 0 10px 28px -10px rgba(20, 20, 20, 0.08), 0 2px 6px -1px rgba(20, 20, 20, 0.04);
+  --clara-shadow-hover: 0 14px 32px -10px rgba(20, 20, 20, 0.14), 0 4px 10px -2px rgba(20, 20, 20, 0.05);
+  --clara-font-serif: Roboto, "Helvetica Neue", Arial, sans-serif;
+  --clara-font-sans: Roboto, "Helvetica Neue", Arial, sans-serif;
   --clara-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -25,13 +23,9 @@
   --color-surface: var(--clara-surface);
   --color-surface-secondary: var(--clara-surface-secondary);
   --color-muted: var(--clara-text-muted);
-  --color-navy: var(--clara-navy);
-  --color-navy-deep: var(--clara-navy-deep);
+  --color-black-primary: var(--clara-black);
+  --color-orange-accent: var(--clara-orange);
   --color-border: var(--clara-border);
-  --color-teal: var(--clara-teal);
-  --color-success: var(--clara-success);
-  --color-warning: var(--clara-warning);
-  --color-critical: var(--clara-critical);
   --font-serif: var(--clara-font-serif);
   --font-sans: var(--clara-font-sans);
   --font-mono: var(--clara-font-mono);
@@ -45,11 +39,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.clara-card {
+  border-radius: 18px;
+  border: 1px solid var(--clara-border);
+  background-color: var(--clara-surface);
+  box-shadow: var(--clara-shadow-float);
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.clara-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--clara-shadow-hover);
+  border-color: var(--clara-black);
+}
+
 @media print {
   html,
   body {
     background-color: #ffffff !important;
-    color: #0f172a !important;
+    color: #141414 !important;
   }
 
   .no-print {

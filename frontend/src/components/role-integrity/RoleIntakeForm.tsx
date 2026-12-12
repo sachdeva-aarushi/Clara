@@ -132,14 +132,14 @@ export function RoleIntakeForm({
 
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs space-y-5"
+        className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-5"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#CBD5E1] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7E7E7] pb-4">
           <div>
-            <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+            <h2 className="font-sans text-lg font-normal text-[#141414]">
               New Job Description Audit
             </h2>
-            <p className="mt-1 text-xs text-[#526987]">
+            <p className="mt-1 text-xs text-[#7A7A7A]">
               Submit a pasted or .txt job description for Northstar Technologies.
               Every finding will link back to exact source wording.
             </p>
@@ -148,7 +148,7 @@ export function RoleIntakeForm({
             type="button"
             onClick={handleLoadSample}
             disabled={isSubmitting}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#183B63] transition-colors hover:border-[#183B63] hover:bg-[#FFFFFF] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1.5 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] hover:bg-[#FFFFFF] disabled:opacity-50"
           >
             <FileTextIcon className="h-3.5 w-3.5" />
             <span>Load Sample Northstar JD</span>
@@ -159,7 +159,7 @@ export function RoleIntakeForm({
           <div className="space-y-1.5">
             <label
               htmlFor="role-title"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Role Title
             </label>
@@ -170,7 +170,7 @@ export function RoleIntakeForm({
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Senior Software Engineer"
               disabled={isSubmitting}
-              className="w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#526987]/70 focus:border-[#183B63] focus:outline-none disabled:bg-[#F8FAFC]"
+              className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414] placeholder:text-[#7A7A7A]/70 focus:border-[#141414] focus:outline-none disabled:bg-[#F6F6F6]"
               required
             />
           </div>
@@ -178,7 +178,7 @@ export function RoleIntakeForm({
           <div className="space-y-1.5">
             <label
               htmlFor="role-family"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Role Family
             </label>
@@ -189,7 +189,7 @@ export function RoleIntakeForm({
               onChange={(e) => setRoleFamily(e.target.value)}
               placeholder="e.g., Engineering"
               disabled={isSubmitting}
-              className="w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#526987]/70 focus:border-[#183B63] focus:outline-none disabled:bg-[#F8FAFC]"
+              className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414] placeholder:text-[#7A7A7A]/70 focus:border-[#141414] focus:outline-none disabled:bg-[#F6F6F6]"
               required
             />
           </div>
@@ -197,7 +197,7 @@ export function RoleIntakeForm({
           <div className="space-y-1.5">
             <label
               htmlFor="role-seniority"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Stated Seniority
             </label>
@@ -208,7 +208,7 @@ export function RoleIntakeForm({
               onChange={(e) => setSeniority(e.target.value)}
               placeholder="e.g., Senior (L5)"
               disabled={isSubmitting}
-              className="w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#526987]/70 focus:border-[#183B63] focus:outline-none disabled:bg-[#F8FAFC]"
+              className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414] placeholder:text-[#7A7A7A]/70 focus:border-[#141414] focus:outline-none disabled:bg-[#F6F6F6]"
               required
             />
           </div>
@@ -218,25 +218,25 @@ export function RoleIntakeForm({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="role-jd-text"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Job Description Text
             </label>
             <div className="flex items-center gap-2">
               {selectedFile ? (
-                <span className="inline-flex items-center gap-2 rounded border border-[#0F766E]/30 bg-[#0F766E]/10 px-2 py-1 text-xs font-medium text-[#0F766E]">
+                <span className="inline-flex items-center gap-2 rounded border border-[#EF6131]/30 bg-[#EF6131]/10 px-2 py-1 text-xs font-medium text-[#EF6131]">
                   <span>Uploaded: {selectedFile.name}</span>
                   <button
                     type="button"
                     onClick={() => setSelectedFile(null)}
-                    className="underline hover:text-[#0F172A]"
+                    className="underline hover:text-[#141414]"
                   >
                     Clear
                   </button>
                 </span>
               ) : null}
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] transition-colors hover:border-[#183B63]">
-                <UploadIcon className="h-3.5 w-3.5 text-[#183B63]" />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-2.5 py-1 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414]">
+                <UploadIcon className="h-3.5 w-3.5 text-[#141414]" />
                 <span>Upload .txt</span>
                 <input
                   type="file"
@@ -261,18 +261,18 @@ export function RoleIntakeForm({
             }}
             placeholder="Paste the full job description here, or upload a UTF-8 .txt file..."
             disabled={isSubmitting}
-            className="w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-3 font-sans text-sm leading-6 text-[#0F172A] placeholder:text-[#526987]/70 focus:border-[#183B63] focus:outline-none disabled:bg-[#F8FAFC]"
+            className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 font-sans text-sm leading-6 text-[#141414] placeholder:text-[#7A7A7A]/70 focus:border-[#141414] focus:outline-none disabled:bg-[#F6F6F6]"
           />
-          <p className="text-xs text-[#526987]">
+          <p className="text-xs text-[#7A7A7A]">
             Synthetic demo workspace: do not submit confidential personal records.
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#CBD5E1] pt-4">
+        <div className="flex items-center justify-end gap-3 border-t border-[#E7E7E7] pt-4">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center justify-center rounded-md border border-[#183B63] bg-[#183B63] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#152F4D] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-md border border-[#141414] bg-[#141414] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#141414] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? "Running Role Audit..." : "Run Role Integrity Audit"}
           </button>

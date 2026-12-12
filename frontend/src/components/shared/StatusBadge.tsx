@@ -6,24 +6,30 @@ export type StatusVariant =
   | "warning"
   | "critical"
   | "navy"
-  | "neutral";
+  | "neutral"
+  | "orange"
+  | "black";
 
 const VARIANT_CLASSES: Record<StatusVariant, string> = {
-  ok: "border-[#059669]/30 bg-[#059669]/10 text-[#059669]",
-  teal: "border-[#0F766E]/30 bg-[#0F766E]/10 text-[#0F766E]",
-  warning: "border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]",
-  critical: "border-[#BE123C]/30 bg-[#BE123C]/10 text-[#BE123C]",
-  navy: "border-[#183B63]/25 bg-[#183B63]/8 text-[#183B63]",
-  neutral: "border-[#CBD5E1] bg-[#F8FAFC] text-[#526987]",
+  ok: "border-[#141414]/20 bg-[#F6F6F6] text-[#141414]",
+  teal: "border-[#E7E7E7] bg-[#F6F6F6] text-[#141414]",
+  warning: "border-[#EF6131]/35 bg-[#EF6131]/10 text-[#EF6131]",
+  critical: "border-[#EF6131] bg-[#EF6131] text-white",
+  navy: "border-[#141414] bg-[#141414] text-white",
+  black: "border-[#141414] bg-[#141414] text-white",
+  orange: "border-[#EF6131]/35 bg-[#EF6131]/10 text-[#EF6131]",
+  neutral: "border-[#E7E7E7] bg-[#F6F6F6] text-[#7A7A7A]",
 };
 
 const DOT_CLASSES: Record<StatusVariant, string> = {
-  ok: "bg-[#059669]",
-  teal: "bg-[#0F766E]",
-  warning: "bg-[#B45309]",
-  critical: "bg-[#BE123C]",
-  navy: "bg-[#183B63]",
-  neutral: "bg-[#526987]",
+  ok: "bg-[#141414]",
+  teal: "bg-[#EF6131]",
+  warning: "bg-[#EF6131]",
+  critical: "bg-white",
+  navy: "bg-[#EF6131]",
+  black: "bg-[#EF6131]",
+  orange: "bg-[#EF6131]",
+  neutral: "bg-[#7A7A7A]",
 };
 
 interface StatusBadgeProps {
@@ -41,12 +47,12 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium leading-5 ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5 ${VARIANT_CLASSES[variant]} ${className}`}
     >
       {showDot ? (
         <span
           aria-hidden="true"
-          className={`h-1.5 w-1.5 rounded-sm ${DOT_CLASSES[variant]}`}
+          className={`h-1.5 w-1.5 rounded-full ${DOT_CLASSES[variant]}`}
         />
       ) : null}
       <span>{label}</span>

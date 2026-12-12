@@ -38,13 +38,13 @@ export function WorkforceFilterBar({
   return (
     <section
       aria-label="Workforce analytics filters"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs space-y-3"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-3"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
         <div>
           <label
             htmlFor="wf-period"
-            className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+            className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
           >
             Period
           </label>
@@ -53,7 +53,7 @@ export function WorkforceFilterBar({
             value={period}
             onChange={(e) => onPeriodChange(e.target.value)}
             disabled={isLoading}
-            className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#0F172A]"
+            className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#141414]"
           >
             <option value="">All Periods</option>
             {available.periods.map((item) => (
@@ -67,7 +67,7 @@ export function WorkforceFilterBar({
         <div>
           <label
             htmlFor="wf-department"
-            className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+            className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
           >
             Department
           </label>
@@ -76,7 +76,7 @@ export function WorkforceFilterBar({
             value={department}
             onChange={(e) => onDepartmentChange(e.target.value)}
             disabled={isLoading}
-            className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#0F172A]"
+            className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#141414]"
           >
             <option value="">All Departments</option>
             {available.departments.map((item) => (
@@ -90,7 +90,7 @@ export function WorkforceFilterBar({
         <div>
           <label
             htmlFor="wf-job-family"
-            className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+            className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
           >
             Job Family
           </label>
@@ -99,7 +99,7 @@ export function WorkforceFilterBar({
             value={jobFamily}
             onChange={(e) => onJobFamilyChange(e.target.value)}
             disabled={isLoading}
-            className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#0F172A]"
+            className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#141414]"
           >
             <option value="">All Job Families</option>
             {available.job_families.map((item) => (
@@ -113,7 +113,7 @@ export function WorkforceFilterBar({
         <div>
           <label
             htmlFor="wf-level"
-            className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+            className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
           >
             Level
           </label>
@@ -122,7 +122,7 @@ export function WorkforceFilterBar({
             value={level}
             onChange={(e) => onLevelChange(e.target.value)}
             disabled={isLoading}
-            className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#0F172A]"
+            className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#141414]"
           >
             <option value="">All Levels</option>
             {available.levels.map((item) => (
@@ -136,7 +136,7 @@ export function WorkforceFilterBar({
         <div>
           <label
             htmlFor="wf-min-cohort"
-            className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+            className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
           >
             Min Cohort Size
           </label>
@@ -153,7 +153,7 @@ export function WorkforceFilterBar({
               );
             }}
             disabled={isLoading}
-            className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#0F172A]"
+            className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-2 text-sm text-[#141414]"
           />
         </div>
 
@@ -162,7 +162,7 @@ export function WorkforceFilterBar({
             type="button"
             onClick={onApply}
             disabled={isLoading}
-            className="flex-1 rounded-md border border-[#183B63] bg-[#183B63] px-3 py-2 text-xs font-medium text-white hover:bg-[#152F4D] disabled:opacity-50"
+            className="flex-1 rounded-md border border-[#141414] bg-[#141414] px-3 py-2 text-xs font-medium text-white hover:bg-[#141414] disabled:opacity-50"
           >
             Apply
           </button>
@@ -170,7 +170,7 @@ export function WorkforceFilterBar({
             type="button"
             onClick={onReset}
             disabled={isLoading}
-            className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#0F172A] hover:border-[#183B63] disabled:opacity-50"
+            className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs font-medium text-[#141414] hover:border-[#141414] disabled:opacity-50"
           >
             Reset
           </button>

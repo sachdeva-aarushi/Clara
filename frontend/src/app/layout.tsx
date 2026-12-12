@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full bg-[#F1F5F9] font-sans text-[#0F172A]">
+      <body className="min-h-full bg-[#FFFFFF] font-sans text-[#141414]">
         <AppShell>{children}</AppShell>
       </body>
     </html>

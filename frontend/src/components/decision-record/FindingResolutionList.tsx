@@ -83,17 +83,17 @@ export function FindingResolutionList({
   return (
     <section
       aria-labelledby="record-findings-heading"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs space-y-4"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] pb-3">
         <div>
           <h2
             id="record-findings-heading"
-            className="font-serif text-lg font-normal text-[#0F172A]"
+            className="font-sans text-lg font-normal text-[#141414]"
           >
             Linked Findings &amp; Human Review Resolutions
           </h2>
-          <p className="mt-0.5 text-xs text-[#526987]">
+          <p className="mt-0.5 text-xs text-[#7A7A7A]">
             All Stage 1 role findings and Stage 2 interview/comparison findings
             must be accepted or dismissed with a rationale before final sign-off.
           </p>
@@ -120,7 +120,7 @@ export function FindingResolutionList({
       ) : null}
 
       {allFindings.length === 0 ? (
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-sm text-[#526987]">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-sm text-[#7A7A7A]">
           No Stage 1 or Stage 2 findings are attached to this record.
         </div>
       ) : (
@@ -136,8 +136,8 @@ export function FindingResolutionList({
                 key={finding.id}
                 className={`rounded-md border p-4 space-y-3 ${
                   isUnresolved
-                    ? "border-[#B45309]/40 bg-[#F8FAFC]"
-                    : "border-[#CBD5E1] bg-[#FFFFFF]"
+                    ? "border-[#EF6131]/40 bg-[#F6F6F6]"
+                    : "border-[#E7E7E7] bg-[#FFFFFF]"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -167,33 +167,33 @@ export function FindingResolutionList({
                       setActiveFindingId(isEditing ? null : finding.id);
                       setReviewRationale(finding.review_rationale ?? "");
                     }}
-                    className="no-print rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#183B63] hover:border-[#183B63] print:hidden"
+                    className="no-print rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#141414] hover:border-[#141414] print:hidden"
                   >
                     {isEditing ? "Cancel" : "Record Resolution"}
                   </button>
                 </div>
 
-                <blockquote className="rounded border-l-2 border-[#183B63] bg-[#FFFFFF] px-3 py-2 text-xs text-[#0F172A]">
+                <blockquote className="rounded border-l-2 border-[#141414] bg-[#FFFFFF] px-3 py-2 text-xs text-[#141414]">
                   &ldquo;{finding.excerpt}&rdquo;
-                  <span className="ml-2 font-mono text-[11px] text-[#526987]">
+                  <span className="ml-2 font-mono text-[11px] text-[#7A7A7A]">
                     ({finding.source_type} chars {finding.char_start}–
                     {finding.char_end})
                   </span>
                 </blockquote>
 
-                <p className="text-sm text-[#0F172A]">{finding.rationale}</p>
+                <p className="text-sm text-[#141414]">{finding.rationale}</p>
 
                 {finding.paired_evidence && finding.paired_evidence.length > 0 ? (
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     {finding.paired_evidence.map((ref, idx) => (
                       <div
                         key={`${ref.source_record_id}-${idx}`}
-                        className="rounded border border-[#CBD5E1] bg-[#FFFFFF] p-2.5 text-xs"
+                        className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2.5 text-xs"
                       >
-                        <p className="font-semibold text-[#183B63]">
+                        <p className="font-semibold text-[#141414]">
                           {ref.label}
                         </p>
-                        <p className="mt-1 text-[#0F172A]">
+                        <p className="mt-1 text-[#141414]">
                           &ldquo;{ref.excerpt}&rdquo;
                         </p>
                       </div>
@@ -202,8 +202,8 @@ export function FindingResolutionList({
                 ) : null}
 
                 {finding.review_rationale ? (
-                  <div className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-xs text-[#526987]">
-                    <span className="font-semibold text-[#0F172A]">
+                  <div className="rounded border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-xs text-[#7A7A7A]">
+                    <span className="font-semibold text-[#141414]">
                       Resolution ({finding.reviewed_by ?? "Reviewer"}
                       {finding.reviewed_at
                         ? ` · ${new Date(finding.reviewed_at).toLocaleString()}`
@@ -215,12 +215,12 @@ export function FindingResolutionList({
                 ) : null}
 
                 {isEditing ? (
-                  <div className="no-print space-y-3 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-3 print:hidden">
+                  <div className="no-print space-y-3 rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 print:hidden">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
                         <label
                           htmlFor={`dr-reviewer-${finding.id}`}
-                          className="block text-xs font-medium text-[#526987]"
+                          className="block text-xs font-medium text-[#7A7A7A]"
                         >
                           Reviewer Name
                         </label>
@@ -229,13 +229,13 @@ export function FindingResolutionList({
                           type="text"
                           value={reviewerName}
                           onChange={(e) => setReviewerName(e.target.value)}
-                          className="mt-1 w-full rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]"
+                          className="mt-1 w-full rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]"
                         />
                       </div>
                       <div className="sm:col-span-2">
                         <label
                           htmlFor={`dr-rationale-${finding.id}`}
-                          className="block text-xs font-medium text-[#526987]"
+                          className="block text-xs font-medium text-[#7A7A7A]"
                         >
                           Required Reason
                         </label>
@@ -245,7 +245,7 @@ export function FindingResolutionList({
                           value={reviewRationale}
                           onChange={(e) => setReviewRationale(e.target.value)}
                           placeholder="State rationale for accepting, dismissing, or requesting more evidence"
-                          className="mt-1 w-full rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]"
+                          className="mt-1 w-full rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]"
                         />
                       </div>
                     </div>
@@ -256,7 +256,7 @@ export function FindingResolutionList({
                         onClick={() =>
                           void handleAction(finding.id, "accepted")
                         }
-                        className="rounded border border-[#059669] bg-[#059669] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                        className="rounded border border-[#141414] bg-[#141414] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
                       >
                         Accept
                       </button>
@@ -266,7 +266,7 @@ export function FindingResolutionList({
                         onClick={() =>
                           void handleAction(finding.id, "dismissed")
                         }
-                        className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#0F172A] hover:border-[#0F172A] disabled:opacity-50"
+                        className="rounded border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#141414] hover:border-[#141414] disabled:opacity-50"
                       >
                         Dismiss
                       </button>
@@ -276,7 +276,7 @@ export function FindingResolutionList({
                         onClick={() =>
                           void handleAction(finding.id, "needs_more_evidence")
                         }
-                        className="rounded border border-[#0F766E] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#0F766E]/10 disabled:opacity-50"
+                        className="rounded border border-[#EF6131] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#EF6131] hover:bg-[#EF6131]/10 disabled:opacity-50"
                       >
                         Needs More Evidence
                       </button>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SidebarNav } from "@/components/layout/SidebarNav";
+import { TalkToClaraWidget } from "@/components/layout/TalkToClaraWidget";
 import { TopBar } from "@/components/layout/TopBar";
 
 interface AppShellProps {
@@ -8,7 +9,7 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F1F5F9] text-[#0F172A] lg:flex-row print:block print:bg-[#FFFFFF]">
+    <div className="flex min-h-screen flex-col bg-[#F6F6F6] text-[#141414] lg:flex-row print:block print:bg-[#FFFFFF]">
       <SidebarNav />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
@@ -16,6 +17,7 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
         </main>
       </div>
+      <TalkToClaraWidget />
     </div>
   );
 }

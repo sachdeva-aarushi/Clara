@@ -270,6 +270,57 @@ export interface RoleDetailResponse extends RoleSummary {
   audit_events: AuditEventResponse[];
 }
 
+export type RoleManagementStatus =
+  | "Draft"
+  | "Published"
+  | "Approved"
+  | "Needs Review";
+
+export type RoleIntegrityStatus = "Clean" | "Needs Review" | "High Risk";
+export type RolePriorityLevel = "High" | "Medium" | "Standard";
+
+export interface RoleDraftSaveRequest {
+  revised_description: string;
+  saved_by: string;
+  notes?: string | null;
+}
+
+export interface RoleManagementItem {
+  role_id: string;
+  title: string;
+  department: string;
+  job_family: string;
+  seniority: string;
+  hiring_manager: string;
+  status: RoleManagementStatus;
+  raw_status: RoleStatus;
+  last_audited_at: string;
+  integrity_status: RoleIntegrityStatus;
+  priority: RolePriorityLevel;
+  priority_score: number;
+  priority_reasons: string[];
+  finding_count: number;
+  open_finding_count: number;
+  high_severity_count: number;
+  rubric_version: number;
+}
+
+export interface RoleWorkspaceSummary {
+  total_job_descriptions: number;
+  published_roles: number;
+  draft_roles: number;
+  roles_requiring_review: number;
+  high_priority_audits: number;
+  findings_by_severity: Record<string, number>;
+  findings_by_category: Record<string, number>;
+}
+
+export interface RoleWorkspaceResponse {
+  summary: RoleWorkspaceSummary;
+  roles: RoleManagementItem[];
+  priority_queue: RoleManagementItem[];
+}
+
 export interface RoleAuditRequest {
   title: string;
   role_family: string;
@@ -778,4 +829,267 @@ export interface WorkforceExplainResponse {
   min_cohort_size: number;
   ai_provider: string;
   ai_model: string;
+}
+
+// ---------------------------------------------------------------------------
+// Hiring Operations Overview Contracts
+// ---------------------------------------------------------------------------
+
+export interface OverviewKPIs {
+  active_requisitions: number;
+  open_positions: number;
+  total_candidates: number;
+  scheduled_interviews: number;
+  completed_interviews: number;
+  open_integrity_findings: number;
+}
+
+export interface ActiveRequisitionItem {
+  role_id: string;
+  position: string;
+  department: string;
+  seniority: string;
+  hiring_manager: string;
+  openings: number;
+  candidates_count: number;
+  stage: string;
+  priority: "High" | "Medium" | "Standard";
+  role_status: string;
+  open_findings_count: number;
+  updated_at: string;
+}
+
+export interface CandidateActivityItem {
+  candidate_id: string;
+  candidate_code: string;
+  display_name: string;
+  role_id: string;
+  applied_position: string;
+  department: string;
+  application_stage: string;
+  activity_summary: string;
+  last_activity_at: string;
+}
+
+export interface UpcomingInterviewItem {
+  interview_id: string;
+  candidate_id: string;
+  candidate_name: string;
+  role_id: string;
+  position: string;
+  department: string;
+  interviewer: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  timestamp: string;
+  status: "scheduled" | "transcribed" | "analyzed";
+  action_href: string;
+}
+
+export interface IntegrityAlertItem {
+  finding_id: string;
+  stage: string;
+  stage_label: string;
+  category: string;
+  severity: "low" | "medium" | "high";
+  description: string;
+  review_status: string;
+  created_at: string;
+  target_href: string;
+}
+
+export interface RecentActivityItem {
+  event_id: string;
+  category:
+    | "jd_audit"
+    | "interview"
+    | "finding_review"
+    | "decision_record"
+    | "workspace";
+  title: string;
+  description: string;
+  actor: string;
+  timestamp: string;
+  target_href: string;
+}
+
+export interface FunnelStageSummary {
+  stage_key: string;
+  label: string;
+  count: number;
+  conversion_rate_pct: number | null;
+}
+
+export interface AggregateDemographicSummary {
+  group: string;
+  count: number | null;
+  share_pct: number | null;
+  suppressed: boolean;
+  suppression_reason: string | null;
+}
+
+export interface OverviewAggregateComposition {
+  snapshot_period: string | null;
+  total_funnel_records: number;
+  demographic_coverage_pct: number;
+  min_cohort_size: number;
+  funnel_stages: FunnelStageSummary[];
+  demographic_groups: AggregateDemographicSummary[];
+  privacy_notice: string;
+}
+
+export interface HiringOperationsOverviewResponse {
+  organization_name: string;
+  is_demo: boolean;
+  departments: string[];
+  stages: string[];
+  kpis: OverviewKPIs;
+  active_recruitment: ActiveRequisitionItem[];
+  candidate_activity: CandidateActivityItem[];
+  interviews: UpcomingInterviewItem[];
+  integrity_monitoring: IntegrityAlertItem[];
+  recent_activity: RecentActivityItem[];
+  aggregate_composition: OverviewAggregateComposition;
+}
+
+// ---------------------------------------------------------------------------
+// Workforce Intelligence Extension Contracts
+// ---------------------------------------------------------------------------
+
+export interface BaseVsBonusGroupMetric {
+  demographic_group: string;
+  headcount: number;
+  comp_sample_count: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  mean_base_salary: number | null;
+  median_base_salary: number | null;
+  mean_bonus: number | null;
+  median_bonus: number | null;
+  mean_total_compensation: number | null;
+  bonus_share_pct: number | null;
+}
+
+export interface DimensionGroupRepresentation {
+  demographic_group: string;
+  headcount: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  share_pct: number | null;
+}
+
+export interface DimensionRepresentationRow {
+  dimension_value: string;
+  total_headcount: number;
+  reported_headcount: number;
+  undisclosed_count: number;
+  groups: DimensionGroupRepresentation[];
+}
+
+export interface ManagementVsExecutiveRow {
+  tier_key: "individual_contributor" | "management" | "executive";
+  tier_label: string;
+  levels_included: string[];
+  total_headcount: number;
+  reported_headcount: number;
+  groups: DimensionGroupRepresentation[];
+}
+
+export type WorkforceFindingCategory =
+  | "compensation_difference"
+  | "leadership_underrepresentation"
+  | "promotion_disparity"
+  | "hiring_conversion_difference"
+  | "unusual_pattern";
+
+export type WorkforceSectionTab =
+  | "overview"
+  | "compensation"
+  | "representation"
+  | "leadership"
+  | "hiring"
+  | "findings";
+
+export interface WorkforceIntelligenceFinding {
+  id: string;
+  category: WorkforceFindingCategory;
+  title: string;
+  severity: "high" | "medium" | "low";
+  affected_cohort: string;
+  sample_size: number;
+  metric_value: string;
+  evidence: string[];
+  recommended_investigation: string;
+  section_tab: Exclude<WorkforceSectionTab, "findings">;
+}
+
+export interface WorkforceIntelligenceResponse {
+  is_synthetic: boolean;
+  synthetic_notice: string;
+  descriptive_disclaimer: string;
+  min_cohort_size: number;
+  base_vs_bonus: BaseVsBonusGroupMetric[];
+  department_representation: DimensionRepresentationRow[];
+  job_family_representation: DimensionRepresentationRow[];
+  management_vs_executive: ManagementVsExecutiveRow[];
+  findings: WorkforceIntelligenceFinding[];
+  finding_counts_by_severity: Record<string, number>;
+}
+
+// ---------------------------------------------------------------------------
+// Talk to Clara & Notifications Contracts
+// ---------------------------------------------------------------------------
+
+export type PageContextType =
+  | "overview"
+  | "role_integrity"
+  | "evaluation_integrity"
+  | "decision_records"
+  | "workforce_equity";
+
+export interface AssistantChatRequest {
+  question: string;
+  page_context: PageContextType;
+  record_id?: string | null;
+  record_type?: "role" | "interview" | "decision_record" | "finding" | null;
+}
+
+export interface AssistantCitation {
+  source_type: string;
+  record_id: string;
+  label: string;
+  excerpt: string;
+}
+
+export interface AssistantChatResponse {
+  answer: string;
+  citations: AssistantCitation[];
+  page_context: PageContextType;
+  ai_provider: string;
+  ai_model: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  category:
+    | "evaluation_inconsistency"
+    | "pending_interview_review"
+    | "jd_attention"
+    | "compensation_anomaly"
+    | "leadership_representation";
+  severity: "high" | "medium" | "low";
+  title: string;
+  description: string;
+  record_type: string;
+  record_id: string;
+  target_href: string;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  high_count: number;
 }

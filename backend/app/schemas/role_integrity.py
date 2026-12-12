@@ -326,3 +326,66 @@ class RoleDetailResponse(RoleSummary):
     rubric: RoleRubric
     findings: list[FindingResponse]
     audit_events: list[AuditEventResponse]
+
+
+RoleManagementStatus = Literal["Draft", "Published", "Approved", "Needs Review"]
+RoleIntegrityStatus = Literal["Clean", "Needs Review", "High Risk"]
+RolePriorityLevel = Literal["High", "Medium", "Standard"]
+
+
+class RoleDraftSaveRequest(BaseModel):
+    revised_description: str = Field(min_length=30, max_length=50000)
+    saved_by: str = Field(default="HR Reviewer", min_length=2, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("revised_description", "saved_by")
+    @classmethod
+    def _strip_non_empty(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank.")
+        return cleaned
+
+    @field_validator("notes")
+    @classmethod
+    def _strip_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class RoleManagementItem(BaseModel):
+    role_id: uuid.UUID
+    title: str
+    department: str
+    job_family: str
+    seniority: str
+    hiring_manager: str
+    status: RoleManagementStatus
+    raw_status: RoleStatus
+    last_audited_at: datetime
+    integrity_status: RoleIntegrityStatus
+    priority: RolePriorityLevel
+    priority_score: int
+    priority_reasons: list[str]
+    finding_count: int
+    open_finding_count: int
+    high_severity_count: int
+    rubric_version: int
+
+
+class RoleWorkspaceSummary(BaseModel):
+    total_job_descriptions: int
+    published_roles: int
+    draft_roles: int
+    roles_requiring_review: int
+    high_priority_audits: int
+    findings_by_severity: dict[str, int]
+    findings_by_category: dict[str, int]
+
+
+class RoleWorkspaceResponse(BaseModel):
+    summary: RoleWorkspaceSummary
+    roles: list[RoleManagementItem]
+    priority_queue: list[RoleManagementItem]

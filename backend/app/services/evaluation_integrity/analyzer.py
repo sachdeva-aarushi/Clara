@@ -2,9 +2,12 @@
 
 from collections.abc import Callable
 from datetime import datetime, timezone
+from pathlib import Path
 import re
 from typing import Any
 import uuid
+
+from fastapi import UploadFile
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
@@ -917,3 +920,106 @@ def compare_evaluations(
     )
     assert persisted is not None
     return _serialize_comparison(persisted)
+
+
+_ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a"}
+_ALLOWED_AUDIO_CONTENT_TYPES = {
+    "",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+    "audio/mp4",
+    "audio/x-m4a",
+    "audio/m4a",
+    "application/octet-stream",
+}
+_AUDIO_UPLOAD_DIR = Path(__file__).resolve().parents[3] / "uploads" / "audio"
+
+
+async def upload_interview_audio(
+    session: Session,
+    *,
+    interview_id: uuid.UUID,
+    file: UploadFile,
+    max_upload_mb: int,
+) -> InterviewDetailResponse:
+    """Validate and store an uploaded MP3/WAV/M4A interview recording safely."""
+    interview = _load_interview(session, interview_id)
+    filename = (file.filename or "").strip()
+    ext = Path(filename).suffix.lower() if filename else ""
+    if ext not in _ALLOWED_AUDIO_EXTENSIONS:
+        raise ValidationError(
+            "Only MP3, WAV, and M4A interview recordings are supported.",
+            details={"filename": filename or None},
+        )
+
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+    if content_type not in _ALLOWED_AUDIO_CONTENT_TYPES:
+        raise ValidationError(
+            "Uploaded audio file has an unsupported content type.",
+            details={"content_type": file.content_type},
+        )
+
+    max_bytes = max(1, max_upload_mb) * 1024 * 1024
+    try:
+        raw_bytes = await file.read(max_bytes + 1)
+    finally:
+        await file.close()
+
+    if not raw_bytes:
+        raise ValidationError("Uploaded audio file is empty.")
+    if len(raw_bytes) > max_bytes:
+        raise ValidationError(
+            f"Uploaded audio file exceeds the {max_upload_mb} MB limit.",
+            details={"max_upload_mb": max_upload_mb},
+        )
+
+    _AUDIO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    # Remove any prior extension for this interview_id
+    for old_ext in _ALLOWED_AUDIO_EXTENSIONS:
+        candidate_path = _AUDIO_UPLOAD_DIR / f"{interview.id}{old_ext}"
+        if candidate_path.exists():
+            candidate_path.unlink()
+
+    target_path = _AUDIO_UPLOAD_DIR / f"{interview.id}{ext}"
+    target_path.write_bytes(raw_bytes)
+
+    interview.audio_url = f"/api/interviews/{interview.id}/audio-file"
+    session.add(
+        AuditEvent(
+            organization_id=interview.organization_id,
+            actor="reviewer:hr_upload",
+            entity_type="interview",
+            entity_id=str(interview.id),
+            action="audio_uploaded",
+            details={
+                "extension": ext,
+                "size_bytes": len(raw_bytes),
+            },
+        )
+    )
+    session.commit()
+    return _serialize_interview(_load_interview(session, interview.id))
+
+
+def resolve_interview_audio_file(
+    session: Session,
+    *,
+    interview_id: uuid.UUID,
+) -> tuple[Path, str]:
+    """Locate locally uploaded audio file for streaming playback."""
+    _load_interview(session, interview_id)
+    for ext, mime in (
+        (".mp3", "audio/mpeg"),
+        (".wav", "audio/wav"),
+        (".m4a", "audio/mp4"),
+    ):
+        candidate_path = _AUDIO_UPLOAD_DIR / f"{interview_id}{ext}"
+        if candidate_path.exists():
+            return candidate_path, mime
+    raise NotFoundError(
+        "No uploaded audio file found for this interview.",
+        details={"interview_id": str(interview_id)},
+    )

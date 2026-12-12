@@ -20,6 +20,7 @@ import {
   reviewFinding,
   transcribeInterview,
   updateInterviewTranscript,
+  uploadInterviewAudio,
 } from "@/lib/api/client";
 import type {
   EvaluationComparisonResponse,
@@ -29,6 +30,8 @@ import type {
 } from "@/types/api";
 import { CandidateInterviewCard } from "./CandidateInterviewCard";
 import { ComparisonPanel } from "./ComparisonPanel";
+import { EvaluationOverviewCards } from "./EvaluationOverviewCards";
+import { InterviewManagementTable } from "./InterviewManagementTable";
 
 interface WorkspaceErrorState {
   code?: string;
@@ -208,6 +211,11 @@ export function EvaluationIntegrityWorkspace() {
     return updated;
   }
 
+  async function handleUploadAudio(interviewId: string, file: File) {
+    const updated = await uploadInterviewAudio(interviewId, file);
+    replaceInterview(updated);
+  }
+
   const [primaryInterview, secondaryInterview] =
     selectCandidatePair(interviews);
 
@@ -281,23 +289,23 @@ export function EvaluationIntegrityWorkspace() {
       {/* Workspace Controls & Synthetic Demo Banner */}
       <section
         aria-label="Evaluation Integrity Controls"
-        className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs"
+        className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)]"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
                 Northstar Technologies · Candidate Pair Workspace
               </h2>
               <StatusBadge variant="neutral" label="Synthetic Demo Data" />
               {primaryInterview ? (
                 <StatusBadge
-                  variant="navy"
+                  variant="black"
                   label={`${primaryInterview.role_title} (Rubric v${primaryInterview.rubric_version})`}
                 />
               ) : null}
             </div>
-            <p className="text-xs text-[#526987]">
+            <p className="text-xs text-[#7A7A7A]">
               Synthetic demo candidates, interviews, and evaluator notes only.
               Protected demographic attributes are excluded from candidate
               evaluation.
@@ -309,7 +317,7 @@ export function EvaluationIntegrityWorkspace() {
               type="button"
               disabled={isLoading || isLoadingHeroDemo}
               onClick={() => void refreshWorkspace()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#0F172A] transition-colors hover:border-[#183B63] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414] disabled:opacity-50"
             >
               <RefreshCwIcon className="h-3.5 w-3.5" />
               <span>Refresh</span>
@@ -318,7 +326,7 @@ export function EvaluationIntegrityWorkspace() {
               type="button"
               disabled={isLoadingHeroDemo}
               onClick={() => void handleLoadHeroDemo()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#183B63] bg-[#183B63] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#152F4D] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131] disabled:opacity-50"
             >
               <span>
                 {isLoadingHeroDemo
@@ -360,11 +368,22 @@ export function EvaluationIntegrityWorkspace() {
         />
       ) : (
         <>
+          <EvaluationOverviewCards
+            interviews={interviews}
+            comparisons={comparisons}
+          />
+
+          <InterviewManagementTable
+            interviews={interviews}
+            onUploadAudio={handleUploadAudio}
+          />
+
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             {primaryInterview ? (
               <CandidateInterviewCard
                 key={`${primaryInterview.id}:${heroDemoRevision}`}
                 interview={primaryInterview}
+                accentTheme="black"
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   primaryInterview.id
                 )}
@@ -378,6 +397,7 @@ export function EvaluationIntegrityWorkspace() {
               <CandidateInterviewCard
                 key={`${secondaryInterview.id}:${heroDemoRevision}`}
                 interview={secondaryInterview}
+                accentTheme="orange"
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   secondaryInterview.id
                 )}
@@ -399,10 +419,10 @@ export function EvaluationIntegrityWorkspace() {
               onReviewFinding={handleReviewFinding}
             />
           ) : (
-            <div className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 text-xs text-[#526987]">
+            <div className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-4 text-xs text-[#7A7A7A]">
               At least two candidate interviews for the same role are required
               to run cross-candidate evaluation comparison. Click{" "}
-              <span className="font-medium text-[#0F172A]">
+              <span className="font-medium text-[#141414]">
                 Load Hero Scenario (Daniel vs. Maya)
               </span>{" "}
               above to load a paired candidate set.

@@ -1,15 +1,15 @@
-import { RoleIntegrityWorkspace } from "@/components/role-integrity";
 import { PageHeader, StatusBadge } from "@/components/shared";
+import { RoleIntegrityWorkspace } from "@/components/role-integrity";
 
 export default function RoleIntegrityPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        stageLabel="Stage 1 — Before Recruitment"
-        stageVariant="navy"
+        stageLabel="Stage 1 — Job Description Intelligence"
+        stageVariant="black"
         title="Role Integrity"
-        subtitle="Audit job descriptions for vague, duplicated, inflated, or weakly justified criteria, map requirements to observable competencies, and approve a structured rubric."
-        actions={<StatusBadge variant="teal" label="Stage 1 Active" showDot />}
+        subtitle="Prioritize, audit, revise, and approve job descriptions with evidence-linked explanations and structured competency rubrics."
+        actions={<StatusBadge variant="orange" label="Stage 1 Active" showDot />}
       />
 
       <RoleIntegrityWorkspace />

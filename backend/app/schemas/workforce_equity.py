@@ -1,5 +1,7 @@
 """Pydantic schemas for Workforce Equity Intelligence (deterministic analytics & narrative summary)."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 # ---------------------------------------------------------------------------
@@ -242,3 +244,87 @@ class WorkforceExplainResponse(BaseModel):
     min_cohort_size: int
     ai_provider: str
     ai_model: str
+
+
+# ---------------------------------------------------------------------------
+# Workforce Intelligence Extension Schemas (Base vs Bonus, Slice Rep, Findings)
+# ---------------------------------------------------------------------------
+
+
+class BaseVsBonusGroupMetric(BaseModel):
+    demographic_group: str
+    headcount: int
+    comp_sample_count: int
+    is_suppressed: bool
+    small_cohort_warning: bool
+    suppression_reason: str | None = None
+    mean_base_salary: float | None = None
+    median_base_salary: float | None = None
+    mean_bonus: float | None = None
+    median_bonus: float | None = None
+    mean_total_compensation: float | None = None
+    bonus_share_pct: float | None = None
+
+
+class DimensionGroupRepresentation(BaseModel):
+    demographic_group: str
+    headcount: int
+    is_suppressed: bool
+    small_cohort_warning: bool
+    suppression_reason: str | None = None
+    share_pct: float | None = None
+
+
+class DimensionRepresentationRow(BaseModel):
+    dimension_value: str
+    total_headcount: int
+    reported_headcount: int
+    undisclosed_count: int
+    groups: list[DimensionGroupRepresentation]
+
+
+class ManagementVsExecutiveRow(BaseModel):
+    tier_key: Literal["individual_contributor", "management", "executive"]
+    tier_label: str
+    levels_included: list[str]
+    total_headcount: int
+    reported_headcount: int
+    groups: list[DimensionGroupRepresentation]
+
+
+class WorkforceIntelligenceFinding(BaseModel):
+    id: str
+    category: Literal[
+        "compensation_difference",
+        "leadership_underrepresentation",
+        "promotion_disparity",
+        "hiring_conversion_difference",
+        "unusual_pattern",
+    ]
+    title: str
+    severity: Literal["high", "medium", "low"]
+    affected_cohort: str
+    sample_size: int
+    metric_value: str
+    evidence: list[str]
+    recommended_investigation: str
+    section_tab: Literal[
+        "overview",
+        "compensation",
+        "representation",
+        "leadership",
+        "hiring",
+    ]
+
+
+class WorkforceIntelligenceResponse(BaseModel):
+    is_synthetic: bool = True
+    synthetic_notice: str
+    descriptive_disclaimer: str
+    min_cohort_size: int
+    base_vs_bonus: list[BaseVsBonusGroupMetric]
+    department_representation: list[DimensionRepresentationRow]
+    job_family_representation: list[DimensionRepresentationRow]
+    management_vs_executive: list[ManagementVsExecutiveRow]
+    findings: list[WorkforceIntelligenceFinding]
+    finding_counts_by_severity: dict[str, int]

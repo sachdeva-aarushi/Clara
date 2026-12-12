@@ -20,6 +20,7 @@ import { DemoAudioPlayer } from "./DemoAudioPlayer";
 
 interface CandidateInterviewCardProps {
   interview: InterviewDetailResponse;
+  accentTheme?: "black" | "orange";
   highlightedExcerpts?: ReadonlyArray<string>;
   onTranscribe: (interviewId: string) => Promise<InterviewDetailResponse>;
   onSaveTranscript: (
@@ -131,7 +132,7 @@ function renderHighlightedComment(
       return (
         <>
           {before}
-          <mark className="rounded-xs border-b border-[#B45309] bg-[#B45309]/12 px-0.5 text-[#0F172A]">
+          <mark className="rounded-xs border-b border-[#EF6131] bg-[#EF6131]/12 px-0.5 text-[#141414]">
             {match}
           </mark>
           {after}
@@ -153,7 +154,7 @@ function renderHighlightedComment(
     segments.push(
       <mark
         key={`${match.index}-${matchedWord}`}
-        className="rounded-xs border-b border-[#B45309] bg-[#B45309]/10 px-1 font-medium text-[#0F172A]"
+        className="rounded-xs border-b border-[#EF6131] bg-[#EF6131]/10 px-1 font-medium text-[#141414]"
       >
         {matchedWord}
       </mark>
@@ -171,6 +172,7 @@ function renderHighlightedComment(
 
 export function CandidateInterviewCard({
   interview,
+  accentTheme = "black",
   highlightedExcerpts = [],
   onTranscribe,
   onSaveTranscript,
@@ -268,52 +270,61 @@ export function CandidateInterviewCard({
     (finding) => finding.source_type === "interview_transcript"
   );
 
+  const isOrangeTheme = accentTheme === "orange";
+
   return (
-    <article className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs space-y-5">
-      {/* Candidate Header */}
-      <header className="space-y-3 border-b border-[#CBD5E1] pb-4">
+    <article
+      className={`overflow-hidden rounded-[20px] border bg-[#FFFFFF] shadow-[0_14px_34px_-12px_rgba(20,20,20,0.12)] transition-all duration-200 hover:-translate-y-0.5 ${
+        isOrangeTheme ? "border-[#EF6131]/50" : "border-[#141414]"
+      }`}
+    >
+      {/* Distinct Black / Orange Candidate Header */}
+      <header
+        className={`space-y-3 p-5 ${
+          isOrangeTheme ? "bg-[#EF6131] text-white" : "bg-[#141414] text-white"
+        }`}
+      >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-serif text-xl font-normal text-[#0F172A]">
+              <h2 className="text-xl font-semibold tracking-tight text-white">
                 {interview.candidate.display_name}
               </h2>
-              <code className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] text-[#526987]">
+              <code className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 font-mono text-[11px] text-white">
                 {interview.candidate.candidate_code}
               </code>
               {interview.candidate.is_demo ? (
-                <StatusBadge variant="neutral" label="Synthetic Demo" />
+                <span className="rounded-full border border-white/20 px-2.5 py-0.5 text-[11px] text-white/90">
+                  Synthetic Demo
+                </span>
               ) : null}
             </div>
-            <p className="mt-1 text-xs text-[#526987]">
+            <p className="mt-1 text-xs text-white/85">
               {interview.role_title} · Rubric v{interview.rubric_version}
-              {interview.ai_provider && interview.ai_model
-                ? ` · Analyzed via ${interview.ai_provider}/${interview.ai_model}`
-                : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge
-              variant={INTERVIEW_STATUS_VARIANTS[interview.status]}
+              variant={isOrangeTheme ? "black" : "orange"}
               label={INTERVIEW_STATUS_LABELS[interview.status]}
               showDot
             />
-            <StatusBadge
-              variant="navy"
-              label={`Rubric v${interview.rubric_version}`}
-            />
+            <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white">
+              Rubric v{interview.rubric_version}
+            </span>
           </div>
         </div>
+      </header>
 
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+      <div className="space-y-5 p-5">
+        <div className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
             Baseline Qualifications Summary
           </p>
-          <p className="mt-1 text-xs leading-5 text-[#0F172A]">
+          <p className="mt-1 text-xs leading-5 text-[#141414]">
             {interview.candidate.qualifications_summary}
           </p>
         </div>
-      </header>
 
       {/* Synthetic Audio Player with Graceful Fallback */}
       <DemoAudioPlayer
@@ -325,10 +336,10 @@ export function CandidateInterviewCard({
       <section className="space-y-3" aria-label="Verified Reference Transcript">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#0F172A]">
+            <h3 className="text-sm font-semibold text-[#141414]">
               Verified Reference Transcript
             </h3>
-            <p className="text-xs text-[#526987]">
+            <p className="text-xs text-[#7A7A7A]">
               {hasVerifiedTranscript
                 ? "Verified transcript active for competency evidence extraction."
                 : "Not loaded yet — load the reference transcript fallback or enter transcript text."}
@@ -339,7 +350,7 @@ export function CandidateInterviewCard({
               type="button"
               disabled={isTranscribing || isSavingTranscript}
               onClick={() => void handleLoadReferenceTranscript()}
-              className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#183B63] transition-colors hover:border-[#183B63] disabled:opacity-50"
+              className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
             >
               {isTranscribing
                 ? "Loading Reference..."
@@ -349,7 +360,7 @@ export function CandidateInterviewCard({
               type="button"
               disabled={isSavingTranscript || isTranscribing}
               onClick={() => void handleSaveTranscript()}
-              className="rounded-md border border-[#183B63] bg-[#183B63] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#152F4D] disabled:opacity-50"
+              className="rounded-md border border-[#141414] bg-[#141414] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
             >
               {isSavingTranscript ? "Saving..." : "Save Transcript"}
             </button>
@@ -366,7 +377,7 @@ export function CandidateInterviewCard({
         ) : null}
 
         {transcriptSavedMessage && !isTranscriptDirty ? (
-          <p className="text-xs font-medium text-[#059669]">
+          <p className="text-xs font-medium text-[#141414]">
             {transcriptSavedMessage}
           </p>
         ) : null}
@@ -380,14 +391,14 @@ export function CandidateInterviewCard({
             setTranscriptSavedMessage(null);
           }}
           placeholder="Click 'Load Reference Transcript' to load the verified reference transcript fallback, or enter transcript text..."
-          className="w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-3 font-mono text-xs leading-5 text-[#0F172A] focus:border-[#183B63] focus:outline-none"
+          className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 font-mono text-xs leading-5 text-[#141414] focus:border-[#141414] focus:outline-none"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#526987]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7A7A7A]">
           <div className="flex items-center gap-2">
             <label
               htmlFor={`editor-${interview.id}`}
-              className="text-xs text-[#526987]"
+              className="text-xs text-[#7A7A7A]"
             >
               Edited by
             </label>
@@ -396,7 +407,7 @@ export function CandidateInterviewCard({
               type="text"
               value={editedBy}
               onChange={(e) => setEditedBy(e.target.value)}
-              className="w-36 rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2 py-1 text-xs text-[#0F172A]"
+              className="w-36 rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2 py-1 text-xs text-[#141414]"
             />
             {isTranscriptDirty ? (
               <StatusBadge variant="warning" label="Unsaved edits" />
@@ -406,7 +417,7 @@ export function CandidateInterviewCard({
           <button
             type="button"
             onClick={() => setShowStructure((prev) => !prev)}
-            className="text-xs font-medium text-[#183B63] underline-offset-2 hover:underline"
+            className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
           >
             {showStructure
               ? "Hide Question Set & Parsed Turns"
@@ -415,21 +426,21 @@ export function CandidateInterviewCard({
         </div>
 
         {showStructure ? (
-          <div className="space-y-3 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3">
+          <div className="space-y-3 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                 Rubric-Aligned Interview Questions ({interview.question_set.length})
               </p>
               <ol className="mt-2 space-y-1.5">
                 {interview.question_set.map((q) => (
                   <li
                     key={`${q.question_index}-${q.competency_key}`}
-                    className="rounded border border-[#CBD5E1] bg-[#FFFFFF] p-2 text-xs"
+                    className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2 text-xs"
                   >
-                    <span className="font-semibold text-[#183B63]">
+                    <span className="font-semibold text-[#141414]">
                       Q{q.question_index} · {q.competency_name}:
                     </span>{" "}
-                    <span className="text-[#0F172A]">{q.prompt}</span>
+                    <span className="text-[#141414]">{q.prompt}</span>
                   </li>
                 ))}
               </ol>
@@ -437,28 +448,28 @@ export function CandidateInterviewCard({
 
             {interview.transcript_turns.length > 0 ? (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                   Parsed Transcript Turns ({interview.transcript_turns.length})
                 </p>
                 <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
                   {interview.transcript_turns.map((turn, idx) => (
                     <div
                       key={`${idx}-${turn.char_start}-${turn.char_end}`}
-                      className="rounded border border-[#CBD5E1] bg-[#FFFFFF] p-2 text-xs"
+                      className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#0F172A]">
+                        <span className="font-semibold text-[#141414]">
                           {turn.speaker}
                           {turn.question_index !== null
                             ? ` · Q${turn.question_index}`
                             : ""}
                           {turn.competency_key ? ` (${turn.competency_key})` : ""}
                         </span>
-                        <span className="font-mono text-[11px] text-[#526987]">
+                        <span className="font-mono text-[11px] text-[#7A7A7A]">
                           chars {turn.char_start}–{turn.char_end}
                         </span>
                       </div>
-                      <p className="mt-1 text-[#0F172A]">{turn.text}</p>
+                      <p className="mt-1 text-[#141414]">{turn.text}</p>
                     </div>
                   ))}
                 </div>
@@ -470,15 +481,15 @@ export function CandidateInterviewCard({
 
       {/* Transcript-to-Competency Evidence Extraction */}
       <section
-        className="space-y-3 border-t border-[#CBD5E1] pt-4"
+        className="space-y-3 border-t border-[#E7E7E7] pt-4"
         aria-label="Competency Evidence Extraction"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#0F172A]">
+            <h3 className="text-sm font-semibold text-[#141414]">
               Competency Evidence Extracted from Transcript
             </h3>
-            <p className="text-xs text-[#526987]">
+            <p className="text-xs text-[#7A7A7A]">
               Maps verbatim transcript answers to approved rubric competencies.
             </p>
           </div>
@@ -486,7 +497,7 @@ export function CandidateInterviewCard({
             type="button"
             disabled={isAnalyzing || !hasVerifiedTranscript || isTranscriptDirty}
             onClick={() => void handleAnalyzeInterview()}
-            className="rounded-md border border-[#183B63] bg-[#183B63] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#152F4D] disabled:opacity-50"
+            className="rounded-md border border-[#141414] bg-[#141414] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
           >
             {isAnalyzing
               ? "Extracting Evidence..."
@@ -495,12 +506,12 @@ export function CandidateInterviewCard({
         </div>
 
         {!hasVerifiedTranscript ? (
-          <p className="text-xs text-[#526987]">
+          <p className="text-xs text-[#7A7A7A]">
             Load or save the verified transcript above before running evidence
             extraction.
           </p>
         ) : isTranscriptDirty ? (
-          <p className="text-xs text-[#B45309]">
+          <p className="text-xs text-[#EF6131]">
             Save your transcript edits before extracting competency evidence.
           </p>
         ) : null}
@@ -535,9 +546,9 @@ export function CandidateInterviewCard({
         ) : null}
 
         {interview.extracted_evidence.length === 0 ? (
-          <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#526987]">
+          <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#7A7A7A]">
             No extracted competency evidence persisted yet. Run{" "}
-            <span className="font-medium text-[#0F172A]">
+            <span className="font-medium text-[#141414]">
               Extract Competency Evidence
             </span>{" "}
             after loading the verified transcript.
@@ -547,11 +558,11 @@ export function CandidateInterviewCard({
             {interview.extracted_evidence.map((item, idx) => (
               <div
                 key={`${item.competency_key}-${item.question_index}-${idx}`}
-                className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 space-y-2"
+                className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-[#0F172A]">
+                    <span className="text-xs font-semibold text-[#141414]">
                       Q{item.question_index} · {item.competency_name}
                     </span>
                     <StatusBadge
@@ -559,14 +570,14 @@ export function CandidateInterviewCard({
                       label={item.strength_or_gap}
                     />
                   </div>
-                  <span className="font-mono text-[11px] text-[#526987]">
+                  <span className="font-mono text-[11px] text-[#7A7A7A]">
                     chars {item.char_start}–{item.char_end}
                   </span>
                 </div>
-                <p className="text-xs leading-5 text-[#0F172A]">
+                <p className="text-xs leading-5 text-[#141414]">
                   {item.summary}
                 </p>
-                <blockquote className="rounded border-l-2 border-[#183B63] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]">
+                <blockquote className="rounded border-l-2 border-[#141414] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]">
                   &ldquo;{item.excerpt}&rdquo;
                 </blockquote>
               </div>
@@ -576,13 +587,13 @@ export function CandidateInterviewCard({
 
         {transcriptFindings.length > 0 ? (
           <div className="space-y-2 pt-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
               Transcript-Level Findings ({transcriptFindings.length})
             </p>
             {transcriptFindings.map((finding) => (
               <div
                 key={finding.id}
-                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-3 space-y-1.5"
+                className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 space-y-1.5"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge
@@ -597,12 +608,12 @@ export function CandidateInterviewCard({
                       finding.category.replace(/_/g, " ")
                     }
                   />
-                  <span className="font-mono text-[11px] text-[#526987]">
+                  <span className="font-mono text-[11px] text-[#7A7A7A]">
                     chars {finding.char_start}–{finding.char_end}
                   </span>
                 </div>
-                <p className="text-xs text-[#0F172A]">{finding.rationale}</p>
-                <blockquote className="rounded border-l-2 border-[#B45309] bg-[#F8FAFC] px-2.5 py-1.5 text-xs text-[#0F172A]">
+                <p className="text-xs text-[#141414]">{finding.rationale}</p>
+                <blockquote className="rounded border-l-2 border-[#EF6131] bg-[#F6F6F6] px-2.5 py-1.5 text-xs text-[#141414]">
                   &ldquo;{finding.excerpt}&rdquo;
                 </blockquote>
               </div>
@@ -613,21 +624,21 @@ export function CandidateInterviewCard({
 
       {/* Seeded Evaluator Feedback & Scores */}
       <section
-        className="space-y-3 border-t border-[#CBD5E1] pt-4"
+        className="space-y-3 border-t border-[#E7E7E7] pt-4"
         aria-label="Human Evaluator Feedback and Scores"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#0F172A]">
+          <h3 className="text-sm font-semibold text-[#141414]">
             Human Evaluator Scores &amp; Narrative Feedback
           </h3>
-          <span className="text-xs text-[#526987]">
+          <span className="text-xs text-[#7A7A7A]">
             {interview.evaluations.length} evaluation
             {interview.evaluations.length === 1 ? "" : "s"}
           </span>
         </div>
 
         {interview.evaluations.length === 0 ? (
-          <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#526987]">
+          <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#7A7A7A]">
             No evaluator feedback recorded for this interview.
           </div>
         ) : (
@@ -635,11 +646,11 @@ export function CandidateInterviewCard({
             {interview.evaluations.map((evaluation) => (
               <div
                 key={evaluation.id}
-                className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 space-y-3"
+                className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3.5 space-y-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1]/70 pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7]/70 pb-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-[#0F172A]">
+                    <span className="text-xs font-semibold text-[#141414]">
                       Evaluator: {evaluation.evaluator_name}
                     </span>
                     <StatusBadge
@@ -648,7 +659,7 @@ export function CandidateInterviewCard({
                     />
                   </div>
                   {evaluation.submitted_at ? (
-                    <span className="text-[11px] text-[#526987]">
+                    <span className="text-[11px] text-[#7A7A7A]">
                       Submitted{" "}
                       {new Date(evaluation.submitted_at).toLocaleDateString()}
                     </span>
@@ -659,18 +670,18 @@ export function CandidateInterviewCard({
                   {evaluation.scores.map((scoreEntry) => (
                     <div
                       key={scoreEntry.competency_key}
-                      className="rounded border border-[#CBD5E1] bg-[#FFFFFF] p-2.5"
+                      className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#0F172A]">
+                        <span className="text-xs font-medium text-[#141414]">
                           {scoreEntry.competency_name}
                         </span>
-                        <span className="rounded border border-[#183B63]/25 bg-[#183B63]/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#183B63]">
+                        <span className="rounded border border-[#141414]/25 bg-[#141414]/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#141414]">
                           {scoreEntry.score} / 4
                         </span>
                       </div>
                       {scoreEntry.notes ? (
-                        <p className="mt-1 text-[11px] text-[#526987]">
+                        <p className="mt-1 text-[11px] text-[#7A7A7A]">
                           {scoreEntry.notes}
                         </p>
                       ) : null}
@@ -678,11 +689,11 @@ export function CandidateInterviewCard({
                   ))}
                 </div>
 
-                <div className="rounded border border-[#CBD5E1] bg-[#FFFFFF] p-3 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+                <div className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-3 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                     Narrative Evaluator Comment
                   </p>
-                  <p className="text-xs leading-5 text-[#0F172A]">
+                  <p className="text-xs leading-5 text-[#141414]">
                     {renderHighlightedComment(
                       evaluation.comments,
                       highlightedExcerpts
@@ -694,6 +705,7 @@ export function CandidateInterviewCard({
           </div>
         )}
       </section>
+      </div>
     </article>
   );
 }

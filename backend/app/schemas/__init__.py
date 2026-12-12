@@ -40,6 +40,18 @@ from app.schemas.evaluation_integrity import (
     TranscriptUpdateRequest,
 )
 from app.schemas.health import AIHealthSchema, DatabaseHealthSchema, HealthResponse
+from app.schemas.overview import (
+    ActiveRequisitionItem,
+    AggregateDemographicSummary,
+    CandidateActivityItem,
+    FunnelStageSummary,
+    HiringOperationsOverviewResponse,
+    IntegrityAlertItem,
+    OverviewAggregateComposition,
+    OverviewKPIs,
+    RecentActivityItem,
+    UpcomingInterviewItem,
+)
 from app.schemas.role_integrity import (
     AmbiguousPhrase,
     AuditEventResponse,
@@ -55,21 +67,29 @@ from app.schemas.role_integrity import (
     RoleAuditJsonRequest,
     RoleAuditLLMOutput,
     RoleDetailResponse,
+    RoleDraftSaveRequest,
     RoleExtractionData,
     RoleListResponse,
+    RoleManagementItem,
     RoleRubric,
     RoleSummary,
+    RoleWorkspaceResponse,
+    RoleWorkspaceSummary,
     RubricCriterion,
     ScoringAnchors,
     SeniorityAssessment,
 )
 from app.schemas.workforce_equity import (
+    BaseVsBonusGroupMetric,
+    DimensionGroupRepresentation,
+    DimensionRepresentationRow,
     HiringFunnelGroupMetric,
     LeadershipRepresentationSummary,
     LevelGroupRepresentation,
     LevelRepresentationRow,
     LikeForLikeCellGroupComparison,
     LikeForLikeCellMetric,
+    ManagementVsExecutiveRow,
     PayGapAnalyticsResponse,
     PayGapGroupMetric,
     ProgressionRetentionMetric,
@@ -81,6 +101,8 @@ from app.schemas.workforce_equity import (
     WorkforceExplainLLMOutput,
     WorkforceExplainResponse,
     WorkforceFilterState,
+    WorkforceIntelligenceFinding,
+    WorkforceIntelligenceResponse,
 )
 
 __all__ = [

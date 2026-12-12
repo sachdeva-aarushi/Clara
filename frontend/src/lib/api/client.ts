@@ -2,6 +2,8 @@ import { frontendEnv } from "@/lib/env";
 import type {
   ApiErrorDetails,
   ApiErrorEnvelope,
+  AssistantChatRequest,
+  AssistantChatResponse,
   CompareEvaluationsRequest,
   DecisionRecordCreateRequest,
   DecisionRecordDetailResponse,
@@ -16,18 +18,23 @@ import type {
   FindingSeverity,
   HealthResponse,
   HeroDemoResponse,
+  HiringOperationsOverviewResponse,
   InterviewCreateRequest,
   InterviewDetailResponse,
   InterviewListResponse,
+  NotificationListResponse,
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
+  RoleDraftSaveRequest,
   RoleListResponse,
+  RoleWorkspaceResponse,
   TranscriptUpdateRequest,
   WorkforceAnalyticsRequest,
   WorkforceExplainResponse,
+  WorkforceIntelligenceResponse,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -174,6 +181,21 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   });
 }
 
+export async function getOverview(
+  params?: { department?: string | null },
+  signal?: AbortSignal
+): Promise<HiringOperationsOverviewResponse> {
+  const search = new URLSearchParams();
+  if (params?.department) search.set("department", params.department);
+  const query = search.toString();
+  const path = query ? `/api/overview?${query}` : "/api/overview";
+  return apiRequest<HiringOperationsOverviewResponse>(path, {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
 export async function listRoles(signal?: AbortSignal): Promise<RoleListResponse> {
   return apiRequest<RoleListResponse>("/api/roles", {
     method: "GET",
@@ -232,6 +254,40 @@ export async function approveRole(
     {
       method: "POST",
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function getRoleWorkspace(
+  signal?: AbortSignal
+): Promise<RoleWorkspaceResponse> {
+  return apiRequest<RoleWorkspaceResponse>("/api/roles/workspace", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function saveRoleDraft(
+  roleId: string,
+  payload: RoleDraftSaveRequest
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(
+    `/api/roles/${encodeURIComponent(roleId)}/draft`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function regenerateRoleAudit(
+  roleId: string
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(
+    `/api/roles/${encodeURIComponent(roleId)}/regenerate`,
+    {
+      method: "POST",
     }
   );
 }
@@ -458,5 +514,53 @@ export async function explainWorkforceAnalytics(
   return apiRequest<WorkforceExplainResponse>("/api/workforce/explain", {
     method: "POST",
     body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export async function getWorkforceIntelligence(
+  payload?: WorkforceAnalyticsRequest,
+  signal?: AbortSignal
+): Promise<WorkforceIntelligenceResponse> {
+  return apiRequest<WorkforceIntelligenceResponse>(
+    "/api/workforce/intelligence",
+    {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+      signal,
+    }
+  );
+}
+
+export async function uploadInterviewAudio(
+  interviewId: string,
+  file: File
+): Promise<InterviewDetailResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/audio`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+}
+
+export async function chatWithClara(
+  payload: AssistantChatRequest
+): Promise<AssistantChatResponse> {
+  return apiRequest<AssistantChatResponse>("/api/assistant/chat", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function listNotifications(
+  signal?: AbortSignal
+): Promise<NotificationListResponse> {
+  return apiRequest<NotificationListResponse>("/api/notifications", {
+    method: "GET",
+    cache: "no-store",
+    signal,
   });
 }
