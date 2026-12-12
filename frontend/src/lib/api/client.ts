@@ -19,11 +19,15 @@ import type {
   InterviewCreateRequest,
   InterviewDetailResponse,
   InterviewListResponse,
+  PayGapAnalyticsResponse,
+  RepresentationAnalyticsResponse,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
   RoleListResponse,
   TranscriptUpdateRequest,
+  WorkforceAnalyticsRequest,
+  WorkforceExplainResponse,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -421,4 +425,38 @@ export async function signOffDecisionRecord(
       body: JSON.stringify(payload),
     }
   );
+}
+
+export async function getWorkforcePayGap(
+  payload?: WorkforceAnalyticsRequest,
+  signal?: AbortSignal
+): Promise<PayGapAnalyticsResponse> {
+  return apiRequest<PayGapAnalyticsResponse>("/api/workforce/pay-gap", {
+    method: "POST",
+    body: JSON.stringify(payload ?? {}),
+    signal,
+  });
+}
+
+export async function getWorkforceRepresentation(
+  payload?: WorkforceAnalyticsRequest,
+  signal?: AbortSignal
+): Promise<RepresentationAnalyticsResponse> {
+  return apiRequest<RepresentationAnalyticsResponse>(
+    "/api/workforce/representation",
+    {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+      signal,
+    }
+  );
+}
+
+export async function explainWorkforceAnalytics(
+  payload?: WorkforceAnalyticsRequest
+): Promise<WorkforceExplainResponse> {
+  return apiRequest<WorkforceExplainResponse>("/api/workforce/explain", {
+    method: "POST",
+    body: JSON.stringify(payload ?? {}),
+  });
 }
