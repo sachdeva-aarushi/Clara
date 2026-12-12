@@ -48,7 +48,7 @@ export function WorkforceOverviewTab({
       sublabel: `${payGap.available_filters.departments.length} departments`,
       value: `${payGap.data_coverage.total_records}`,
       progress: 100,
-      barColor: "bg-[#183B63]",
+      barColor: "bg-[#141414]",
       footer: `${payGap.data_coverage.reported_count} reported · ${payGap.data_coverage.undisclosed_count} undisclosed`,
       icon: UsersIcon,
       tab: "representation" as WorkforceSectionTab,
@@ -58,7 +58,7 @@ export function WorkforceOverviewTab({
       sublabel: "Voluntary self-ID",
       value: `${payGap.data_coverage.coverage_pct.toFixed(1)}%`,
       progress: Math.min(100, Math.max(0, payGap.data_coverage.coverage_pct)),
-      barColor: "bg-[#0F766E]",
+      barColor: "bg-[#EF6131]",
       footer: `${payGap.data_coverage.suppressed_cohort_count} small cohort(s) suppressed`,
       icon: ShieldCheckIcon,
       tab: "representation" as WorkforceSectionTab,
@@ -80,8 +80,8 @@ export function WorkforceOverviewTab({
       ),
       barColor:
         Math.abs(womenWeighted?.weighted_median_total_gap_pct ?? 0) >= 5
-          ? "bg-[#B45309]"
-          : "bg-[#059669]",
+          ? "bg-[#EF6131]"
+          : "bg-[#141414]",
       footer: `${womenWeighted?.eligible_cell_count ?? 0} comparable job-level cells`,
       icon: ScaleIcon,
       tab: "compensation" as WorkforceSectionTab,
@@ -95,7 +95,7 @@ export function WorkforceOverviewTab({
           ? `${womenLead.share_of_level_pct.toFixed(1)}%`
           : "Suppressed",
       progress: womenLead?.share_of_level_pct ?? 0,
-      barColor: "bg-[#183B63]",
+      barColor: "bg-[#141414]",
       footer: `${womenLead?.headcount ?? 0} of ${representation.leadership_summary.reported_leadership_headcount} reported leaders`,
       icon: BarChart3Icon,
       tab: "leadership" as WorkforceSectionTab,
@@ -109,7 +109,7 @@ export function WorkforceOverviewTab({
           ? `${womenProg.promotion_rate_pct.toFixed(1)}%`
           : "Suppressed",
       progress: Math.min(100, (womenProg?.promotion_rate_pct ?? 0) * 3),
-      barColor: "bg-[#0F766E]",
+      barColor: "bg-[#EF6131]",
       footer:
         womenProg?.retention_rate_pct !== null &&
         womenProg?.retention_rate_pct !== undefined
@@ -123,7 +123,7 @@ export function WorkforceOverviewTab({
       sublabel: `${highCount} high priority`,
       value: `${totalFindings}`,
       progress: totalFindings > 0 ? Math.min(100, totalFindings * 18) : 100,
-      barColor: highCount > 0 ? "bg-[#BE123C]" : "bg-[#B45309]",
+      barColor: highCount > 0 ? "bg-[#EF6131]" : "bg-[#EF6131]",
       footer: "Click to inspect evidence & actions",
       icon: AlertTriangleIcon,
       tab: "findings" as WorkforceSectionTab,
@@ -135,47 +135,107 @@ export function WorkforceOverviewTab({
       {/* Analytical KPI Grid */}
       <section aria-label="Workforce equity key metrics">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {kpiCards.map((card) => {
+          {kpiCards.map((card, idx) => {
             const Icon = card.icon;
+            const isBlack = idx === 0;
+            const isOrange = card.tab === "findings";
             return (
               <button
                 key={card.label}
                 type="button"
                 onClick={() => onSelectTab(card.tab)}
-                className="group rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 text-left shadow-xs transition-colors hover:border-[#183B63]"
+                className={`group rounded-[18px] border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                  isBlack
+                    ? "border-[#141414] bg-[#141414] text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)]"
+                    : isOrange
+                      ? "border-[#EF6131] bg-[#EF6131] text-white shadow-[0_14px_32px_-10px_rgba(239,97,49,0.35)]"
+                      : "border-[#E7E7E7] bg-[#FFFFFF] text-[#141414] shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] hover:border-[#141414] hover:shadow-[0_14px_32px_-10px_rgba(20,20,20,0.12)]"
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
+                    <p
+                      className={`text-[11px] font-semibold tracking-wide uppercase ${
+                        isBlack
+                          ? "text-[#A3A3A3]"
+                          : isOrange
+                            ? "text-white/85"
+                            : "text-[#7A7A7A]"
+                      }`}
+                    >
                       {card.label}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
+                    <p
+                      className={`mt-0.5 text-xs ${
+                        isBlack
+                          ? "text-[#D4D4D4]"
+                          : isOrange
+                            ? "text-white/90"
+                            : "text-[#7A7A7A]"
+                      }`}
+                    >
                       {card.sublabel}
                     </p>
                   </div>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] text-[#183B63]">
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                      isBlack
+                        ? "border-white/15 bg-white/10 text-[#EF6131]"
+                        : isOrange
+                          ? "border-white/25 bg-white/15 text-white"
+                          : "border-[#E7E7E7] bg-[#F6F6F6] text-[#141414]"
+                    }`}
+                  >
                     <Icon className="h-4 w-4" />
                   </span>
                 </div>
 
                 <div className="mt-3 flex items-baseline justify-between gap-2">
-                  <span className="font-serif text-2xl font-normal text-[#0F172A]">
+                  <span className="text-3xl font-semibold tracking-tight">
                     {card.value}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#183B63] opacity-80 group-hover:opacity-100">
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                      isBlack
+                        ? "text-[#EF6131]"
+                        : isOrange
+                          ? "text-white"
+                          : "text-[#141414] opacity-80 group-hover:opacity-100"
+                    }`}
+                  >
                     <span>Inspect</span>
                     <ArrowRightIcon className="h-3 w-3" />
                   </span>
                 </div>
 
-                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                <div
+                  className={`mt-3 h-1.5 w-full overflow-hidden rounded-full ${
+                    isBlack || isOrange ? "bg-white/20" : "bg-[#E7E7E7]"
+                  }`}
+                >
                   <div
-                    className={`h-full rounded-full ${card.barColor}`}
+                    className={`h-full rounded-full ${
+                      isBlack
+                        ? "bg-[#EF6131]"
+                        : isOrange
+                          ? "bg-white"
+                          : card.barColor
+                    }`}
                     style={{ width: `${Math.max(4, Math.min(100, card.progress))}%` }}
                   />
                 </div>
 
-                <p className="mt-2 text-xs text-[#526987]">{card.footer}</p>
+                <p
+                  className={`mt-2 text-xs ${
+                    isBlack
+                      ? "text-[#D4D4D4]"
+                      : isOrange
+                        ? "text-white/90"
+                        : "text-[#7A7A7A]"
+                  }`}
+                >
+                  {card.footer}
+                </p>
               </button>
             );
           })}
@@ -184,20 +244,20 @@ export function WorkforceOverviewTab({
 
       {/* Top Findings Preview + Data Quality Guardrails */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
+        <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+              <h2 className="font-sans text-lg font-normal text-[#141414]">
                 Priority Workforce Signals
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#7A7A7A]">
                 Top deterministic findings requiring human investigation
               </p>
             </div>
             <button
               type="button"
               onClick={() => onSelectTab("findings")}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#183B63] hover:text-[#152F4D]"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#141414] hover:text-[#141414]"
             >
               <span>All Findings ({totalFindings})</span>
               <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -210,7 +270,7 @@ export function WorkforceOverviewTab({
                 <button
                   type="button"
                   onClick={() => onSelectTab("findings")}
-                  className="w-full rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-left transition-colors hover:border-[#183B63]"
+                  className="w-full rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-left transition-colors hover:border-[#141414]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -225,15 +285,15 @@ export function WorkforceOverviewTab({
                         label={finding.severity.toUpperCase()}
                         showDot
                       />
-                      <span className="text-xs font-semibold text-[#0F172A]">
+                      <span className="text-xs font-semibold text-[#141414]">
                         {finding.title}
                       </span>
                     </div>
-                    <span className="text-xs font-medium text-[#183B63]">
+                    <span className="text-xs font-medium text-[#141414]">
                       {finding.metric_value}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs text-[#526987]">
+                  <p className="mt-1.5 text-xs text-[#7A7A7A]">
                     Cohort: {finding.affected_cohort} (n={finding.sample_size})
                   </p>
                 </button>
@@ -242,20 +302,20 @@ export function WorkforceOverviewTab({
           </ul>
         </section>
 
-        <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
-          <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+        <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
+          <h2 className="font-sans text-lg font-normal text-[#141414]">
             Data Coverage &amp; Guardrails
           </h2>
-          <p className="mt-0.5 text-xs text-[#526987]">
+          <p className="mt-0.5 text-xs text-[#7A7A7A]">
             Cohort safeguards applied across all compensation, representation, and funnel calculations
           </p>
 
           <div className="mt-4 space-y-2.5">
-            <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#0F172A]">
+            <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#141414]">
               <span className="font-semibold">Descriptive Analytics Only:</span>{" "}
               {payGap.descriptive_disclaimer}
             </div>
-            <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#0F172A]">
+            <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#141414]">
               <span className="font-semibold">Small-Cohort Suppression:</span>{" "}
               Cohorts with fewer than{" "}
               <span className="font-semibold">{payGap.min_cohort_size}</span>{" "}
@@ -265,7 +325,7 @@ export function WorkforceOverviewTab({
             {payGap.data_coverage.data_quality_notes.map((note) => (
               <div
                 key={note}
-                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-xs text-[#526987]"
+                className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-xs text-[#7A7A7A]"
               >
                 {note}
               </div>

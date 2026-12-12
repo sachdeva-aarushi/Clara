@@ -226,16 +226,16 @@ export function ComparisonPanel({
   return (
     <section
       aria-labelledby="comparison-panel-heading"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs space-y-5"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-5"
     >
       {/* Header & Trigger */}
-      <div className="flex flex-col gap-3 border-b border-[#CBD5E1] pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#E7E7E7] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <ScaleIcon className="h-4 w-4 text-[#183B63]" />
+            <ScaleIcon className="h-4 w-4 text-[#141414]" />
             <h2
               id="comparison-panel-heading"
-              className="font-serif text-xl font-normal text-[#0F172A]"
+              className="font-sans text-xl font-normal text-[#141414]"
             >
               Cross-Candidate Evaluation Consistency Review
             </h2>
@@ -249,7 +249,7 @@ export function ComparisonPanel({
               />
             ) : null}
           </div>
-          <p className="text-xs text-[#526987]">
+          <p className="text-xs text-[#7A7A7A]">
             Compares evaluator comments and rubric scores against verified
             transcript evidence for {primaryName} and {secondaryName}.
           </p>
@@ -259,7 +259,7 @@ export function ComparisonPanel({
           type="button"
           disabled={isComparing || !canCompare}
           onClick={() => void handleRunComparison()}
-          className="inline-flex shrink-0 items-center justify-center rounded-md border border-[#183B63] bg-[#183B63] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#152F4D] disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center rounded-md border border-[#141414] bg-[#141414] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
         >
           {isComparing
             ? "Comparing Evaluations..."
@@ -270,11 +270,11 @@ export function ComparisonPanel({
       {/* Hard Product Boundary Notice */}
       <div
         role="note"
-        className="rounded-md border border-[#183B63]/25 bg-[#F8FAFC] p-3.5"
+        className="rounded-md border border-[#141414]/25 bg-[#F6F6F6] p-3.5"
       >
         <div className="flex items-start gap-2.5">
-          <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#183B63]" />
-          <p className="text-xs leading-5 text-[#0F172A]">
+          <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#141414]" />
+          <p className="text-xs leading-5 text-[#141414]">
             <span className="font-semibold">Human Review Notice:</span>{" "}
             Potential evaluation inconsistencies requiring human review — not
             proof of discrimination. Protected demographic data is excluded from
@@ -284,7 +284,7 @@ export function ComparisonPanel({
       </div>
 
       {!canCompare ? (
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs text-[#526987]">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#7A7A7A]">
           {!bothHaveTranscripts
             ? `Load or save verified reference transcripts for both ${primaryName} and ${secondaryName} before running evaluation comparison.`
             : `Both ${primaryName} and ${secondaryName} require human evaluator feedback records before comparison can run.`}
@@ -325,9 +325,9 @@ export function ComparisonPanel({
       ) : null}
 
       {!comparison && !isComparing ? (
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs leading-5 text-[#526987]">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs leading-5 text-[#7A7A7A]">
           No cross-candidate evaluation comparison has been run yet. Click{" "}
-          <span className="font-medium text-[#0F172A]">
+          <span className="font-medium text-[#141414]">
             Compare {primaryName} &amp; {secondaryName} Evaluations
           </span>{" "}
           above to inspect paired evaluator comments and transcript evidence.
@@ -338,26 +338,26 @@ export function ComparisonPanel({
         <div className="space-y-5">
           {/* Summary & Aligned Competencies */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 lg:col-span-2 space-y-1.5">
+            <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 lg:col-span-2 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                   Comparison Summary (Rubric v{comparison.rubric_version})
                 </p>
-                <code className="font-mono text-[11px] text-[#526987]">
+                <code className="font-mono text-[11px] text-[#7A7A7A]">
                   {comparison.ai_provider}/{comparison.ai_model}
                 </code>
               </div>
-              <p className="text-sm leading-6 text-[#0F172A]">
+              <p className="text-sm leading-6 text-[#141414]">
                 {comparison.summary}
               </p>
             </div>
 
-            <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+            <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                 Aligned Competencies ({comparison.aligned_competencies.length})
               </p>
               {comparison.aligned_competencies.length === 0 ? (
-                <p className="text-xs text-[#526987]">
+                <p className="text-xs text-[#7A7A7A]">
                   No competencies marked as aligned in this comparison.
                 </p>
               ) : (
@@ -365,11 +365,11 @@ export function ComparisonPanel({
                   {comparison.aligned_competencies.map((item) => (
                     <li
                       key={item}
-                      className="flex items-start gap-2 text-xs text-[#0F172A]"
+                      className="flex items-start gap-2 text-xs text-[#141414]"
                     >
                       <span
                         aria-hidden="true"
-                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-sm bg-[#0F766E]"
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-sm bg-[#EF6131]"
                       />
                       <span>{item}</span>
                     </li>
@@ -382,17 +382,17 @@ export function ComparisonPanel({
           {/* Comparison Findings with Paired Source Excerpts */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[#0F172A]">
+              <h3 className="text-sm font-semibold text-[#141414]">
                 Potential Evaluation Inconsistencies ({comparison.findings.length})
               </h3>
-              <span className="text-xs text-[#526987]">
+              <span className="text-xs text-[#7A7A7A]">
                 Select any finding to highlight evaluator wording in the
                 candidate panels above.
               </span>
             </div>
 
             {comparison.findings.length === 0 ? (
-              <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-xs text-[#526987]">
+              <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#7A7A7A]">
                 No unsupported judgments, subjective labels, or inconsistent
                 characterizations were flagged in this comparison.
               </div>
@@ -414,8 +414,8 @@ export function ComparisonPanel({
                       key={finding.id}
                       className={`rounded-md border p-4 transition-colors space-y-4 ${
                         isSelected
-                          ? "border-[#183B63] bg-[#F8FAFC]"
-                          : "border-[#CBD5E1] bg-[#FFFFFF]"
+                          ? "border-[#141414] bg-[#F6F6F6]"
+                          : "border-[#E7E7E7] bg-[#FFFFFF]"
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -439,7 +439,7 @@ export function ComparisonPanel({
                           onClick={() =>
                             onSelectFinding(isSelected ? null : finding.id)
                           }
-                          className="text-xs font-medium text-[#183B63] underline-offset-2 hover:underline"
+                          className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
                         >
                           {isSelected
                             ? "Clear highlight"
@@ -449,19 +449,19 @@ export function ComparisonPanel({
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                             Comparison Rationale
                           </p>
-                          <p className="mt-1 text-sm leading-6 text-[#0F172A]">
+                          <p className="mt-1 text-sm leading-6 text-[#141414]">
                             {finding.rationale}
                           </p>
                         </div>
                         {finding.suggested_revision ? (
                           <div>
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0F766E]">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#EF6131]">
                               Suggested Evidence-Grounded Action
                             </p>
-                            <p className="mt-1 text-sm leading-6 text-[#0F172A]">
+                            <p className="mt-1 text-sm leading-6 text-[#141414]">
                               {finding.suggested_revision}
                             </p>
                           </div>
@@ -472,7 +472,7 @@ export function ComparisonPanel({
                       {finding.paired_evidence &&
                       finding.paired_evidence.length > 0 ? (
                         <div className="space-y-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#526987]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                             Paired Source Excerpts (Evaluator Feedback vs.
                             Verified Transcript)
                           </p>
@@ -480,15 +480,15 @@ export function ComparisonPanel({
                             {pairedGroups.map((group) => (
                               <div
                                 key={group.candidateId}
-                                className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 space-y-2.5"
+                                className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 space-y-2.5"
                               >
-                                <p className="text-xs font-semibold text-[#183B63]">
+                                <p className="text-xs font-semibold text-[#141414]">
                                   {group.candidateName}
                                 </p>
                                 {group.references.map((ref, idx) => (
                                   <div
                                     key={`${ref.source_record_id}-${ref.source_type}-${idx}`}
-                                    className="rounded border border-[#CBD5E1] bg-[#FFFFFF] p-2.5 space-y-1"
+                                    className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2.5 space-y-1"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                                       <StatusBadge
@@ -503,17 +503,17 @@ export function ComparisonPanel({
                                             : "Transcript Excerpt"
                                         }
                                       />
-                                      <span className="font-mono text-[11px] text-[#526987]">
+                                      <span className="font-mono text-[11px] text-[#7A7A7A]">
                                         chars {ref.char_start}–{ref.char_end}
                                       </span>
                                     </div>
-                                    <p className="text-[11px] font-medium text-[#526987]">
+                                    <p className="text-[11px] font-medium text-[#7A7A7A]">
                                       {ref.label}
                                       {ref.competency_key
                                         ? ` · ${ref.competency_key}`
                                         : ""}
                                     </p>
-                                    <blockquote className="border-l-2 border-[#183B63] pl-2.5 text-xs leading-5 text-[#0F172A]">
+                                    <blockquote className="border-l-2 border-[#141414] pl-2.5 text-xs leading-5 text-[#141414]">
                                       &ldquo;{ref.excerpt}&rdquo;
                                     </blockquote>
                                   </div>
@@ -523,15 +523,15 @@ export function ComparisonPanel({
                           </div>
                         </div>
                       ) : (
-                        <blockquote className="rounded border-l-2 border-[#B45309] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A]">
+                        <blockquote className="rounded border-l-2 border-[#EF6131] bg-[#F6F6F6] px-3 py-2 text-xs text-[#141414]">
                           &ldquo;{finding.excerpt}&rdquo; (chars{" "}
                           {finding.char_start}–{finding.char_end})
                         </blockquote>
                       )}
 
                       {finding.review_rationale ? (
-                        <div className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs text-[#526987]">
-                          <span className="font-semibold text-[#0F172A]">
+                        <div className="rounded border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs text-[#7A7A7A]">
+                          <span className="font-semibold text-[#141414]">
                             Reviewer decision ({finding.reviewed_by ?? "Reviewer"}
                             ):
                           </span>{" "}
@@ -539,8 +539,8 @@ export function ComparisonPanel({
                         </div>
                       ) : null}
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#CBD5E1]/70 pt-3">
-                        <span className="text-xs text-[#526987]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E7]/70 pt-3">
+                        <span className="text-xs text-[#7A7A7A]">
                           Source: {finding.source_type} (chars{" "}
                           {finding.char_start}–{finding.char_end})
                         </span>
@@ -553,19 +553,19 @@ export function ComparisonPanel({
                             );
                             setReviewRationale(finding.review_rationale ?? "");
                           }}
-                          className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#183B63] hover:border-[#183B63]"
+                          className="rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#141414] hover:border-[#141414]"
                         >
                           {isReviewing ? "Cancel Review" : "Review Finding"}
                         </button>
                       </div>
 
                       {isReviewing ? (
-                        <div className="space-y-3 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3">
+                        <div className="space-y-3 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
                               <label
                                 htmlFor={`cmp-reviewer-${finding.id}`}
-                                className="block text-xs font-medium text-[#526987]"
+                                className="block text-xs font-medium text-[#7A7A7A]"
                               >
                                 Reviewer
                               </label>
@@ -574,13 +574,13 @@ export function ComparisonPanel({
                                 type="text"
                                 value={reviewerName}
                                 onChange={(e) => setReviewerName(e.target.value)}
-                                className="mt-1 w-full rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]"
+                                className="mt-1 w-full rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]"
                               />
                             </div>
                             <div className="sm:col-span-2">
                               <label
                                 htmlFor={`cmp-rationale-${finding.id}`}
-                                className="block text-xs font-medium text-[#526987]"
+                                className="block text-xs font-medium text-[#7A7A7A]"
                               >
                                 Review Rationale (required)
                               </label>
@@ -592,7 +592,7 @@ export function ComparisonPanel({
                                   setReviewRationale(e.target.value)
                                 }
                                 placeholder="Reason for accepting, dismissing, or requesting more evidence"
-                                className="mt-1 w-full rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]"
+                                className="mt-1 w-full rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]"
                               />
                             </div>
                           </div>
@@ -603,7 +603,7 @@ export function ComparisonPanel({
                               onClick={() =>
                                 void submitDecision(finding.id, "accepted")
                               }
-                              className="rounded border border-[#059669] bg-[#059669] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                              className="rounded border border-[#141414] bg-[#141414] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
                             >
                               Accept
                             </button>
@@ -613,7 +613,7 @@ export function ComparisonPanel({
                               onClick={() =>
                                 void submitDecision(finding.id, "dismissed")
                               }
-                              className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#0F172A] hover:border-[#0F172A] disabled:opacity-50"
+                              className="rounded border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#141414] hover:border-[#141414] disabled:opacity-50"
                             >
                               Dismiss
                             </button>
@@ -626,7 +626,7 @@ export function ComparisonPanel({
                                   "needs_more_evidence"
                                 )
                               }
-                              className="rounded border border-[#0F766E] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#0F766E]/10 disabled:opacity-50"
+                              className="rounded border border-[#EF6131] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#EF6131] hover:bg-[#EF6131]/10 disabled:opacity-50"
                             >
                               Needs More Evidence
                             </button>

@@ -26,12 +26,12 @@ function formatShortDate(iso: string): string {
 
 function getInterviewStatusBadge(status: UpcomingInterviewItem["status"]) {
   if (status === "analyzed") {
-    return { variant: "teal" as const, label: "Analyzed" };
+    return { variant: "black" as const, label: "Analysed" };
   }
   if (status === "transcribed") {
-    return { variant: "teal" as const, label: "Transcript Ready" };
+    return { variant: "ok" as const, label: "Transcript Ready" };
   }
-  return { variant: "navy" as const, label: "Scheduled" };
+  return { variant: "orange" as const, label: "Scheduled" };
 }
 
 export function CandidateAndInterviewsSection({
@@ -48,36 +48,36 @@ export function CandidateAndInterviewsSection({
       : interviews;
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       {/* Candidate Activity */}
       <section
         aria-labelledby="candidate-activity-heading"
-        className="flex flex-col justify-between rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs"
+        className="flex flex-col justify-between overflow-hidden rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] shadow-[0_12px_30px_-10px_rgba(20,20,20,0.08)]"
       >
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] bg-[#141414] px-5 py-4 text-white">
             <div>
               <h2
                 id="candidate-activity-heading"
-                className="font-serif text-lg font-normal text-[#0F172A]"
+                className="text-base font-semibold"
               >
                 Candidate Activity
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#D4D4D4]">
                 Recent applicants, applied roles, and current evaluation milestones
               </p>
             </div>
             <Link
               href="/evaluation-integrity"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#183B63] hover:text-[#152F4D]"
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white transition-colors hover:border-[#EF6131] hover:bg-[#EF6131]"
             >
               <span>Review Candidates</span>
               <ArrowRightIcon className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          {candidates.length === 0 ? (
-            <div className="mt-4">
+          <div className="p-5">
+            {candidates.length === 0 ? (
               <EmptyState
                 title="No candidate activity found"
                 description="No candidates match the active filters. Load or create an interview in Evaluation Integrity to track candidate progress."
@@ -89,62 +89,62 @@ export function CandidateAndInterviewsSection({
                   },
                 ]}
               />
-            </div>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[460px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
-                    <th className="px-3 py-2">Candidate</th>
-                    <th className="px-3 py-2">Applied Position</th>
-                    <th className="px-3 py-2">Stage</th>
-                    <th className="px-3 py-2">Activity</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {candidates.map((cand) => (
-                    <tr
-                      key={cand.candidate_id}
-                      className="transition-colors hover:bg-[#F8FAFC]"
-                    >
-                      <td className="px-3 py-2.5">
-                        <div className="font-medium text-[#0F172A]">
-                          {cand.display_name}
+            ) : (
+              <ul className="space-y-3">
+                {candidates.map((cand) => (
+                  <li
+                    key={cand.candidate_id}
+                    className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414] hover:bg-[#FFFFFF] hover:shadow-[0_8px_20px_-8px_rgba(20,20,20,0.12)]"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#141414]">
+                            {cand.display_name}
+                          </span>
+                          <code className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[10px] text-[#7A7A7A]">
+                            {cand.candidate_code}
+                          </code>
                         </div>
-                        <div className="text-[11px] text-[#526987]">
-                          {cand.candidate_code}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-xs text-[#0F172A]">
-                        <div>{cand.applied_position}</div>
-                        <div className="text-[11px] text-[#526987]">
-                          {cand.department}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <StatusBadge
-                          variant="teal"
-                          label={cand.application_stage}
-                        />
-                      </td>
-                      <td className="px-3 py-2.5 text-xs text-[#526987]">
-                        <div>{cand.activity_summary}</div>
-                        <div className="text-[11px] text-[#64748B]">
-                          {formatShortDate(cand.last_activity_at)}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                        <p className="text-xs font-medium text-[#141414]">
+                          {cand.applied_position}{" "}
+                          <span className="font-normal text-[#7A7A7A]">
+                            · {cand.department}
+                          </span>
+                        </p>
+                      </div>
+
+                      <StatusBadge
+                        variant={
+                          cand.application_stage.includes("Decision")
+                            ? "orange"
+                            : "black"
+                        }
+                        label={cand.application_stage}
+                        showDot
+                      />
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E7] pt-2.5 text-xs">
+                      <span className="text-[#7A7A7A]">
+                        {cand.activity_summary}
+                      </span>
+                      <span className="font-medium text-[#141414]">
+                        {formatShortDate(cand.last_activity_at)}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#526987]">
-          <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+        <div className="mx-5 mb-5 flex items-center gap-2 rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3.5 py-2.5 text-[11px] text-[#7A7A7A]">
+          <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-[#EF6131]" />
           <span>
-            Individual demographic attributes are never stored or displayed alongside candidate evaluations.
+            Individual demographic attributes are never stored or displayed
+            alongside candidate evaluations.
           </span>
         </div>
       </section>
@@ -152,30 +152,30 @@ export function CandidateAndInterviewsSection({
       {/* Upcoming Interviews */}
       <section
         aria-labelledby="upcoming-interviews-heading"
-        className="flex flex-col justify-between rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs"
+        className="flex flex-col justify-between rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_12px_30px_-10px_rgba(20,20,20,0.08)]"
       >
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E7E7] pb-4">
             <div>
               <h2
                 id="upcoming-interviews-heading"
-                className="font-serif text-lg font-normal text-[#0F172A]"
+                className="text-base font-semibold text-[#141414]"
               >
                 Upcoming Interviews
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#7A7A7A]">
                 Structured rubric interviews and evaluator assignments
               </p>
             </div>
 
-            <div className="inline-flex rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-0.5 text-xs">
+            <div className="inline-flex rounded-full border border-[#E7E7E7] bg-[#F6F6F6] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setInterviewFilter("all")}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 font-medium transition-colors ${
                   interviewFilter === "all"
-                    ? "bg-[#183B63] text-white"
-                    : "text-[#526987] hover:text-[#0F172A]"
+                    ? "bg-[#141414] text-white"
+                    : "text-[#7A7A7A] hover:text-[#141414]"
                 }`}
               >
                 All ({interviews.length})
@@ -183,10 +183,10 @@ export function CandidateAndInterviewsSection({
               <button
                 type="button"
                 onClick={() => setInterviewFilter("scheduled")}
-                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 font-medium transition-colors ${
                   interviewFilter === "scheduled"
-                    ? "bg-[#183B63] text-white"
-                    : "text-[#526987] hover:text-[#0F172A]"
+                    ? "bg-[#EF6131] text-white"
+                    : "text-[#7A7A7A] hover:text-[#141414]"
                 }`}
               >
                 Scheduled (
@@ -218,64 +218,67 @@ export function CandidateAndInterviewsSection({
               />
             </div>
           ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
-                    <th className="px-3 py-2">Candidate &amp; Position</th>
-                    <th className="px-3 py-2">Interviewer</th>
-                    <th className="px-3 py-2">Date &amp; Time</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {visibleInterviews.map((iv) => {
-                    const badge = getInterviewStatusBadge(iv.status);
-                    return (
-                      <tr
-                        key={iv.interview_id}
-                        className="transition-colors hover:bg-[#F8FAFC]"
-                      >
-                        <td className="px-3 py-2.5">
-                          <div className="font-medium text-[#0F172A]">
+            <ul className="mt-4 space-y-3">
+              {visibleInterviews.map((iv) => {
+                const badge = getInterviewStatusBadge(iv.status);
+                const isScheduled = iv.status === "scheduled";
+                return (
+                  <li
+                    key={iv.interview_id}
+                    className={`rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-8px_rgba(20,20,20,0.12)] ${
+                      isScheduled
+                        ? "border-[#EF6131]/45 bg-[#FFF5F2]"
+                        : "border-[#E7E7E7] bg-[#F6F6F6] hover:bg-[#FFFFFF]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#141414]">
                             {iv.candidate_name}
-                          </div>
-                          <div className="text-xs text-[#526987]">
-                            {iv.position}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-xs text-[#0F172A]">
-                          {iv.interviewer}
-                        </td>
-                        <td className="px-3 py-2.5 text-xs text-[#526987]">
-                          <div>{iv.scheduled_date}</div>
-                          <div className="text-[11px] text-[#64748B]">
-                            {iv.scheduled_time}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5">
+                          </span>
                           <StatusBadge
                             variant={badge.variant}
                             label={badge.label}
                             showDot
                           />
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          <Link
-                            href={iv.action_href}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#183B63] hover:text-[#152F4D] hover:underline"
-                          >
-                            <span>Inspect</span>
-                            <ArrowRightIcon className="h-3 w-3" />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <p className="mt-0.5 text-xs text-[#7A7A7A]">
+                          {iv.position} · {iv.department}
+                        </p>
+                      </div>
+
+                      <Link
+                        href={iv.action_href}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-[#EF6131]"
+                      >
+                        <span>Inspect</span>
+                        <ArrowRightIcon className="h-3 w-3" />
+                      </Link>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[#E7E7E7] pt-2.5 text-xs sm:grid-cols-2">
+                      <div>
+                        <span className="text-[10px] font-semibold text-[#7A7A7A] uppercase">
+                          Interviewer
+                        </span>
+                        <p className="font-medium text-[#141414]">
+                          {iv.interviewer}
+                        </p>
+                      </div>
+                      <div className="sm:text-right">
+                        <span className="text-[10px] font-semibold text-[#7A7A7A] uppercase">
+                          Schedule
+                        </span>
+                        <p className="font-medium text-[#141414]">
+                          {iv.scheduled_date} · {iv.scheduled_time}
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       </section>

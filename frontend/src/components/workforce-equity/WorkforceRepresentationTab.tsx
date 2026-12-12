@@ -49,9 +49,9 @@ function buildStackedData(rows: DimensionRepresentationRow[]) {
 }
 
 const GROUP_COLORS: Record<string, string> = {
-  Men: "#183B63",
-  Women: "#0F766E",
-  "Non-binary / Other": "#B45309",
+  Men: "#141414",
+  Women: "#EF6131",
+  "Non-binary / Other": "#EF6131",
 };
 
 export function WorkforceRepresentationTab({
@@ -81,13 +81,13 @@ export function WorkforceRepresentationTab({
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Department Stacked Representation */}
-        <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
+        <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+              <h2 className="font-sans text-lg font-normal text-[#141414]">
                 Representation by Department
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#7A7A7A]">
                 Share of reported employees per department (small cohorts &lt;{" "}
                 {representation.min_cohort_size} suppressed)
               </p>
@@ -102,17 +102,17 @@ export function WorkforceRepresentationTab({
                   data={deptChart.data}
                   margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
                   <XAxis
                     dataKey="name"
-                    tick={{ fill: "#526987", fontSize: 11 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={[0, 100]}
-                    tick={{ fill: "#526987", fontSize: 11 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                     tickFormatter={(v) => `${v}%`}
                   />
@@ -120,7 +120,7 @@ export function WorkforceRepresentationTab({
                     formatter={(val) => `${Number(val).toFixed(1)}%`}
                     contentStyle={{
                       borderRadius: "6px",
-                      borderColor: "#CBD5E1",
+                      borderColor: "#E7E7E7",
                       fontSize: "12px",
                     }}
                   />
@@ -130,14 +130,14 @@ export function WorkforceRepresentationTab({
                       key={g}
                       dataKey={g}
                       stackId="dept"
-                      fill={GROUP_COLORS[g] ?? "#526987"}
+                      fill={GROUP_COLORS[g] ?? "#7A7A7A"}
                       maxBarSize={44}
                     />
                   ))}
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#526987]">
+              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#E7E7E7] bg-[#F6F6F6] text-xs text-[#7A7A7A]">
                 No department representation data for current filters.
               </div>
             )}
@@ -145,13 +145,13 @@ export function WorkforceRepresentationTab({
         </section>
 
         {/* Job Family Stacked Representation */}
-        <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
+        <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+              <h2 className="font-sans text-lg font-normal text-[#141414]">
                 Representation by Job Family
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#7A7A7A]">
                 Share of reported employees per job family (small cohorts &lt;{" "}
                 {representation.min_cohort_size} suppressed)
               </p>
@@ -166,17 +166,17 @@ export function WorkforceRepresentationTab({
                   data={familyChart.data}
                   margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
                   <XAxis
                     dataKey="name"
-                    tick={{ fill: "#526987", fontSize: 11 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={[0, 100]}
-                    tick={{ fill: "#526987", fontSize: 11 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                     tickFormatter={(v) => `${v}%`}
                   />
@@ -184,7 +184,7 @@ export function WorkforceRepresentationTab({
                     formatter={(val) => `${Number(val).toFixed(1)}%`}
                     contentStyle={{
                       borderRadius: "6px",
-                      borderColor: "#CBD5E1",
+                      borderColor: "#E7E7E7",
                       fontSize: "12px",
                     }}
                   />
@@ -194,14 +194,14 @@ export function WorkforceRepresentationTab({
                       key={g}
                       dataKey={g}
                       stackId="family"
-                      fill={GROUP_COLORS[g] ?? "#526987"}
+                      fill={GROUP_COLORS[g] ?? "#7A7A7A"}
                       maxBarSize={44}
                     />
                   ))}
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#526987]">
+              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#E7E7E7] bg-[#F6F6F6] text-xs text-[#7A7A7A]">
                 No job-family representation data for current filters.
               </div>
             )}
@@ -210,13 +210,13 @@ export function WorkforceRepresentationTab({
       </div>
 
       {/* Seniority Levels Stacked Chart + Table */}
-      <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
+      <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+            <h2 className="font-sans text-lg font-normal text-[#141414]">
               Seniority Level Distribution (L3–L7+)
             </h2>
-            <p className="mt-0.5 text-xs text-[#526987]">
+            <p className="mt-0.5 text-xs text-[#7A7A7A]">
               Comparing Women and Men representation across individual contributor and leadership levels
             </p>
           </div>
@@ -233,17 +233,17 @@ export function WorkforceRepresentationTab({
                 data={levelData}
                 margin={{ top: 8, right: 16, left: 0, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
                 <XAxis
                   dataKey="level"
-                  tick={{ fill: "#526987", fontSize: 12 }}
-                  axisLine={{ stroke: "#CBD5E1" }}
+                  tick={{ fill: "#7A7A7A", fontSize: 12 }}
+                  axisLine={{ stroke: "#E7E7E7" }}
                   tickLine={false}
                 />
                 <YAxis
                   domain={[0, 100]}
-                  tick={{ fill: "#526987", fontSize: 12 }}
-                  axisLine={{ stroke: "#CBD5E1" }}
+                  tick={{ fill: "#7A7A7A", fontSize: 12 }}
+                  axisLine={{ stroke: "#E7E7E7" }}
                   tickLine={false}
                   tickFormatter={(v) => `${v}%`}
                 />
@@ -251,17 +251,17 @@ export function WorkforceRepresentationTab({
                   formatter={(val) => `${Number(val).toFixed(1)}%`}
                   contentStyle={{
                     borderRadius: "6px",
-                    borderColor: "#CBD5E1",
+                    borderColor: "#E7E7E7",
                     fontSize: "12px",
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Bar dataKey="Women" stackId="lvl" fill="#0F766E" maxBarSize={48} />
-                <Bar dataKey="Men" stackId="lvl" fill="#183B63" maxBarSize={48} />
+                <Bar dataKey="Women" stackId="lvl" fill="#EF6131" maxBarSize={48} />
+                <Bar dataKey="Men" stackId="lvl" fill="#141414" maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex h-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#526987]">
+            <div className="flex h-full items-center justify-center rounded border border-dashed border-[#E7E7E7] bg-[#F6F6F6] text-xs text-[#7A7A7A]">
               No seniority level data available for current filters.
             </div>
           )}

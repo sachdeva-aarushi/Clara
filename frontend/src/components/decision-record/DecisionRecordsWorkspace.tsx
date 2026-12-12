@@ -234,14 +234,14 @@ export function DecisionRecordsWorkspace() {
     <div className="space-y-6">
       <section
         aria-label="Compile and Select Decision Records"
-        className="no-print rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs space-y-4 print:hidden"
+        className="no-print rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-4 print:hidden"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
               Compile Candidate Decision Record
             </h2>
-            <p className="mt-0.5 text-xs text-[#526987]">
+            <p className="mt-0.5 text-xs text-[#7A7A7A]">
               Assembles approved role criteria, verified transcript evidence,
               human scores, comments, and Stage 1/2 findings.
             </p>
@@ -250,7 +250,7 @@ export function DecisionRecordsWorkspace() {
             type="button"
             onClick={() => void refreshWorkspace()}
             disabled={isLoading || isCompiling}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:border-[#183B63] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1.5 text-xs font-medium text-[#141414] hover:border-[#141414] disabled:opacity-50"
           >
             <RefreshCwIcon className="h-3.5 w-3.5" />
             <span>Refresh</span>
@@ -261,7 +261,7 @@ export function DecisionRecordsWorkspace() {
           <div className="md:col-span-2">
             <label
               htmlFor="compile-interview-select"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Candidate Interview
             </label>
@@ -270,7 +270,7 @@ export function DecisionRecordsWorkspace() {
               value={selectedInterviewId}
               onChange={(e) => setSelectedInterviewId(e.target.value)}
               disabled={interviews.length === 0 || isCompiling}
-              className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+              className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414]"
             >
               {interviews.length === 0 ? (
                 <option value="">No candidate interviews found</option>
@@ -288,7 +288,7 @@ export function DecisionRecordsWorkspace() {
           <div>
             <label
               htmlFor="compile-generated-by"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Compiler / Reviewer
             </label>
@@ -298,7 +298,7 @@ export function DecisionRecordsWorkspace() {
               value={generatedBy}
               onChange={(e) => setGeneratedBy(e.target.value)}
               disabled={isCompiling}
-              className="mt-1 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+              className="mt-1 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414]"
             />
           </div>
 
@@ -307,7 +307,7 @@ export function DecisionRecordsWorkspace() {
               type="button"
               onClick={() => void handleCompile()}
               disabled={interviews.length === 0 || isCompiling}
-              className="w-full rounded-md border border-[#183B63] bg-[#183B63] px-4 py-2 text-sm font-medium text-white hover:bg-[#152F4D] disabled:opacity-50"
+              className="w-full rounded-md border border-[#141414] bg-[#141414] px-4 py-2 text-sm font-medium text-white hover:bg-[#141414] disabled:opacity-50"
             >
               {isCompiling ? "Compiling..." : "Compile Decision Record"}
             </button>
@@ -315,8 +315,8 @@ export function DecisionRecordsWorkspace() {
         </div>
 
         {records.length > 0 ? (
-          <div className="border-t border-[#CBD5E1] pt-3 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
+          <div className="border-t border-[#E7E7E7] pt-3 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
               Persisted Decision Records ({records.length})
             </p>
             <div className="flex flex-wrap gap-2">
@@ -329,8 +329,8 @@ export function DecisionRecordsWorkspace() {
                     onClick={() => void handleSelectRecord(rec.id)}
                     className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
                       isSelected
-                        ? "border-[#183B63] bg-[#183B63] text-white"
-                        : "border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] hover:border-[#183B63]"
+                        ? "border-[#141414] bg-[#141414] text-white"
+                        : "border-[#E7E7E7] bg-[#F6F6F6] text-[#141414] hover:border-[#141414]"
                     }`}
                   >
                     <span className="font-medium">

@@ -52,13 +52,13 @@ export function WorkforceLeadershipTab({
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Management vs Executive Representation */}
-        <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
+        <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+              <h2 className="font-sans text-lg font-normal text-[#141414]">
                 Management &amp; Executive Representation
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#7A7A7A]">
                 Comparing Individual Contributors (L3–L5), Management (L6), and Executive Leadership (L7+)
               </p>
             </div>
@@ -75,17 +75,17 @@ export function WorkforceLeadershipTab({
                   data={tierChartData}
                   margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
                   <XAxis
                     dataKey="tier"
-                    tick={{ fill: "#526987", fontSize: 11 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={[0, 100]}
-                    tick={{ fill: "#526987", fontSize: 11 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 11 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                     tickFormatter={(v) => `${v}%`}
                   />
@@ -93,17 +93,17 @@ export function WorkforceLeadershipTab({
                     formatter={(val) => `${Number(val).toFixed(1)}%`}
                     contentStyle={{
                       borderRadius: "6px",
-                      borderColor: "#CBD5E1",
+                      borderColor: "#E7E7E7",
                       fontSize: "12px",
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Bar dataKey="Women" stackId="tier" fill="#0F766E" maxBarSize={48} />
-                  <Bar dataKey="Men" stackId="tier" fill="#183B63" maxBarSize={48} />
+                  <Bar dataKey="Women" stackId="tier" fill="#EF6131" maxBarSize={48} />
+                  <Bar dataKey="Men" stackId="tier" fill="#141414" maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#526987]">
+              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#E7E7E7] bg-[#F6F6F6] text-xs text-[#7A7A7A]">
                 No leadership tier data matches the current filters.
               </div>
             )}
@@ -112,22 +112,22 @@ export function WorkforceLeadershipTab({
           <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
+                <tr className="border-b border-[#E7E7E7] bg-[#F6F6F6] text-[11px] font-semibold tracking-wide text-[#7A7A7A] uppercase">
                   <th className="px-3 py-2">Tier</th>
                   <th className="px-3 py-2 text-right">Total n</th>
                   <th className="px-3 py-2">Reported Breakdown</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-[#E7E7E7]">
                 {managementVsExecutive.map((tier) => (
                   <tr key={tier.tier_key}>
-                    <td className="px-3 py-2.5 font-medium text-[#0F172A]">
+                    <td className="px-3 py-2.5 font-medium text-[#141414]">
                       {tier.tier_label}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-[#526987]">
+                    <td className="px-3 py-2.5 text-right text-[#7A7A7A]">
                       {tier.total_headcount}
                     </td>
-                    <td className="px-3 py-2.5 text-[#0F172A]">
+                    <td className="px-3 py-2.5 text-[#141414]">
                       {tier.groups.map((g) => (
                         <span key={g.demographic_group} className="mr-3 inline-block">
                           {g.demographic_group}:{" "}
@@ -145,13 +145,13 @@ export function WorkforceLeadershipTab({
         </section>
 
         {/* Promotion & Retention Patterns */}
-        <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs">
+        <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="font-serif text-lg font-normal text-[#0F172A]">
+              <h2 className="font-sans text-lg font-normal text-[#141414]">
                 Promotion &amp; Retention Rates
               </h2>
-              <p className="mt-0.5 text-xs text-[#526987]">
+              <p className="mt-0.5 text-xs text-[#7A7A7A]">
                 Period promotion and retention percentages across reported demographic cohorts
               </p>
             </div>
@@ -168,17 +168,17 @@ export function WorkforceLeadershipTab({
                   data={progressionData}
                   margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
                   <XAxis
                     dataKey="group"
-                    tick={{ fill: "#526987", fontSize: 12 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 12 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={[0, 100]}
-                    tick={{ fill: "#526987", fontSize: 12 }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fill: "#7A7A7A", fontSize: 12 }}
+                    axisLine={{ stroke: "#E7E7E7" }}
                     tickLine={false}
                     tickFormatter={(v) => `${v}%`}
                   />
@@ -186,7 +186,7 @@ export function WorkforceLeadershipTab({
                     formatter={(val) => `${Number(val).toFixed(1)}%`}
                     contentStyle={{
                       borderRadius: "6px",
-                      borderColor: "#CBD5E1",
+                      borderColor: "#E7E7E7",
                       fontSize: "12px",
                     }}
                   />
@@ -194,21 +194,21 @@ export function WorkforceLeadershipTab({
                   <Bar
                     dataKey="promotion"
                     name="Promotion Rate %"
-                    fill="#0F766E"
+                    fill="#EF6131"
                     maxBarSize={40}
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="retention"
                     name="Retention Rate %"
-                    fill="#183B63"
+                    fill="#141414"
                     maxBarSize={40}
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#526987]">
+              <div className="flex h-full items-center justify-center rounded border border-dashed border-[#E7E7E7] bg-[#F6F6F6] text-xs text-[#7A7A7A]">
                 No unsuppressed cohorts available for promotion/retention rates.
               </div>
             )}
@@ -217,7 +217,7 @@ export function WorkforceLeadershipTab({
           <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
+                <tr className="border-b border-[#E7E7E7] bg-[#F6F6F6] text-[11px] font-semibold tracking-wide text-[#7A7A7A] uppercase">
                   <th className="px-3 py-2">Group</th>
                   <th className="px-3 py-2 text-right">n</th>
                   <th className="px-3 py-2 text-right">Promoted</th>
@@ -225,24 +225,24 @@ export function WorkforceLeadershipTab({
                   <th className="px-3 py-2 text-right">Retention</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-[#E7E7E7]">
                 {representation.progression_and_retention.map((row) => (
                   <tr key={row.demographic_group}>
-                    <td className="px-3 py-2.5 font-medium text-[#0F172A]">
+                    <td className="px-3 py-2.5 font-medium text-[#141414]">
                       {row.demographic_group}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-[#526987]">
+                    <td className="px-3 py-2.5 text-right text-[#7A7A7A]">
                       {row.headcount}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-[#0F172A]">
+                    <td className="px-3 py-2.5 text-right text-[#141414]">
                       {row.is_suppressed ? "Suppressed" : row.promoted_count}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-medium text-[#0F766E]">
+                    <td className="px-3 py-2.5 text-right font-medium text-[#EF6131]">
                       {row.is_suppressed || row.promotion_rate_pct === null
                         ? "Suppressed"
                         : `${row.promotion_rate_pct.toFixed(1)}%`}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-[#0F172A]">
+                    <td className="px-3 py-2.5 text-right text-[#141414]">
                       {row.is_suppressed || row.retention_rate_pct === null
                         ? "Suppressed"
                         : `${row.retention_rate_pct.toFixed(1)}%`}

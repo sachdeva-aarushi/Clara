@@ -90,17 +90,17 @@ export function FindingsPanel({
   return (
     <section
       aria-labelledby="findings-heading"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs space-y-4"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] pb-3">
         <div>
           <h2
             id="findings-heading"
-            className="font-serif text-lg font-normal text-[#0F172A]"
+            className="font-sans text-lg font-normal text-[#141414]"
           >
             Evidence-Linked Audit Findings
           </h2>
-          <p className="mt-0.5 text-xs text-[#526987]">
+          <p className="mt-0.5 text-xs text-[#7A7A7A]">
             Select any finding to highlight its verbatim span in the original job
             description.
           </p>
@@ -120,7 +120,7 @@ export function FindingsPanel({
       ) : null}
 
       {findings.length === 0 ? (
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-sm text-[#526987]">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-sm text-[#7A7A7A]">
           No vague, duplicated, inflated, or weakly justified requirements were
           flagged for this job description.
         </div>
@@ -135,8 +135,8 @@ export function FindingsPanel({
                 key={finding.id}
                 className={`rounded-md border p-4 transition-colors ${
                   isSelected
-                    ? "border-[#183B63] bg-[#F8FAFC]"
-                    : "border-[#CBD5E1] bg-[#FFFFFF]"
+                    ? "border-[#141414] bg-[#F6F6F6]"
+                    : "border-[#E7E7E7] bg-[#FFFFFF]"
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -160,7 +160,7 @@ export function FindingsPanel({
                     onClick={() =>
                       onSelectFinding(isSelected ? null : finding.id)
                     }
-                    className="text-xs font-medium text-[#183B63] underline-offset-2 hover:underline"
+                    className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
                   >
                     {isSelected
                       ? "Clear span highlight"
@@ -168,25 +168,25 @@ export function FindingsPanel({
                   </button>
                 </div>
 
-                <blockquote className="mt-3 rounded border-l-2 border-[#B45309] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]">
+                <blockquote className="mt-3 rounded border-l-2 border-[#EF6131] bg-[#F6F6F6] px-3 py-2 text-sm text-[#141414]">
                   &ldquo;{finding.excerpt}&rdquo;
                 </blockquote>
 
                 <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
                       Audit Rationale
                     </p>
-                    <p className="mt-1 text-sm text-[#0F172A]">
+                    <p className="mt-1 text-sm text-[#141414]">
                       {finding.rationale}
                     </p>
                   </div>
                   {finding.suggested_revision ? (
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[#0F766E]">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[#EF6131]">
                         Suggested Observable Wording
                       </p>
-                      <p className="mt-1 text-sm text-[#0F172A]">
+                      <p className="mt-1 text-sm text-[#141414]">
                         {finding.suggested_revision}
                       </p>
                     </div>
@@ -194,16 +194,16 @@ export function FindingsPanel({
                 </div>
 
                 {finding.review_rationale ? (
-                  <div className="mt-3 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs text-[#526987]">
-                    <span className="font-semibold text-[#0F172A]">
+                  <div className="mt-3 rounded border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs text-[#7A7A7A]">
+                    <span className="font-semibold text-[#141414]">
                       Reviewer note ({finding.reviewed_by ?? "Reviewer"}):
                     </span>{" "}
                     {finding.review_rationale}
                   </div>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#CBD5E1]/70 pt-3">
-                  <span className="text-xs text-[#526987]">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E7]/70 pt-3">
+                  <span className="text-xs text-[#7A7A7A]">
                     Source: {finding.source_type} ({finding.char_start}–
                     {finding.char_end})
                   </span>
@@ -214,19 +214,19 @@ export function FindingsPanel({
                       setActiveReviewId(isReviewing ? null : finding.id);
                       setReviewRationale(finding.review_rationale ?? "");
                     }}
-                    className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#183B63] hover:border-[#183B63]"
+                    className="rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#141414] hover:border-[#141414]"
                   >
                     {isReviewing ? "Cancel Review" : "Review Finding"}
                   </button>
                 </div>
 
                 {isReviewing ? (
-                  <div className="mt-3 space-y-3 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3">
+                  <div className="mt-3 space-y-3 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
                         <label
                           htmlFor={`reviewer-${finding.id}`}
-                          className="block text-xs font-medium text-[#526987]"
+                          className="block text-xs font-medium text-[#7A7A7A]"
                         >
                           Reviewer
                         </label>
@@ -235,13 +235,13 @@ export function FindingsPanel({
                           type="text"
                           value={reviewerName}
                           onChange={(e) => setReviewerName(e.target.value)}
-                          className="mt-1 w-full rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]"
+                          className="mt-1 w-full rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]"
                         />
                       </div>
                       <div className="sm:col-span-2">
                         <label
                           htmlFor={`rationale-${finding.id}`}
-                          className="block text-xs font-medium text-[#526987]"
+                          className="block text-xs font-medium text-[#7A7A7A]"
                         >
                           Review Rationale (required)
                         </label>
@@ -251,7 +251,7 @@ export function FindingsPanel({
                           value={reviewRationale}
                           onChange={(e) => setReviewRationale(e.target.value)}
                           placeholder="Reason for accepting, dismissing, or requesting evidence"
-                          className="mt-1 w-full rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A]"
+                          className="mt-1 w-full rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]"
                         />
                       </div>
                     </div>
@@ -262,7 +262,7 @@ export function FindingsPanel({
                         onClick={() =>
                           void submitDecision(finding.id, "accepted")
                         }
-                        className="rounded border border-[#059669] bg-[#059669] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                        className="rounded border border-[#141414] bg-[#141414] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
                       >
                         Accept
                       </button>
@@ -272,7 +272,7 @@ export function FindingsPanel({
                         onClick={() =>
                           void submitDecision(finding.id, "dismissed")
                         }
-                        className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#0F172A] hover:border-[#0F172A] disabled:opacity-50"
+                        className="rounded border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#141414] hover:border-[#141414] disabled:opacity-50"
                       >
                         Dismiss
                       </button>
@@ -282,7 +282,7 @@ export function FindingsPanel({
                         onClick={() =>
                           void submitDecision(finding.id, "needs_more_evidence")
                         }
-                        className="rounded border border-[#0F766E] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#0F766E]/10 disabled:opacity-50"
+                        className="rounded border border-[#EF6131] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#EF6131] hover:bg-[#EF6131]/10 disabled:opacity-50"
                       >
                         Needs More Evidence
                       </button>

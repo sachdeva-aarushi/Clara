@@ -19,23 +19,23 @@ export function ActiveRecruitmentTable({ items }: ActiveRecruitmentTableProps) {
   return (
     <section
       aria-labelledby="active-recruitment-heading"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2
             id="active-recruitment-heading"
-            className="font-serif text-lg font-normal text-[#0F172A]"
+            className="font-sans text-lg font-normal text-[#141414]"
           >
             Active Recruitment
           </h2>
-          <p className="mt-0.5 text-xs text-[#526987]">
+          <p className="mt-0.5 text-xs text-[#7A7A7A]">
             Open requisitions, assigned hiring leads, candidate volume, and current workflow stage
           </p>
         </div>
         <Link
           href="/role-integrity"
-          className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#183B63] transition-colors hover:border-[#183B63] hover:bg-[#F8FAFC]"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] hover:bg-[#F6F6F6]"
         >
           <span>Manage Requisitions</span>
           <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -60,7 +60,7 @@ export function ActiveRecruitmentTable({ items }: ActiveRecruitmentTableProps) {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[680px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
+              <tr className="border-b border-[#E7E7E7] bg-[#F6F6F6] text-[11px] font-semibold tracking-wide text-[#7A7A7A] uppercase">
                 <th className="px-3 py-2.5">Position</th>
                 <th className="px-3 py-2.5">Department</th>
                 <th className="px-3 py-2.5">Hiring Manager</th>
@@ -70,31 +70,31 @@ export function ActiveRecruitmentTable({ items }: ActiveRecruitmentTableProps) {
                 <th className="px-3 py-2.5">Priority</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-[#E7E7E7]">
               {items.map((row) => (
                 <tr
                   key={row.role_id}
-                  className="transition-colors hover:bg-[#F8FAFC]"
+                  className="transition-colors hover:bg-[#F6F6F6]"
                 >
                   <td className="px-3 py-3">
                     <Link
                       href="/role-integrity"
-                      className="font-medium text-[#0F172A] hover:text-[#183B63] hover:underline"
+                      className="font-medium text-[#141414] hover:text-[#141414] hover:underline"
                     >
                       {row.position}
                     </Link>
-                    <div className="text-xs text-[#526987]">{row.seniority}</div>
+                    <div className="text-xs text-[#7A7A7A]">{row.seniority}</div>
                   </td>
-                  <td className="px-3 py-3 text-xs text-[#0F172A]">
+                  <td className="px-3 py-3 text-xs text-[#141414]">
                     {row.department}
                   </td>
-                  <td className="px-3 py-3 text-xs text-[#526987]">
+                  <td className="px-3 py-3 text-xs text-[#7A7A7A]">
                     {row.hiring_manager}
                   </td>
-                  <td className="px-3 py-3 text-right font-medium text-[#0F172A]">
+                  <td className="px-3 py-3 text-right font-medium text-[#141414]">
                     {row.openings}
                   </td>
-                  <td className="px-3 py-3 text-right font-medium text-[#0F172A]">
+                  <td className="px-3 py-3 text-right font-medium text-[#141414]">
                     {row.candidates_count}
                   </td>
                   <td className="px-3 py-3">

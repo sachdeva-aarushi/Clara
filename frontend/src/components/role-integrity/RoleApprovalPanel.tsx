@@ -61,17 +61,17 @@ export function RoleApprovalPanel({
   return (
     <section
       aria-labelledby="approval-heading"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs space-y-5"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] pb-3">
         <div>
           <h2
             id="approval-heading"
-            className="font-serif text-lg font-normal text-[#0F172A]"
+            className="font-sans text-lg font-normal text-[#141414]"
           >
             Human Review Sign-Off &amp; Rubric Persistence
           </h2>
-          <p className="mt-0.5 text-xs text-[#526987]">
+          <p className="mt-0.5 text-xs text-[#7A7A7A]">
             Approve the revised brief and rubric version to persist this role
             for downstream Stage 2 evaluations.
           </p>
@@ -87,14 +87,14 @@ export function RoleApprovalPanel({
       </div>
 
       {roleStatus === "approved" && approvedBy ? (
-        <div className="flex items-start gap-2.5 rounded-md border border-[#059669]/30 bg-[#059669]/8 p-3.5 text-xs text-[#0F172A]">
-          <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+        <div className="flex items-start gap-2.5 rounded-md border border-[#141414]/30 bg-[#141414]/8 p-3.5 text-xs text-[#141414]">
+          <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#141414]" />
           <div>
             <p className="font-semibold">
               Approved by {approvedBy} (Rubric v{rubricVersion})
             </p>
             {approvedAt ? (
-              <p className="text-[#526987]">
+              <p className="text-[#7A7A7A]">
                 Saved at {new Date(approvedAt).toLocaleString()}
               </p>
             ) : null}
@@ -115,7 +115,7 @@ export function RoleApprovalPanel({
           <div>
             <label
               htmlFor="approval-reviewer"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Reviewer Name
             </label>
@@ -125,14 +125,14 @@ export function RoleApprovalPanel({
               value={reviewerName}
               onChange={(e) => setReviewerName(e.target.value)}
               disabled={isApproving}
-              className="mt-1.5 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A] focus:border-[#183B63] focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414] focus:border-[#141414] focus:outline-none"
               required
             />
           </div>
           <div className="md:col-span-2">
             <label
               htmlFor="approval-notes"
-              className="block text-xs font-semibold uppercase tracking-wide text-[#526987]"
+              className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
             >
               Approval Notes (Optional)
             </label>
@@ -143,7 +143,7 @@ export function RoleApprovalPanel({
               onChange={(e) => setApprovalNotes(e.target.value)}
               placeholder="Document brief adjustments or rubric sign-off context"
               disabled={isApproving}
-              className="mt-1.5 w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A] focus:border-[#183B63] focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414] focus:border-[#141414] focus:outline-none"
             />
           </div>
         </div>
@@ -152,7 +152,7 @@ export function RoleApprovalPanel({
           <button
             type="submit"
             disabled={isApproving}
-            className="inline-flex items-center justify-center rounded-md border border-[#183B63] bg-[#183B63] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#152F4D] disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-md border border-[#141414] bg-[#141414] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-60"
           >
             {isApproving
               ? "Saving Approval..."
@@ -164,18 +164,18 @@ export function RoleApprovalPanel({
       </form>
 
       {auditEvents.length > 0 ? (
-        <div className="border-t border-[#CBD5E1] pt-4 space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
+        <div className="border-t border-[#E7E7E7] pt-4 space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
             Role Audit Trail ({auditEvents.length})
           </h3>
-          <ul className="space-y-1.5 text-xs text-[#526987]">
+          <ul className="space-y-1.5 text-xs text-[#7A7A7A]">
             {auditEvents.map((event) => (
               <li
                 key={event.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2"
               >
                 <span>
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-[#141414]">
                     {event.action}
                   </span>{" "}
                   by <code className="font-mono">{event.actor}</code>

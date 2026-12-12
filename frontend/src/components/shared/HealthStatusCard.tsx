@@ -157,14 +157,14 @@ export function HealthStatusCard() {
   return (
     <section
       aria-labelledby="backend-health-heading"
-      className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-5 shadow-xs"
+      className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200"
     >
-      <div className="flex flex-col gap-3 border-b border-[#CBD5E1] pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#E7E7E7] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2
               id="backend-health-heading"
-              className="font-serif text-lg font-normal text-[#0F172A]"
+              className="font-sans text-lg font-normal text-[#141414]"
             >
               Backend Service Readiness
             </h2>
@@ -174,9 +174,9 @@ export function HealthStatusCard() {
               label={overallLabel}
             />
           </div>
-          <p className="text-xs text-[#526987]">
+          <p className="text-xs text-[#7A7A7A]">
             Live status from{" "}
-            <code className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 font-mono text-[11px] text-[#0F172A]">
+            <code className="rounded border border-[#E7E7E7] bg-[#F6F6F6] px-1.5 py-0.5 font-mono text-[11px] text-[#141414]">
               GET /api/health
             </code>{" "}
             at {frontendEnv.apiBaseUrl}
@@ -187,10 +187,10 @@ export function HealthStatusCard() {
           type="button"
           onClick={handleRefresh}
           disabled={isRefreshing}
-          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] transition-colors hover:bg-[#F6F6F6] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCwIcon
-            className={`h-3.5 w-3.5 text-[#526987] ${
+            className={`h-3.5 w-3.5 text-[#7A7A7A] ${
               isRefreshing ? "animate-spin" : ""
             }`}
           />
@@ -199,40 +199,40 @@ export function HealthStatusCard() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#526987] uppercase">
-              <CheckCircleIcon className="h-3.5 w-3.5 text-[#183B63]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#7A7A7A] uppercase">
+              <CheckCircleIcon className="h-3.5 w-3.5 text-[#141414]" />
               <span>API Runtime</span>
             </span>
             <StatusBadge variant="navy" label={`v${health.version}`} />
           </div>
           <dl className="mt-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#526987]">Service</dt>
-              <dd className="font-mono font-medium text-[#0F172A]">
+              <dt className="text-[#7A7A7A]">Service</dt>
+              <dd className="font-mono font-medium text-[#141414]">
                 {health.service}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#526987]">Environment</dt>
-              <dd className="font-medium text-[#0F172A]">
+              <dt className="text-[#7A7A7A]">Environment</dt>
+              <dd className="font-medium text-[#141414]">
                 {health.environment}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#526987]">Demo mode</dt>
-              <dd className="font-medium text-[#0F172A]">
+              <dt className="text-[#7A7A7A]">Demo mode</dt>
+              <dd className="font-medium text-[#141414]">
                 {health.demo_mode ? "Enabled (Synthetic)" : "Disabled"}
               </dd>
             </div>
           </dl>
         </div>
 
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#526987] uppercase">
-              <DatabaseIcon className="h-3.5 w-3.5 text-[#183B63]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#7A7A7A] uppercase">
+              <DatabaseIcon className="h-3.5 w-3.5 text-[#141414]" />
               <span>Database</span>
             </span>
             <StatusBadge
@@ -241,17 +241,17 @@ export function HealthStatusCard() {
               label={dbBadge.label}
             />
           </div>
-          <p className="mt-3 text-xs leading-5 text-[#526987]">
+          <p className="mt-3 text-xs leading-5 text-[#7A7A7A]">
             {health.database.detail
               ? health.database.detail
               : "PostgreSQL connection verified via backend health probe."}
           </p>
         </div>
 
-        <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-4">
+        <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#526987] uppercase">
-              <CpuIcon className="h-3.5 w-3.5 text-[#183B63]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#7A7A7A] uppercase">
+              <CpuIcon className="h-3.5 w-3.5 text-[#141414]" />
               <span>AI Provider</span>
             </span>
             <StatusBadge
@@ -262,20 +262,20 @@ export function HealthStatusCard() {
           </div>
           <dl className="mt-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#526987]">Provider</dt>
-              <dd className="font-mono font-medium uppercase text-[#0F172A]">
+              <dt className="text-[#7A7A7A]">Provider</dt>
+              <dd className="font-mono font-medium uppercase text-[#141414]">
                 {health.ai.provider}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#526987]">Model</dt>
-              <dd className="truncate font-mono font-medium text-[#0F172A]">
+              <dt className="text-[#7A7A7A]">Model</dt>
+              <dd className="truncate font-mono font-medium text-[#141414]">
                 {health.ai.model}
               </dd>
             </div>
           </dl>
           {!health.ai.configured ? (
-            <p className="mt-2 text-[11px] leading-4 text-[#B45309]">
+            <p className="mt-2 text-[11px] leading-4 text-[#EF6131]">
               Set GROQ_API_KEY in backend environment before running AI
               endpoints.
             </p>
@@ -283,7 +283,7 @@ export function HealthStatusCard() {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#CBD5E1] pt-3 text-xs text-[#526987]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E7] pt-3 text-xs text-[#7A7A7A]">
         <span>Last server timestamp: {health.timestamp}</span>
         <span>
           Health checks verify connectivity without invoking external AI calls.

@@ -383,6 +383,7 @@ export function EvaluationIntegrityWorkspace() {
               <CandidateInterviewCard
                 key={`${primaryInterview.id}:${heroDemoRevision}`}
                 interview={primaryInterview}
+                accentTheme="black"
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   primaryInterview.id
                 )}
@@ -396,6 +397,7 @@ export function EvaluationIntegrityWorkspace() {
               <CandidateInterviewCard
                 key={`${secondaryInterview.id}:${heroDemoRevision}`}
                 interview={secondaryInterview}
+                accentTheme="orange"
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   secondaryInterview.id
                 )}
@@ -417,10 +419,10 @@ export function EvaluationIntegrityWorkspace() {
               onReviewFinding={handleReviewFinding}
             />
           ) : (
-            <div className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 text-xs text-[#526987]">
+            <div className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-4 text-xs text-[#7A7A7A]">
               At least two candidate interviews for the same role are required
               to run cross-candidate evaluation comparison. Click{" "}
-              <span className="font-medium text-[#0F172A]">
+              <span className="font-medium text-[#141414]">
                 Load Hero Scenario (Daniel vs. Maya)
               </span>{" "}
               above to load a paired candidate set.

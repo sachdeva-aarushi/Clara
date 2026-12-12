@@ -200,11 +200,11 @@ export function WorkforceEquityWorkspace() {
   return (
     <div className="space-y-6">
       {/* Guardrail & Synthetic Disclosure Strip */}
-      <div className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs">
+      <div className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
-            <p className="text-xs leading-5 text-[#526987]">
+            <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
+            <p className="text-xs leading-5 text-[#7A7A7A]">
               {payGap?.synthetic_notice ??
                 "Synthetic demo data only (Northstar Technologies). All compensation, representation, progression, and funnel metrics are computed deterministically in Python/Pandas from aggregate records."}
             </p>
@@ -240,7 +240,7 @@ export function WorkforceEquityWorkspace() {
       {/* 6-Section Navigation Bar */}
       <nav
         aria-label="Workforce Equity sections"
-        className="flex gap-1.5 overflow-x-auto rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-1.5 shadow-xs"
+        className="flex gap-1.5 overflow-x-auto rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-1.5 shadow-xs"
       >
         {SECTION_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -251,8 +251,8 @@ export function WorkforceEquityWorkspace() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex shrink-0 items-center gap-2 rounded px-3.5 py-2 text-xs font-medium transition-colors ${
                 isActive
-                  ? "bg-[#183B63] text-white"
-                  : "text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#183B63]"
+                  ? "bg-[#141414] text-white"
+                  : "text-[#141414] hover:bg-[#F6F6F6] hover:text-[#141414]"
               }`}
             >
               <span>{tab.label}</span>
@@ -260,10 +260,10 @@ export function WorkforceEquityWorkspace() {
                 <span
                   className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                     isActive
-                      ? "bg-white text-[#183B63]"
+                      ? "bg-white text-[#141414]"
                       : highFindingCount > 0
-                        ? "bg-[#BE123C] text-white"
-                        : "bg-[#B45309] text-white"
+                        ? "bg-[#EF6131] text-white"
+                        : "bg-[#EF6131] text-white"
                   }`}
                 >
                   {findingCount}
@@ -348,8 +348,8 @@ export function WorkforceEquityWorkspace() {
             />
           ) : null}
 
-          <div className="flex items-start gap-2 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-xs text-[#526987]">
-            <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#183B63]" />
+          <div className="flex items-start gap-2 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3 text-xs text-[#7A7A7A]">
+            <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141414]" />
             <span>{payGap.descriptive_disclaimer}</span>
           </div>
         </>

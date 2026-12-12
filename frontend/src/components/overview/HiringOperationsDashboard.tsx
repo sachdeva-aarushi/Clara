@@ -138,19 +138,19 @@ export function HiringOperationsDashboard() {
       {/* Filter & Operations Action Bar */}
       <section
         aria-label="Dashboard filters and quick actions"
-        className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs"
+        className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#526987]" />
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#7A7A7A]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search roles, candidates, findings..."
                 aria-label="Search hiring operations"
-                className="w-56 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] py-1.5 pr-3 pl-8 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#183B63] focus:outline-none sm:w-64"
+                className="w-56 rounded-md border border-[#E7E7E7] bg-[#FFFFFF] py-1.5 pr-3 pl-8 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:outline-none sm:w-64"
               />
             </div>
 
@@ -158,7 +158,7 @@ export function HiringOperationsDashboard() {
               value={selectedDepartment}
               onChange={(e) => triggerReload(e.target.value)}
               aria-label="Filter by department"
-              className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A] focus:border-[#183B63] focus:outline-none"
+              className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414] focus:border-[#141414] focus:outline-none"
             >
               <option value="">All Departments</option>
               {(data?.departments ?? []).map((dept) => (
@@ -172,7 +172,7 @@ export function HiringOperationsDashboard() {
               value={selectedStage}
               onChange={(e) => setSelectedStage(e.target.value)}
               aria-label="Filter by recruitment stage"
-              className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#0F172A] focus:border-[#183B63] focus:outline-none"
+              className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414] focus:border-[#141414] focus:outline-none"
             >
               <option value="">All Stages</option>
               {(data?.stages ?? []).map((stage) => (
@@ -190,7 +190,7 @@ export function HiringOperationsDashboard() {
                   setSearchQuery("");
                   triggerReload("");
                 }}
-                className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-[#183B63] hover:border-[#183B63]"
+                className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-2.5 py-1.5 text-xs font-medium text-[#141414] hover:border-[#141414]"
               >
                 Reset
               </button>
@@ -202,7 +202,7 @@ export function HiringOperationsDashboard() {
               type="button"
               onClick={() => triggerReload(selectedDepartment)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:border-[#183B63] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] hover:border-[#141414] disabled:opacity-60"
             >
               <RefreshCwIcon
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -212,7 +212,7 @@ export function HiringOperationsDashboard() {
 
             <Link
               href="/role-integrity"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#183B63] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#152F4D]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#141414] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#141414]"
             >
               <span>Audit Role</span>
               <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -255,16 +255,16 @@ export function HiringOperationsDashboard() {
           />
 
           {/* Human Assurance & Synthetic Demo Footer */}
-          <section className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs">
+          <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
-                <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
-                <p className="text-xs leading-5 text-[#526987]">
+                <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
+                <p className="text-xs leading-5 text-[#7A7A7A]">
                   Clara supports human-led hiring governance and does not rank,
                   select, or reject candidates. All Northstar Technologies
                   requisitions, candidates, interviews, and workforce figures
                   are{" "}
-                  <span className="font-semibold text-[#0F172A]">
+                  <span className="font-semibold text-[#141414]">
                     Synthetic demo data
                   </span>
                   .

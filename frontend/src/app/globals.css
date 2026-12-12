@@ -10,6 +10,8 @@
   --clara-black: #141414;
   --clara-orange: #EF6131;
   --clara-border: #E7E7E7;
+  --clara-shadow-float: 0 10px 28px -10px rgba(20, 20, 20, 0.08), 0 2px 6px -1px rgba(20, 20, 20, 0.04);
+  --clara-shadow-hover: 0 14px 32px -10px rgba(20, 20, 20, 0.14), 0 4px 10px -2px rgba(20, 20, 20, 0.05);
   --clara-font-serif: Roboto, "Helvetica Neue", Arial, sans-serif;
   --clara-font-sans: Roboto, "Helvetica Neue", Arial, sans-serif;
   --clara-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -35,6 +37,20 @@ body {
   color: var(--clara-text);
   font-family: var(--clara-font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+.clara-card {
+  border-radius: 18px;
+  border: 1px solid var(--clara-border);
+  background-color: var(--clara-surface);
+  box-shadow: var(--clara-shadow-float);
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.clara-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--clara-shadow-hover);
+  border-color: var(--clara-black);
 }
 
 @media print {
