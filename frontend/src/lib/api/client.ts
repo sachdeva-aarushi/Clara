@@ -29,6 +29,7 @@ import type {
   TranscriptUpdateRequest,
   WorkforceAnalyticsRequest,
   WorkforceExplainResponse,
+  WorkforceIntelligenceResponse,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -475,4 +476,18 @@ export async function explainWorkforceAnalytics(
     method: "POST",
     body: JSON.stringify(payload ?? {}),
   });
+}
+
+export async function getWorkforceIntelligence(
+  payload?: WorkforceAnalyticsRequest,
+  signal?: AbortSignal
+): Promise<WorkforceIntelligenceResponse> {
+  return apiRequest<WorkforceIntelligenceResponse>(
+    "/api/workforce/intelligence",
+    {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+      signal,
+    }
+  );
 }

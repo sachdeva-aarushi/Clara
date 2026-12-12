@@ -397,3 +397,46 @@ def test_workforce_seed_idempotency_default_min_cohort_and_explain_guardrails(
         ).all()
         assert len(explain_events) == 1
         assert explain_events[0].action == "explained"
+
+
+def test_workforce_intelligence_base_bonus_dimensions_and_findings(
+    make_test_app: Callable[..., FastAPI],
+    monkeypatch: pytest.MonkeyPatch,
+    db_session: Session,
+) -> None:
+    seed_workforce_equity(db_session)
+    db_session.commit()
+
+    for test_client in _make_workforce_client(make_test_app, monkeypatch):
+        resp = test_client.post("/api/workforce/intelligence", json={})
+        assert resp.status_code == 200
+        body = resp.json()
+
+        assert body["is_synthetic"] is True
+        assert body["min_cohort_size"] == 10
+
+        bonus_map = {item["demographic_group"]: item for item in body["base_vs_bonus"]}
+        assert bonus_map["Men"]["is_suppressed"] is False
+        assert bonus_map["Men"]["mean_bonus"] is not None
+        assert bonus_map["Women"]["is_suppressed"] is False
+        assert bonus_map["Non-binary / Other"]["is_suppressed"] is True
+        assert bonus_map["Non-binary / Other"]["mean_bonus"] is None
+
+        depts = {d["dimension_value"]: d for d in body["department_representation"]}
+        assert "Engineering" in depts
+        assert depts["Engineering"]["total_headcount"] > 0
+
+        families = {f["dimension_value"]: f for f in body["job_family_representation"]}
+        assert "Software Engineering" in families
+
+        tiers = {t["tier_key"]: t for t in body["management_vs_executive"]}
+        assert "individual_contributor" in tiers
+        assert "management" in tiers
+        assert "executive" in tiers
+
+        assert len(body["findings"]) >= 1
+        for finding in body["findings"]:
+            assert finding["sample_size"] >= 1
+            assert len(finding["evidence"]) >= 1
+            assert finding["affected_cohort"]
+            assert finding["recommended_investigation"]

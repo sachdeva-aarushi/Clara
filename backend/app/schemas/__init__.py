@@ -76,12 +76,16 @@ from app.schemas.role_integrity import (
     SeniorityAssessment,
 )
 from app.schemas.workforce_equity import (
+    BaseVsBonusGroupMetric,
+    DimensionGroupRepresentation,
+    DimensionRepresentationRow,
     HiringFunnelGroupMetric,
     LeadershipRepresentationSummary,
     LevelGroupRepresentation,
     LevelRepresentationRow,
     LikeForLikeCellGroupComparison,
     LikeForLikeCellMetric,
+    ManagementVsExecutiveRow,
     PayGapAnalyticsResponse,
     PayGapGroupMetric,
     ProgressionRetentionMetric,
@@ -93,6 +97,8 @@ from app.schemas.workforce_equity import (
     WorkforceExplainLLMOutput,
     WorkforceExplainResponse,
     WorkforceFilterState,
+    WorkforceIntelligenceFinding,
+    WorkforceIntelligenceResponse,
 )
 
 __all__ = [

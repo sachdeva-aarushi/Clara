@@ -900,3 +900,89 @@ export interface HiringOperationsOverviewResponse {
   recent_activity: RecentActivityItem[];
   aggregate_composition: OverviewAggregateComposition;
 }
+
+// ---------------------------------------------------------------------------
+// Workforce Intelligence Extension Contracts
+// ---------------------------------------------------------------------------
+
+export interface BaseVsBonusGroupMetric {
+  demographic_group: string;
+  headcount: number;
+  comp_sample_count: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  mean_base_salary: number | null;
+  median_base_salary: number | null;
+  mean_bonus: number | null;
+  median_bonus: number | null;
+  mean_total_compensation: number | null;
+  bonus_share_pct: number | null;
+}
+
+export interface DimensionGroupRepresentation {
+  demographic_group: string;
+  headcount: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  share_pct: number | null;
+}
+
+export interface DimensionRepresentationRow {
+  dimension_value: string;
+  total_headcount: number;
+  reported_headcount: number;
+  undisclosed_count: number;
+  groups: DimensionGroupRepresentation[];
+}
+
+export interface ManagementVsExecutiveRow {
+  tier_key: "individual_contributor" | "management" | "executive";
+  tier_label: string;
+  levels_included: string[];
+  total_headcount: number;
+  reported_headcount: number;
+  groups: DimensionGroupRepresentation[];
+}
+
+export type WorkforceFindingCategory =
+  | "compensation_difference"
+  | "leadership_underrepresentation"
+  | "promotion_disparity"
+  | "hiring_conversion_difference"
+  | "unusual_pattern";
+
+export type WorkforceSectionTab =
+  | "overview"
+  | "compensation"
+  | "representation"
+  | "leadership"
+  | "hiring"
+  | "findings";
+
+export interface WorkforceIntelligenceFinding {
+  id: string;
+  category: WorkforceFindingCategory;
+  title: string;
+  severity: "high" | "medium" | "low";
+  affected_cohort: string;
+  sample_size: number;
+  metric_value: string;
+  evidence: string[];
+  recommended_investigation: string;
+  section_tab: Exclude<WorkforceSectionTab, "findings">;
+}
+
+export interface WorkforceIntelligenceResponse {
+  is_synthetic: boolean;
+  synthetic_notice: string;
+  descriptive_disclaimer: string;
+  min_cohort_size: number;
+  base_vs_bonus: BaseVsBonusGroupMetric[];
+  department_representation: DimensionRepresentationRow[];
+  job_family_representation: DimensionRepresentationRow[];
+  management_vs_executive: ManagementVsExecutiveRow[];
+  findings: WorkforceIntelligenceFinding[];
+  finding_counts_by_severity: Record<string, number>;
+}
