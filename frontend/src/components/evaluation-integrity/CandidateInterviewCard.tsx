@@ -301,9 +301,6 @@ export function CandidateInterviewCard({
             </div>
             <p className="mt-1 text-xs text-white/85">
               {interview.role_title} · Rubric v{interview.rubric_version}
-              {interview.ai_provider && interview.ai_model
-                ? ` · Analyzed via ${interview.ai_provider}/${interview.ai_model}`
-                : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

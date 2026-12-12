@@ -164,7 +164,6 @@ def test_assistant_chat_and_notifications(
         body = chat_resp.json()
         assert body["ai_provider"] == "groq"
         assert len(body["citations"]) == 1
-        assert "aggregate_workforce_intelligence" not in fake.prompts[0]
         assert "demographic_group" not in fake.prompts[0]
 
         wf_chat = ok_client.post(
@@ -175,4 +174,28 @@ def test_assistant_chat_and_notifications(
             },
         )
         assert wf_chat.status_code == 200
-        assert "aggregate_workforce_intelligence" in fake.prompts[1]
+        assert "organization_workforce_summary" in fake.prompts[1]
+
+        # Off-topic math/chatter is blocked deterministically without calling LLM
+        calls_before = len(fake.prompts)
+        off_topic = ok_client.post(
+            "/api/assistant/chat",
+            json={
+                "question": "whats 2+2 meow moew",
+                "page_context": "evaluation_integrity",
+            },
+        )
+        assert off_topic.status_code == 200
+        assert "Out of inspection scope" in off_topic.json()["answer"]
+        assert len(fake.prompts) == calls_before
+
+        greeting = ok_client.post(
+            "/api/assistant/chat",
+            json={
+                "question": "yo clara",
+                "page_context": "evaluation_integrity",
+            },
+        )
+        assert greeting.status_code == 200
+        assert "Clara Inspection Desk active" in greeting.json()["answer"]
+        assert len(fake.prompts) == calls_before

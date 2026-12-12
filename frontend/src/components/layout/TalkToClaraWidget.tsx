@@ -100,7 +100,7 @@ export function TalkToClaraWidget() {
           role: "clara",
           text: response.answer,
           citations: response.citations,
-          meta: `${response.ai_provider}/${response.ai_model}`,
+          meta: "Evidence-Grounded Inspection",
         },
       ]);
     } catch (err) {
@@ -154,7 +154,8 @@ export function TalkToClaraWidget() {
               <div>
                 <h2 className="text-sm font-semibold">Talk to Clara</h2>
                 <p className="text-[11px] text-[#D4D4D4]">
-                  Context: {CONTEXT_LABELS[pageContext]}
+                  Gender Equity &amp; Integrity Inspector ·{" "}
+                  {CONTEXT_LABELS[pageContext]}
                 </p>
               </div>
             </div>
@@ -208,7 +209,9 @@ export function TalkToClaraWidget() {
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
-                      {msg.role === "user" ? "HR Reviewer" : "Clara Intelligence"}
+                      {msg.role === "user"
+                        ? "HR Reviewer"
+                        : "Clara Integrity Inspector"}
                     </span>
                     {msg.meta ? (
                       <StatusBadge variant="neutral" label={msg.meta} />

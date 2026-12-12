@@ -343,9 +343,9 @@ export function ComparisonPanel({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
                   Comparison Summary (Rubric v{comparison.rubric_version})
                 </p>
-                <code className="font-mono text-[11px] text-[#7A7A7A]">
-                  {comparison.ai_provider}/{comparison.ai_model}
-                </code>
+                <span className="text-[11px] font-medium text-[#7A7A7A]">
+                  Evidence-Grounded Comparison
+                </span>
               </div>
               <p className="text-sm leading-6 text-[#141414]">
                 {comparison.summary}

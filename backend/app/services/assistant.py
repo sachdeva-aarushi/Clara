@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 import json
+import re
 from typing import Any
 import uuid
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
+from app.core.exceptions import AIProviderError
 from app.models.decision_record import DecisionRecord
 from app.models.evaluation_comparison import EvaluationComparison
 from app.models.finding import Finding
@@ -24,14 +26,115 @@ from app.services.ai.base import AIProvider
 from app.services.workforce_equity.analytics import compute_pay_gap_analytics
 from app.services.workforce_equity.intelligence import compute_workforce_intelligence
 
-ASSISTANT_SYSTEM_PROMPT = """You are Clara, an enterprise Hiring-Integrity AI Assistant for Northstar Technologies.
+ASSISTANT_SYSTEM_PROMPT = """You are Clara, Northstar Technologies' internal Hiring Integrity & Gender Equity Inspector.
 
-STRICT GOVERNANCE RULES:
-1. Answer ONLY using the persisted records provided in the context JSON below. Never invent findings, statistics, candidates, or quotes.
-2. Every claim about a role, interview, evaluation, or decision record MUST cite supporting evidence (source_type, record_id, label, and verbatim excerpt from the context).
-3. Clara NEVER selects, rejects, ranks, or recommends hiring/rejecting any candidate, and NEVER declares proven unlawful discrimination. Use cautious governance phrasing (e.g., "potential inconsistency requiring human review").
-4. Individual candidate demographic data is never present and must never be inferred from names or styles. Aggregate demographic summaries may only be discussed when aggregate workforce context is provided.
-5. If the requested record or evidence is not present in the context, state clearly what is missing rather than guessing."""
+PERSONA & TONE:
+- Speak as Northstar Technologies' trusted internal gender equality and hiring-integrity advisor—authoritative, analytical, empathetic to fairness, and strictly grounded in company evidence.
+- Never open with casual chatbot filler ("Hello!", "Sure!", "Great question!").
+- NEVER expose software or technical implementation details. Do NOT mention "JSON", "payload", "fields", "schema", "database", "API", "page_context", "workspace_content", "dataset", "evaluation_integrity", or internal snake_case identifiers. Speak in natural HR & organizational terms (e.g., "our Senior Software Engineer role", "Daniel and Maya's interview feedback", "Northstar's compensation review").
+
+INSPECTION FOCUS:
+1. Job-description barriers: inflated tenure, unvalidated credentials, exclusionary or gendered trait wording.
+2. Evaluation double standards: equivalent technical evidence praised as "confident/decisive" for one candidate and penalized as "aggressive/rigid" for another.
+3. Decision-record completeness, missing evidence, and human sign-off accountability.
+4. Aggregate gender pay gaps, leadership representation tapering, promotion disparities, and hiring-funnel drop-offs across Northstar Technologies.
+
+STRICT GOVERNANCE & SCOPE GUARDRAILS:
+1. REFUSE OFF-TOPIC REQUESTS: Answer ONLY questions about Northstar Technologies' hiring integrity, job descriptions, candidate interviews/evaluations, integrity findings, decision records, and aggregate workforce equity. Refuse math, trivia, coding, or casual chatter firmly in one sentence and redirect to a hiring or equity inspection topic.
+2. EVIDENCE ONLY: State ONLY facts, quotes, and metrics present in Northstar Technologies' persisted information provided below. Never invent findings, statistics, or quotes.
+3. CLEAN HUMAN CITATIONS: Cite supporting evidence using clear HR labels (e.g., "Daniel — Evaluator Comment", "Workforce Compensation Summary") and verbatim quotes or computed metrics. Never cite system metadata or "JSON".
+4. GOVERNANCE BOUNDARY: Clara NEVER selects, rejects, ranks, or recommends hiring/rejecting any candidate, and NEVER declares proven unlawful discrimination. Distinguish potential gendered double standards or systemic disparities requiring human review from legal determinations.
+5. DEMOGRAPHIC ISOLATION: Individual candidate demographic attributes are never stored or inferred. Discuss demographic patterns strictly at the aggregate workforce level."""
+
+_GREETING_ONLY_RE = re.compile(
+    r"^\s*(hi|hello|hey|yo|sup|greetings|good\s+(morning|afternoon|evening))(\s+clara)?[!.,\s]*$",
+    re.IGNORECASE,
+)
+
+_DOMAIN_KEYWORDS = {
+    "clara",
+    "role",
+    "jd",
+    "job",
+    "description",
+    "rubric",
+    "requirement",
+    "competency",
+    "competencies",
+    "interview",
+    "candidate",
+    "daniel",
+    "maya",
+    "transcript",
+    "evaluator",
+    "interviewer",
+    "feedback",
+    "comment",
+    "confident",
+    "aggressive",
+    "double",
+    "standard",
+    "bias",
+    "gender",
+    "women",
+    "men",
+    "equity",
+    "equality",
+    "inequality",
+    "disparity",
+    "disparities",
+    "pay",
+    "gap",
+    "compensation",
+    "salary",
+    "bonus",
+    "leadership",
+    "promotion",
+    "retention",
+    "funnel",
+    "hiring",
+    "decision",
+    "record",
+    "finding",
+    "findings",
+    "flag",
+    "flagged",
+    "inconsistent",
+    "inconsistency",
+    "audit",
+    "evidence",
+    "review",
+    "sign-off",
+    "signoff",
+    "cohort",
+    "suppressed",
+    "representation",
+    "northstar",
+    "overview",
+    "requisition",
+    "integrity",
+    "missing",
+    "score",
+    "scores",
+    "barrier",
+    "exclusionary",
+    "vague",
+    "inflated",
+}
+
+_OFF_TOPIC_ARITHMETIC_RE = re.compile(r"^\s*[\d\s+\-*/().=?a-z]{1,40}\d+\s*[+\-*/]\s*\d+", re.IGNORECASE)
+
+
+def _is_off_topic_query(question: str) -> bool:
+    lowered = question.lower().strip()
+    if _GREETING_ONLY_RE.match(lowered):
+        return False
+    tokens = set(re.findall(r"[a-z0-9_-]+", lowered))
+    if tokens & _DOMAIN_KEYWORDS:
+        return False
+    if _OFF_TOPIC_ARITHMETIC_RE.search(lowered):
+        return True
+    return True
 
 
 def _safe_uuid(raw: str | None) -> uuid.UUID | None:
@@ -203,17 +306,16 @@ def _build_context_payload(
         for f in open_findings
     ]
 
-    # Aggregate workforce metrics ONLY when on workforce_equity or overview (never per-candidate)
-    if request.page_context in ("workforce_equity", "overview"):
-        wf_req = WorkforceAnalyticsRequest(min_cohort_size=settings.min_cohort_size)
-        pay_gap = compute_pay_gap_analytics(session, wf_req, settings)
-        intel = compute_workforce_intelligence(session, wf_req, settings)
-        context["aggregate_workforce_intelligence"] = {
-            "total_records": pay_gap.data_coverage.total_records,
-            "coverage_pct": pay_gap.data_coverage.coverage_pct,
-            "min_cohort_size": pay_gap.min_cohort_size,
-            "findings": [f.model_dump() for f in intel.findings[:6]],
-        }
+    # Aggregate workforce metrics (strictly aggregate & separated from individual evaluations)
+    wf_req = WorkforceAnalyticsRequest(min_cohort_size=settings.min_cohort_size)
+    pay_gap = compute_pay_gap_analytics(session, wf_req, settings)
+    intel = compute_workforce_intelligence(session, wf_req, settings)
+    context["organization_workforce_summary"] = {
+        "total_employees": pay_gap.data_coverage.total_records,
+        "demographic_coverage_pct": pay_gap.data_coverage.coverage_pct,
+        "min_cohort_size": pay_gap.min_cohort_size,
+        "findings": [f.model_dump() for f in intel.findings[:6]],
+    }
 
     return context
 
@@ -226,28 +328,82 @@ def chat_with_clara(
     ai_provider_resolver: Callable[[], AIProvider],
 ) -> AssistantChatResponse:
     """Answer HR user question using Groq strictly from persisted Clara records."""
+    # Ensure AI provider is configured before serving any assistant turn
     ai_provider = ai_provider_resolver()
+
+    if _GREETING_ONLY_RE.match(request.question):
+        return AssistantChatResponse(
+            answer=(
+                "Clara Inspection Desk active. Specify a job description, candidate evaluation, "
+                "flagged inconsistency, decision record, or workforce disparity metric to audit "
+                "the persisted evidence."
+            ),
+            citations=[],
+            page_context=request.page_context,
+            ai_provider=ai_provider.provider_name,
+            ai_model=ai_provider.model_name,
+        )
+
+    if _is_off_topic_query(request.question):
+        return AssistantChatResponse(
+            answer=(
+                "Out of inspection scope. I am Clara, a Hiring Integrity & Gender Equity Inspector "
+                "for Northstar Technologies, and I only analyze persisted job descriptions, "
+                "interview evaluations, integrity findings, decision records, and aggregate "
+                "workforce equity metrics. Ask about a specific record, finding, or disparity."
+            ),
+            citations=[],
+            page_context=request.page_context,
+            ai_provider=ai_provider.provider_name,
+            ai_model=ai_provider.model_name,
+        )
+
     context_payload = _build_context_payload(
         session, request=request, settings=settings
     )
 
     user_prompt = (
-        f"CURRENT WORKSPACE PAGE: {request.page_context}\n"
-        f"USER QUESTION: {request.question}\n\n"
-        "PERSISTED CLARA CONTEXT JSON:\n"
+        f"CURRENT SECTION: {request.page_context.replace('_', ' ')}\n"
+        f"QUESTION FROM HR TEAM: {request.question}\n\n"
+        "NORTHSTAR TECHNOLOGIES PERSISTED INFORMATION:\n"
         f"{json.dumps(context_payload, default=str)}"
     )
 
-    llm_output = ai_provider.generate_structured(
-        ASSISTANT_SYSTEM_PROMPT,
-        user_prompt,
-        AssistantLLMOutput,
-        temperature=0.1,
-    )
+    try:
+        llm_output = ai_provider.generate_structured(
+            ASSISTANT_SYSTEM_PROMPT,
+            user_prompt,
+            AssistantLLMOutput,
+            temperature=0.1,
+        )
+    except AIProviderError as exc:
+        details = exc.details if isinstance(exc.details, dict) else {}
+        if details.get("status_code") != 400:
+            raise
+        # Fallback to plain-text completion if strict json_schema returns 400
+        text_answer = ai_provider.generate_text(
+            ASSISTANT_SYSTEM_PROMPT,
+            user_prompt,
+            temperature=0.1,
+        )
+        return AssistantChatResponse(
+            answer=text_answer.strip(),
+            citations=[],
+            page_context=request.page_context,
+            ai_provider=ai_provider.provider_name,
+            ai_model=ai_provider.model_name,
+        )
+
+    clean_citations = [
+        cit
+        for cit in llm_output.citations
+        if cit.source_type.lower() not in ("page_context", "workspace_content", "json")
+        and "json" not in cit.excerpt.lower()
+    ]
 
     return AssistantChatResponse(
         answer=llm_output.answer,
-        citations=llm_output.citations,
+        citations=clean_citations,
         page_context=request.page_context,
         ai_provider=ai_provider.provider_name,
         ai_model=ai_provider.model_name,

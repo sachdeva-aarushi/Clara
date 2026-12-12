@@ -37,7 +37,7 @@ class AssistantCitation(BaseModel):
 
 
 class AssistantLLMOutput(BaseModel):
-    answer: str = Field(min_length=10, max_length=4000)
+    answer: str
     citations: list[AssistantCitation]
 
 

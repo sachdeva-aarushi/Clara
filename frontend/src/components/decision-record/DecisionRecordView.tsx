@@ -118,10 +118,7 @@ export function DecisionRecordView({
               </h2>
               <p className="text-xs text-[#D4D4D4]">
                 {snap.role_family} · {snap.seniority} · Role Status:{" "}
-                {snap.role_status.replace(/_/g, " ")} · Generated via{" "}
-                <code className="font-mono text-[#EF6131]">
-                  {record.ai_provider}/{record.ai_model}
-                </code>
+                {snap.role_status.replace(/_/g, " ")}
               </p>
             </div>
 
