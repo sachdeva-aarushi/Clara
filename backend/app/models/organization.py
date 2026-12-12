@@ -12,6 +12,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.models.audit_event import AuditEvent
     from app.models.candidate import Candidate
+    from app.models.decision_record import DecisionRecord
     from app.models.evaluation import Evaluation
     from app.models.evaluation_comparison import EvaluationComparison
     from app.models.finding import Finding
@@ -86,6 +87,10 @@ class Organization(Base):
         cascade="all, delete-orphan",
     )
     evaluation_comparisons: Mapped[list["EvaluationComparison"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    decision_records: Mapped[list["DecisionRecord"]] = relationship(
         back_populates="organization",
         cascade="all, delete-orphan",
     )

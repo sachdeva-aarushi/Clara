@@ -3,6 +3,11 @@ import type {
   ApiErrorDetails,
   ApiErrorEnvelope,
   CompareEvaluationsRequest,
+  DecisionRecordCreateRequest,
+  DecisionRecordDetailResponse,
+  DecisionRecordListResponse,
+  DecisionRecordSignOffRequest,
+  DecisionRecordStatus,
   EvaluationComparisonResponse,
   FindingListResponse,
   FindingResponse,
@@ -354,4 +359,66 @@ export async function compareEvaluations(
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export interface ListDecisionRecordsParams {
+  role_id?: string;
+  interview_id?: string;
+  candidate_id?: string;
+  status?: DecisionRecordStatus;
+}
+
+export async function listDecisionRecords(
+  params?: ListDecisionRecordsParams,
+  signal?: AbortSignal
+): Promise<DecisionRecordListResponse> {
+  const search = new URLSearchParams();
+  if (params?.role_id) search.set("role_id", params.role_id);
+  if (params?.interview_id) search.set("interview_id", params.interview_id);
+  if (params?.candidate_id) search.set("candidate_id", params.candidate_id);
+  if (params?.status) search.set("status", params.status);
+
+  const query = search.toString();
+  const path = query ? `/api/decision-records?${query}` : "/api/decision-records";
+  return apiRequest<DecisionRecordListResponse>(path, {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function createDecisionRecord(
+  payload: DecisionRecordCreateRequest
+): Promise<DecisionRecordDetailResponse> {
+  return apiRequest<DecisionRecordDetailResponse>("/api/decision-records", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getDecisionRecord(
+  recordId: string,
+  signal?: AbortSignal
+): Promise<DecisionRecordDetailResponse> {
+  return apiRequest<DecisionRecordDetailResponse>(
+    `/api/decision-records/${encodeURIComponent(recordId)}`,
+    {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    }
+  );
+}
+
+export async function signOffDecisionRecord(
+  recordId: string,
+  payload: DecisionRecordSignOffRequest
+): Promise<DecisionRecordDetailResponse> {
+  return apiRequest<DecisionRecordDetailResponse>(
+    `/api/decision-records/${encodeURIComponent(recordId)}/sign-off`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }

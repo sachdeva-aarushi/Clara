@@ -59,7 +59,7 @@ export function SidebarNav() {
   return (
     <aside
       aria-label="Workspace navigation"
-      className="w-full shrink-0 border-b border-[#CBD5E1] bg-[#FFFFFF] lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0"
+      className="no-print w-full shrink-0 border-b border-[#CBD5E1] bg-[#FFFFFF] lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0 print:hidden"
     >
       <div className="flex items-center gap-3 border-b border-[#CBD5E1] px-5 py-4">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#183B63] bg-[#183B63] text-white">

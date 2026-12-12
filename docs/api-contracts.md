@@ -1,6 +1,6 @@
 # Clara API & Cross-Layer Contracts
 
-> **Status:** Stage 2 Evaluation Integrity (Prompt 3)  
+> **Status:** Stage 3 Decision Transparency (Prompt 4)  
 > **Source of Truth:** `AGENT.md`  
 > This document defines the shared contract between the Next.js frontend (`frontend/`) and FastAPI backend (`backend/`). Both layers must keep TypeScript interfaces and Pydantic schemas aligned with this specification.
 
@@ -286,7 +286,38 @@ Cross-candidate comparison record linking two interviews and their evaluations a
 | `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
 | `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
 
-### 4.4 Idempotent Seed Entry Point
+### 4.4 Stage 3 Domain Table (Prompt 4)
+
+#### `DecisionRecord` (`decision_records`)
+
+Persists an auditable, versioned post-evaluation decision record compiled strictly from stored role criteria, rubric version, transcript evidence, human scores, evaluator comments, and Stage 1/2 findings. Requires explicit human sign-off before unlocking candidate-facing explanations.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `role_id` | `UUID` | Foreign Key -> `roles.id`, Not Null, Indexed | Associated role |
+| `candidate_id` | `UUID` | Foreign Key -> `candidates.id`, Not Null, Indexed | Associated candidate (no protected attributes) |
+| `interview_id` | `UUID` | Foreign Key -> `interviews.id`, Not Null, Indexed | Associated interview |
+| `evaluation_id` | `UUID` | Foreign Key -> `evaluations.id`, Nullable, Indexed | Associated evaluation (nullable if evaluation missing) |
+| `comparison_id` | `UUID` | Foreign Key -> `evaluation_comparisons.id`, Nullable, Indexed | Optional associated paired comparison |
+| `rubric_version` | `Integer` | Not Null, Default `1` | Snapshot of `role.rubric_version` at compilation |
+| `record_version` | `Integer` | Not Null, Default `1` | Increments on every human sign-off or revision |
+| `status` | `String(40)` | Not Null, Default `"draft"`, Indexed | `"draft"`, `"approved"`, or `"changes_requested"` |
+| `compiled_snapshot` | `JSON` / `JSONB` | Not Null | Compiled role criteria, rubric, candidate baseline, transcript evidence, human scores, and comments |
+| `missing_evidence` | `JSON` / `JSONB` | Not Null, Default `[]` | Array of deterministic `MissingEvidenceItem` flags |
+| `rationale_draft` | `JSON` / `JSONB` | Not Null | Structured `DecisionRationaleDraft` grounded strictly in stored evidence |
+| `candidate_facing_summary` | `Text` | Not Null | Draft explanation for candidate sharing; locked until human approval |
+| `candidate_explanation_approved` | `Boolean` | Not Null, Default `false` | Set `true` only when human reviewer approves sharing |
+| `reviewed_by` | `String(120)` | Nullable | Human reviewer identifier from latest sign-off |
+| `reviewed_at` | `DateTime(timezone=True)` | Nullable | Latest sign-off UTC timestamp |
+| `review_notes` | `Text` | Nullable | Human sign-off or revision request rationale |
+| `ai_provider` | `String(40)` | Not Null | `"groq"` |
+| `ai_model` | `String(120)` | Not Null | Model identifier used for rationale draft |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+### 4.5 Idempotent Seed Entry Point
 
 - **Command (run from `backend/`):**
   ```bash
@@ -528,13 +559,94 @@ Compares two candidates' evaluator feedback and rubric scores against their veri
 
 ---
 
-## 7. Planned Route Surface (Reserved / Upcoming — Prompts 4–5)
+## 7. Implemented Stage 3 Endpoints (Prompt 4)
 
-The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented yet and will be specified with full schemas in Prompts 4–5.
+### 7.1 `GET /api/decision-records`
 
-### Stage 3 — Decision Transparency (Prompt 4)
-- `POST /api/decision-records` — Compile role/rubric version, transcript evidence, human scores, interviewer comments, findings, and evidence-grounded rationale draft.
-- `GET /api/decision-records/{record_id}` — Retrieve decision record and audit trail for review, sign-off, and printable/export view.
+Lists persisted decision records for Northstar Technologies ordered by `created_at DESC`, with live completeness and unresolved-finding counts evaluated from current stored records.
+
+- **Optional Query Parameters:** `role_id` (UUID), `interview_id` (UUID), `candidate_id` (UUID), `status` (`draft | approved | changes_requested`).
+- **Response (`200 OK`):** `DecisionRecordListResponse` (`{ "items": [DecisionRecordSummary], "total": int }`).
+
+### 7.2 `POST /api/decision-records`
+
+Compiles stored role criteria and rubric version, candidate baseline summary, verified transcript evidence, human-entered scores, evaluator comments, and Stage 1/2 finding resolutions into a `DecisionRecord`, computes deterministic `missing_evidence` and `unresolved_findings`, and calls Groq (`AIProvider.generate_structured`) strictly with stored non-demographic evidence to draft a structured rationale and candidate-facing summary.
+
+- **Request Body (`application/json`):** `DecisionRecordCreateRequest`:
+  ```json
+  {
+    "interview_id": "UUID",
+    "role_id": "UUID | null",
+    "evaluation_id": "UUID | null",
+    "comparison_id": "UUID | null",
+    "generated_by": "string (2..120 chars, default 'HR Reviewer')"
+  }
+  ```
+- **Validation & Guardrails:**
+  - Returns `404 NOT_FOUND` if `interview_id` (or an explicitly provided `role_id`, `evaluation_id`, or `comparison_id`) does not exist.
+  - Returns `400 VALIDATION_ERROR` if an explicit `role_id`, `evaluation_id`, or `comparison_id` does not belong to `interview_id`.
+  - When `evaluation_id` is omitted, attaches the latest `Evaluation` for `interview_id` if present (otherwise `evaluation_id = null` and `missing_evidence` flags the gap).
+  - When `comparison_id` is omitted, attaches the latest `EvaluationComparison` involving `interview_id` if present.
+  - Returns `503 CONFIGURATION_ERROR` if `GROQ_API_KEY` is missing/placeholder or `AI_PROVIDER != "groq"`.
+  - Never passes demographic data, voice pitch, accent, tone, facial expression, or inferred personality to the AI prompt; never selects, rejects, ranks, or recommends candidates; never asserts proof of discrimination.
+  - Deterministic grounding check verifies every non-`"missing"` `competency_assessments[i].source_excerpt` verbatim against `interview.verified_transcript` or `evaluation.comments` and populates `char_start` / `char_end`. Runs at most 1 bounded retry; returns `502 AI_PROVIDER_ERROR` if still ungrounded.
+- **Persistence:**
+  - Inserts `DecisionRecord` with `status = "draft"`, `record_version = 1`, `candidate_explanation_approved = false`.
+  - Appends `AuditEvent(actor="reviewer:<generated_by>", entity_type="decision_record", entity_id="<record_id>", action="created")`.
+- **Response (`201 Created`):** `DecisionRecordDetailResponse`.
+
+### 7.3 `GET /api/decision-records/{record_id}`
+
+Retrieves a persisted decision record with its compiled evidence snapshot, live-evaluated `missing_evidence`, `unresolved_findings`, `resolved_findings`, `is_complete`, `blocking_reasons`, `rationale_draft`, `candidate_facing_summary`, `candidate_explanation_unlocked` gate, and append-only `audit_events`.
+
+- **Behavior:**
+  - Returns `404 NOT_FOUND` if `record_id` does not exist.
+  - Re-evaluates `missing_evidence`, `unresolved_findings`, `resolved_findings`, `is_complete`, and `blocking_reasons` from live database state so resolving Stage 1/2 findings or role approval immediately reflects on the record.
+- **Response (`200 OK`):** `DecisionRecordDetailResponse`.
+
+### 7.4 `POST /api/decision-records/{record_id}/sign-off`
+
+Human reviewer sign-off gate for approving a decision record (and optionally unlocking the candidate-facing explanation) or requesting revisions.
+
+- **Request Body (`application/json`):** `DecisionRecordSignOffRequest`:
+  ```json
+  {
+    "action": "approve | request_changes",
+    "reviewer_name": "string (2..120 chars)",
+    "review_notes": "string (3..2000 chars)",
+    "rationale_draft": {
+      "executive_summary": "string | null (10..3000 chars)",
+      "evidence_gaps_note": "string | null (5..2000 chars)"
+    },
+    "candidate_facing_summary": "string | null (10..5000 chars)",
+    "approve_candidate_explanation": true
+  }
+  ```
+- **Validation & Guardrails:**
+  - Returns `404 NOT_FOUND` if `record_id` does not exist.
+  - Live-evaluates `missing_evidence` and `unresolved_findings` across all linked Stage 1 (`role_id`) and Stage 2 (`interview_id`, `evaluation_id`, `comparison_id`) findings where `review_status` is `"open"` or `"needs_more_evidence"`.
+  - **Blocking rule on `action = "approve"`:** If `missing_evidence` is non-empty OR `unresolved_findings` is non-empty, returns `400 VALIDATION_ERROR` with `details: { "blocking_reasons": [...], "missing_evidence": [...], "unresolved_finding_ids": [...] }` and does **not** change `status` to `"approved"`.
+  - On valid `action = "approve"`: sets `status = "approved"`, sets `candidate_explanation_approved = payload.approve_candidate_explanation`, updates `reviewed_by`, `reviewed_at`, `review_notes`, applies optional `rationale_draft` (`executive_summary`, `evidence_gaps_note`) and `candidate_facing_summary` edits, increments `record_version += 1`, and appends `AuditEvent(actor="reviewer:<reviewer_name>", entity_type="decision_record", entity_id="<record_id>", action="approved")`.
+  - On `action = "request_changes"`: always permitted (even when incomplete), sets `status = "changes_requested"`, sets `candidate_explanation_approved = false`, updates `reviewed_by`, `reviewed_at`, `review_notes`, applies optional text edits, increments `record_version += 1`, and appends `AuditEvent(actor="reviewer:<reviewer_name>", entity_type="decision_record", entity_id="<record_id>", action="changes_requested")`.
+- **Response (`200 OK`):** `DecisionRecordDetailResponse`.
+
+### 7.5 Stage 3 Nested Schema Reference (`snake_case`)
+
+- **`DecisionRecordStatus`**: `"draft" | "approved" | "changes_requested"`
+- **`MissingEvidenceItem`**: `{ code: string, source: "role" | "transcript" | "evidence" | "evaluation" | "rubric", message: string, blocking: boolean }`
+- **`DecisionCompetencyAssessment`**: `{ competency_key: string, competency_name: string, rubric_score: int | null, evidence_summary: string, source_excerpt: string, source_type: "interview_transcript" | "evaluator_comment" | "missing", char_start: int | null, char_end: int | null }`
+- **`DecisionRationaleDraft`**: `{ executive_summary: string, competency_assessments: DecisionCompetencyAssessment[], evidence_gaps_note: string }`
+- **`DecisionRationaleUpdateInput`**: `{ executive_summary?: string | null, evidence_gaps_note?: string | null }`
+- **`DecisionCompiledSnapshot`**: `{ role_title: string, role_family: string, seniority: string, role_status: RoleStatus, rubric_version: int, rubric_summary: string, rubric_criteria: RubricCriterion[], candidate_code: string, candidate_name: string, qualifications_summary: string, interview_status: InterviewStatus, extracted_evidence: InterviewEvidenceItem[], evaluation_id: UUID | null, evaluator_name: string | null, evaluation_scores: RubricScoreEntry[], evaluation_comments: string | null, comparison_id: UUID | null, comparison_summary: string | null }`
+- **`DecisionRecordSummary`**: `{ id: UUID, organization_id: UUID, role_id: UUID, role_title: string, candidate_id: UUID, candidate_code: string, candidate_name: string, interview_id: UUID, evaluation_id: UUID | null, comparison_id: UUID | null, rubric_version: int, record_version: int, status: DecisionRecordStatus, is_complete: boolean, missing_evidence_count: int, unresolved_finding_count: int, candidate_explanation_approved: boolean, candidate_explanation_unlocked: boolean, reviewed_by: string | null, reviewed_at: string | null, created_at: string, updated_at: string }`
+- **`DecisionRecordDetailResponse`**: extends `DecisionRecordSummary` with `compiled_snapshot: DecisionCompiledSnapshot`, `missing_evidence: MissingEvidenceItem[]`, `blocking_reasons: string[]`, `unresolved_findings: FindingResponse[]`, `resolved_findings: FindingResponse[]`, `rationale_draft: DecisionRationaleDraft`, `candidate_facing_summary: string`, `review_notes: string | null`, `ai_provider: string`, `ai_model: string`, `audit_events: AuditEventResponse[]`
+- **`DecisionRecordListResponse`**: `{ items: DecisionRecordSummary[], total: int }`
+
+---
+
+## 8. Planned Route Surface (Reserved / Upcoming — Prompt 5)
+
+The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented yet and will be specified with full schemas in Prompt 5.
 
 ### Workforce Equity Intelligence (Prompt 5)
 - `POST /api/workforce/pay-gap` — Compute deterministic Python/SQL raw and like-for-like compensation metrics with cohort counts and small-cell rules (`MIN_COHORT_SIZE=10`).
@@ -542,11 +654,11 @@ The routes below are **reserved** in accordance with `AGENT.md` Section 5. They 
 
 ---
 
-## 8. Environment Variable Contract
+## 9. Environment Variable Contract
 
 Secrets must remain server-side only and must never be committed to Git. `.env.example` files contain placeholders only.
 
-### 8.1 Backend (`backend/.env.example`)
+### 9.1 Backend (`backend/.env.example`)
 
 | Variable | Required | Default / Placeholder | Purpose |
 |---|---|---|---|
@@ -567,7 +679,7 @@ Secrets must remain server-side only and must never be committed to Git. `.env.e
 
 > **AI Stack Constraint:** Use **only** the official `groq` Python SDK and Groq configuration variables above. **Do NOT add Gemini packages or Gemini environment variables** (such as `google-genai`, `google-generativeai`, or `GEMINI_API_KEY`).
 
-### 8.2 Frontend (`frontend/.env.example`)
+### 9.2 Frontend (`frontend/.env.example`)
 
 | Variable | Required | Default / Placeholder | Purpose |
 |---|---|---|---|

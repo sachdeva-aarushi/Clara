@@ -442,3 +442,131 @@ export interface CompareEvaluationsRequest {
   primary_evaluation_id?: string | null;
   secondary_evaluation_id?: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Stage 3 — Decision Transparency Contracts
+// ---------------------------------------------------------------------------
+
+export type DecisionRecordStatus = "draft" | "approved" | "changes_requested";
+export type MissingEvidenceSource =
+  | "role"
+  | "transcript"
+  | "evidence"
+  | "evaluation"
+  | "rubric";
+export type AssessmentSourceType =
+  | "interview_transcript"
+  | "evaluator_comment"
+  | "missing";
+
+export interface MissingEvidenceItem {
+  code: string;
+  source: MissingEvidenceSource;
+  message: string;
+  blocking: boolean;
+}
+
+export interface DecisionCompetencyAssessment {
+  competency_key: string;
+  competency_name: string;
+  rubric_score: number | null;
+  evidence_summary: string;
+  source_excerpt: string;
+  source_type: AssessmentSourceType;
+  char_start: number | null;
+  char_end: number | null;
+}
+
+export interface DecisionRationaleDraft {
+  executive_summary: string;
+  competency_assessments: DecisionCompetencyAssessment[];
+  evidence_gaps_note: string;
+}
+
+export interface DecisionRationaleUpdateInput {
+  executive_summary?: string | null;
+  evidence_gaps_note?: string | null;
+}
+
+export interface DecisionCompiledSnapshot {
+  role_title: string;
+  role_family: string;
+  seniority: string;
+  role_status: RoleStatus;
+  role_revised_description: string;
+  rubric_version: number;
+  rubric_summary: string;
+  rubric_criteria: RubricCriterion[];
+  candidate_code: string;
+  candidate_name: string;
+  qualifications_summary: string;
+  interview_status: InterviewStatus;
+  extracted_evidence: InterviewEvidenceItem[];
+  evaluation_id: string | null;
+  evaluator_name: string | null;
+  evaluation_scores: RubricScoreEntry[];
+  evaluation_comments: string | null;
+  comparison_id: string | null;
+  comparison_summary: string | null;
+}
+
+export interface DecisionRecordSummary {
+  id: string;
+  organization_id: string;
+  role_id: string;
+  role_title: string;
+  candidate_id: string;
+  candidate_code: string;
+  candidate_name: string;
+  interview_id: string;
+  evaluation_id: string | null;
+  comparison_id: string | null;
+  rubric_version: number;
+  record_version: number;
+  status: DecisionRecordStatus;
+  is_complete: boolean;
+  missing_evidence_count: number;
+  unresolved_finding_count: number;
+  candidate_explanation_approved: boolean;
+  candidate_explanation_unlocked: boolean;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DecisionRecordDetailResponse extends DecisionRecordSummary {
+  compiled_snapshot: DecisionCompiledSnapshot;
+  missing_evidence: MissingEvidenceItem[];
+  blocking_reasons: string[];
+  unresolved_findings: FindingResponse[];
+  resolved_findings: FindingResponse[];
+  rationale_draft: DecisionRationaleDraft;
+  candidate_facing_summary: string;
+  review_notes: string | null;
+  ai_provider: string;
+  ai_model: string;
+  audit_events: AuditEventResponse[];
+}
+
+export interface DecisionRecordListResponse {
+  items: DecisionRecordSummary[];
+  total: number;
+}
+
+export interface DecisionRecordCreateRequest {
+  interview_id: string;
+  role_id?: string | null;
+  evaluation_id?: string | null;
+  comparison_id?: string | null;
+  generated_by?: string;
+}
+
+export interface DecisionRecordSignOffRequest {
+  action: "approve" | "request_changes";
+  reviewer_name: string;
+  review_notes: string;
+  rationale_draft?: DecisionRationaleUpdateInput | null;
+  candidate_facing_summary?: string | null;
+  approve_candidate_explanation?: boolean;
+}
