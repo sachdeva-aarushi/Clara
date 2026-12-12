@@ -430,14 +430,20 @@ def list_findings(
     session: Session,
     *,
     role_id: uuid.UUID | None = None,
+    interview_id: uuid.UUID | None = None,
+    comparison_id: uuid.UUID | None = None,
     stage: str | None = None,
     review_status: str | None = None,
     severity: str | None = None,
 ) -> FindingListResponse:
-    """List persisted findings filtered by role, stage, review status, or severity."""
+    """List persisted findings filtered by role, interview, comparison, stage, status, or severity."""
     stmt = select(Finding).order_by(Finding.created_at.desc(), Finding.char_start.asc())
     if role_id is not None:
         stmt = stmt.where(Finding.role_id == role_id)
+    if interview_id is not None:
+        stmt = stmt.where(Finding.interview_id == interview_id)
+    if comparison_id is not None:
+        stmt = stmt.where(Finding.comparison_id == comparison_id)
     if stage:
         stmt = stmt.where(Finding.stage == stage)
     if review_status:

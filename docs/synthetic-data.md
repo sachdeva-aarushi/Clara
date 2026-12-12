@@ -36,21 +36,23 @@ Per `AGENT.md` Section 6, the full Northstar Technologies dataset will be seeded
 
 ### 2.2 Stage 2 — Evaluation Integrity Hero Scenario (Prompt 3)
 - **Candidates:** Two synthetic applicants for the same `Senior Software Engineer` role:
-  - **Daniel**
-  - **Maya**
+  - **Daniel** (`candidate_code`: `"CAND-DANIEL-01"`)
+  - **Maya** (`candidate_code`: `"CAND-MAYA-02"`)
 - **Equivalence Design:**
-  - Equivalent fictional qualifications and resume baseline.
-  - Identical **5 structured interview questions**.
-  - Identical **scripted technical answers**.
+  - Equivalent fictional qualifications and resume baseline (`qualifications_summary`).
+  - Identical **5 structured interview questions** mapped to the role rubric competencies (`system_design`, `backend_reliability`, `cross_team_communication`, `code_review_quality`, `incident_ownership`).
+  - Identical **scripted technical answers** in `reference_transcript` / `verified_transcript`.
 - **Audio & Transcripts:**
-  - Optional synthetic audio files stored under `frontend/public/demo/audio/` (with graceful UI fallback when audio assets are absent).
-  - Verified, editable reference transcripts serving as the deterministic primary analysis input (no live speech-to-text dependency).
+  - Optional synthetic audio files referenced at `/demo/audio/daniel_sse.wav` and `/demo/audio/maya_sse.wav` under `frontend/public/demo/audio/` (with graceful UI audio-unavailable fallback when audio assets are absent).
+  - Verified, editable reference transcripts serving as the deterministic primary analysis input (no live speech-to-text dependency; `POST /api/interviews/{id}/transcribe` loads the verified reference transcript fallback and `PATCH /api/interviews/{id}/transcript` persists human edits).
 - **Seeded Evaluator Comments (Inconsistency Scenario):**
-  - Interviewer notes evaluate the same technical evidence differently—for example, describing comparable assertiveness/ownership in technical trade-offs as **"confident"** for one candidate and **"aggressive"** for the other.
-  - Clara flags this as a **potential evaluation inconsistency requiring human review**, citing both exact comments and the corresponding rubric/transcript excerpts—never as automated proof of discrimination.
+  - Equivalent human-entered rubric scores across both evaluations (`score: 3` or `4` per competency).
+  - Interviewer notes evaluate the same technical evidence differently—describing comparable assertiveness/ownership in technical trade-offs as **"confident"** for Daniel and **"aggressive"** for Maya.
+  - Clara flags this via `POST /api/evaluations/compare` as a **potential evaluation inconsistency requiring human review**, citing paired exact comments and the corresponding rubric/transcript excerpts (`paired_evidence`)—never as automated proof of discrimination.
 - **Hard Guardrails:**
   - Candidate evaluation prompts must never inspect voice pitch, accent, tone, facial expression, or inferred personality.
   - No inference of gender, race, age, disability, or protected attributes from names or voices.
+  - Idempotent replay via `POST /api/interviews/hero-demo` (and baseline seed alignment) must never duplicate candidate, interview, or evaluation rows.
 
 ### 2.3 Stage 3 — Decision Transparency (Prompt 4)
 - **Decision Record:** Compiles the approved `Senior Software Engineer` role and rubric version, Daniel and Maya's transcript evidence, human-entered rubric scores, interviewer comments, flagged findings, and reviewer resolutions (`accepted`, `dismissed`, `needs_more_evidence` with required rationale).

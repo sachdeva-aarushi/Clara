@@ -109,7 +109,10 @@ def main() -> int:
 
     session = session_factory()
     try:
+        from app.services.evaluation_integrity.hero_seed import seed_hero_demo
+
         summary = seed_foundation(session)
+        hero_summary = seed_hero_demo(session)
         session.commit()
     except Exception as exc:
         session.rollback()
@@ -123,10 +126,12 @@ def main() -> int:
 
     org_state = "created" if summary["organization_created"] else "already existed"
     event_state = "created" if summary["audit_event_created"] else "already existed"
+    hero_state = "created" if hero_summary["created"] else "already existed"
     print(
-        "Foundation seed complete: "
+        "Foundation & hero demo seed complete: "
         f"organization={summary['organization_slug']} ({org_state}, id={summary['organization_id']}), "
-        f"audit_event={summary['audit_event_id']} ({event_state})."
+        f"audit_event={summary['audit_event_id']} ({event_state}), "
+        f"hero_demo={hero_state} (interviews={len(hero_summary['interview_ids'])})."
     )
     return 0
 

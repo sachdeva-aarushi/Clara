@@ -173,10 +173,33 @@ class RoleRubric(BaseModel):
     criteria: list[RubricCriterion]
 
 
-FindingCategory = Literal["vague", "duplicated", "inflated", "weakly_justified"]
+FindingCategory = Literal[
+    "vague",
+    "duplicated",
+    "inflated",
+    "weakly_justified",
+    "unsupported_judgment",
+    "subjective_label",
+    "inconsistent_characterization",
+    "missing_evidence",
+]
 FindingSeverity = Literal["low", "medium", "high"]
 FindingReviewStatus = Literal["open", "accepted", "dismissed", "needs_more_evidence"]
 RoleStatus = Literal["draft_audited", "approved"]
+
+
+class PairedEvidenceReference(BaseModel):
+    label: str
+    candidate_id: uuid.UUID
+    candidate_name: str
+    interview_id: uuid.UUID
+    evaluation_id: uuid.UUID | None = None
+    source_type: Literal["evaluator_comment", "interview_transcript"]
+    source_record_id: str
+    competency_key: str | None = None
+    excerpt: str
+    char_start: int = Field(ge=0)
+    char_end: int = Field(gt=0)
 
 
 class FindingResponse(BaseModel):
@@ -184,6 +207,9 @@ class FindingResponse(BaseModel):
 
     id: uuid.UUID
     role_id: uuid.UUID | None
+    interview_id: uuid.UUID | None = None
+    evaluation_id: uuid.UUID | None = None
+    comparison_id: uuid.UUID | None = None
     stage: str
     category: FindingCategory
     severity: FindingSeverity
@@ -192,6 +218,7 @@ class FindingResponse(BaseModel):
     excerpt: str
     char_start: int
     char_end: int
+    paired_evidence: list[PairedEvidenceReference] | None = None
     rationale: str
     suggested_revision: str | None
     review_status: FindingReviewStatus

@@ -11,7 +11,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.candidate import Candidate
+    from app.models.evaluation import Evaluation
+    from app.models.evaluation_comparison import EvaluationComparison
     from app.models.finding import Finding
+    from app.models.interview import Interview
     from app.models.organization import Organization
 
 
@@ -88,4 +92,20 @@ class Role(Base):
         back_populates="role",
         cascade="all, delete-orphan",
         order_by="Finding.char_start.asc()",
+    )
+    candidates: Mapped[list["Candidate"]] = relationship(
+        back_populates="role",
+        cascade="all, delete-orphan",
+    )
+    interviews: Mapped[list["Interview"]] = relationship(
+        back_populates="role",
+        cascade="all, delete-orphan",
+    )
+    evaluations: Mapped[list["Evaluation"]] = relationship(
+        back_populates="role",
+        cascade="all, delete-orphan",
+    )
+    evaluation_comparisons: Mapped[list["EvaluationComparison"]] = relationship(
+        back_populates="role",
+        cascade="all, delete-orphan",
     )
