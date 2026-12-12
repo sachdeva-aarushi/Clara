@@ -90,7 +90,11 @@ class CandidateSummary(BaseModel):
 class CandidateCreateInput(BaseModel):
     candidate_code: str | None = Field(default=None, min_length=2, max_length=64)
     display_name: str = Field(min_length=2, max_length=120)
-    qualifications_summary: str = Field(min_length=10, max_length=2000)
+    qualifications_summary: str = Field(
+        default="Qualifications pending review.",
+        min_length=3,
+        max_length=2000,
+    )
 
     @field_validator("display_name", "qualifications_summary")
     @classmethod
@@ -191,26 +195,48 @@ class InterviewCreateRequest(BaseModel):
     role_id: uuid.UUID
     candidate: CandidateCreateInput
     audio_url: str | None = Field(default=None, max_length=500)
+    interviewer_name: str | None = Field(default=None, max_length=120)
+    interviewer_designation: str | None = Field(default=None, max_length=120)
+    department: str | None = Field(default=None, max_length=120)
+    interview_round: str | None = Field(default=None, max_length=80)
+    scheduled_at: datetime | None = None
+    remarks: str | None = Field(default=None, max_length=2000)
     question_set: list[InterviewQuestion] | None = None
-    reference_transcript: str = Field(min_length=20, max_length=50000)
+    reference_transcript: str | None = Field(default=None, max_length=50000)
     verified_transcript: str | None = Field(default=None, min_length=20, max_length=50000)
     evaluation: EvaluationCreateInput | None = None
 
-    @field_validator("reference_transcript")
-    @classmethod
-    def _strip_transcript(cls, value: str) -> str:
-        cleaned = value.strip()
-        if len(cleaned) < 20:
-            raise ValueError("Reference transcript must be at least 20 characters.")
-        return cleaned
-
-    @field_validator("verified_transcript", "audio_url")
+    @field_validator(
+        "reference_transcript",
+        "verified_transcript",
+        "audio_url",
+        "interviewer_name",
+        "interviewer_designation",
+        "department",
+        "interview_round",
+        "remarks",
+    )
     @classmethod
     def _strip_optional(cls, value: str | None) -> str | None:
         if value is None:
             return None
         cleaned = value.strip()
         return cleaned or None
+
+
+class InterviewMetadataUpdateRequest(BaseModel):
+    candidate_name: str | None = Field(default=None, min_length=2, max_length=120)
+    qualifications_summary: str | None = Field(default=None, min_length=3, max_length=2000)
+    interviewer_name: str | None = Field(default=None, max_length=120)
+    interviewer_designation: str | None = Field(default=None, max_length=120)
+    department: str | None = Field(default=None, max_length=120)
+    interview_round: str | None = Field(default=None, max_length=80)
+    scheduled_at: datetime | None = None
+    remarks: str | None = Field(default=None, max_length=2000)
+
+
+class InterviewArchiveRequest(BaseModel):
+    archived: bool = True
 
 
 class HeroDemoRequest(BaseModel):
@@ -250,6 +276,15 @@ class InterviewDetailResponse(BaseModel):
     rubric_version: int
     status: InterviewStatus
     audio_url: str | None
+    interviewer_name: str | None = None
+    interviewer_designation: str | None = None
+    department: str | None = None
+    interview_round: str | None = None
+    scheduled_at: datetime | None = None
+    remarks: str | None = None
+    processing_stage: str = "scheduled"
+    processing_error: str | None = None
+    is_archived: bool = False
     transcription_mode: str
     candidate: CandidateSummary
     question_set: list[InterviewQuestion]
@@ -314,10 +349,12 @@ __all__ = [
     "HeroDemoRequest",
     "HeroDemoResponse",
     "InterviewAnalysisLLMOutput",
+    "InterviewArchiveRequest",
     "InterviewCreateRequest",
     "InterviewDetailResponse",
     "InterviewEvidenceItem",
     "InterviewListResponse",
+    "InterviewMetadataUpdateRequest",
     "InterviewQuestion",
     "InterviewStatus",
     "LLMEvaluationComparisonFinding",

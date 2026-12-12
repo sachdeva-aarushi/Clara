@@ -234,3 +234,64 @@ class GroqAIProvider(AIProvider):
                     "validation_errors": exc.errors(),
                 },
             ) from exc
+
+    def transcribe_audio(
+        self,
+        *,
+        file_bytes: bytes,
+        filename: str,
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        """Transcribe MP3/WAV/M4A audio via Groq's Whisper speech-to-text API."""
+        client = self._get_client()
+        stt_model = (model or "whisper-large-v3-turbo").strip()
+        try:
+            transcription = client.audio.transcriptions.create(
+                file=(filename, file_bytes),
+                model=stt_model,
+                response_format="verbose_json",
+            )
+        except GroqError as exc:
+            status_code = getattr(exc, "status_code", None)
+            raise AIProviderError(
+                f"Groq audio transcription failed: {exc.__class__.__name__}.",
+                details={
+                    "provider": self.provider_name,
+                    "model": stt_model,
+                    "status_code": status_code,
+                },
+            ) from exc
+
+        text = getattr(transcription, "text", None) or ""
+        if not text.strip() and isinstance(transcription, dict):
+            text = str(transcription.get("text") or "")
+
+        raw_segments = getattr(transcription, "segments", None)
+        if raw_segments is None and isinstance(transcription, dict):
+            raw_segments = transcription.get("segments")
+
+        segments: list[dict[str, Any]] = []
+        if isinstance(raw_segments, list):
+            for seg in raw_segments:
+                if isinstance(seg, dict):
+                    seg_text = str(seg.get("text") or "").strip()
+                    start = float(seg.get("start") or 0.0)
+                    end = float(seg.get("end") or start)
+                else:
+                    seg_text = str(getattr(seg, "text", "") or "").strip()
+                    start = float(getattr(seg, "start", 0.0) or 0.0)
+                    end = float(getattr(seg, "end", start) or start)
+                if seg_text:
+                    segments.append({"start": start, "end": end, "text": seg_text})
+
+        if not text.strip():
+            raise AIProviderError(
+                "Groq transcription returned empty text.",
+                details={"provider": self.provider_name, "model": stt_model},
+            )
+
+        return {
+            "text": text.strip(),
+            "segments": segments,
+            "model": stt_model,
+        }

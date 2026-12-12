@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 import uuid
 
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text, Uuid, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, Uuid, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -64,6 +64,26 @@ class Interview(Base):
         index=True,
     )
     audio_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    interviewer_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    interviewer_designation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    department: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    interview_round: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    processing_stage: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        default="scheduled",
+        server_default=text("'scheduled'"),
+    )
+    processing_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_archived: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+        index=True,
+    )
     transcription_mode: Mapped[str] = mapped_column(
         String(40),
         nullable=False,

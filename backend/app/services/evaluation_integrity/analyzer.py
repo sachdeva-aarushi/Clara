@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
-from app.core.exceptions import AIProviderError, NotFoundError, ValidationError
+from app.core.exceptions import AIProviderError, ClaraError, NotFoundError, ValidationError
 from app.models.audit_event import AuditEvent
 from app.models.candidate import Candidate
 from app.models.evaluation import Evaluation
@@ -33,6 +33,7 @@ from app.schemas.evaluation_integrity import (
     InterviewDetailResponse,
     InterviewEvidenceItem,
     InterviewListResponse,
+    InterviewMetadataUpdateRequest,
     InterviewQuestion,
     RubricScoreEntry,
     TranscriptTurn,
@@ -153,6 +154,15 @@ def _serialize_interview(interview: Interview) -> InterviewDetailResponse:
         rubric_version=interview.rubric_version,
         status=interview.status,  # type: ignore[arg-type]
         audio_url=interview.audio_url,
+        interviewer_name=interview.interviewer_name,
+        interviewer_designation=interview.interviewer_designation,
+        department=interview.department,
+        interview_round=interview.interview_round,
+        scheduled_at=interview.scheduled_at,
+        remarks=interview.remarks,
+        processing_stage=interview.processing_stage,
+        processing_error=interview.processing_error,
+        is_archived=interview.is_archived,
         transcription_mode=interview.transcription_mode,
         candidate=CandidateSummary.model_validate(interview.candidate),
         question_set=[InterviewQuestion.model_validate(q) for q in interview.question_set],
@@ -245,6 +255,7 @@ def list_interviews(
     *,
     role_id: uuid.UUID | None = None,
     candidate_id: uuid.UUID | None = None,
+    include_archived: bool = False,
 ) -> InterviewListResponse:
     """List persisted candidate interviews and paired comparisons."""
     stmt = (
@@ -257,6 +268,8 @@ def list_interviews(
         )
         .order_by(Interview.created_at.asc())
     )
+    if not include_archived:
+        stmt = stmt.where(Interview.is_archived.is_(False))
     if role_id is not None:
         stmt = stmt.where(Interview.role_id == role_id)
     if candidate_id is not None:
@@ -332,7 +345,11 @@ def create_interview(
             for idx, c in enumerate(criteria)
         ]
 
-    ref_transcript = normalize_source_text(payload.reference_transcript)
+    ref_transcript = (
+        normalize_source_text(payload.reference_transcript)
+        if payload.reference_transcript
+        else ""
+    )
     verified = (
         normalize_source_text(payload.verified_transcript)
         if payload.verified_transcript
@@ -340,6 +357,7 @@ def create_interview(
     )
     turns = parse_transcript_turns(verified, question_set) if verified else []
     status_val = "transcribed" if verified else "scheduled"
+    stage_val = "transcript_review" if verified else "scheduled"
 
     interview = Interview(
         organization_id=role.organization_id,
@@ -348,6 +366,13 @@ def create_interview(
         rubric_version=role.rubric_version,
         status=status_val,
         audio_url=payload.audio_url,
+        interviewer_name=payload.interviewer_name,
+        interviewer_designation=payload.interviewer_designation,
+        department=payload.department or role.role_family,
+        interview_round=payload.interview_round,
+        scheduled_at=payload.scheduled_at,
+        remarks=payload.remarks,
+        processing_stage=stage_val,
         transcription_mode=settings.transcription_mode,
         question_set=question_set,
         reference_transcript=ref_transcript,
@@ -384,6 +409,7 @@ def create_interview(
         )
     )
     session.commit()
+    session.expire(interview, ["findings"])
     return _serialize_interview(_load_interview(session, interview.id))
 
 
@@ -416,6 +442,7 @@ def transcribe_interview(
         )
     )
     session.commit()
+    session.expire(interview, ["findings"])
     return _serialize_interview(_load_interview(session, interview.id))
 
 
@@ -447,6 +474,7 @@ def update_verified_transcript(
         )
     )
     session.commit()
+    session.expire(interview, ["findings"])
     return _serialize_interview(_load_interview(session, interview.id))
 
 
@@ -590,6 +618,8 @@ def analyze_interview(
 
     interview.extracted_evidence = verified_evidence
     interview.status = "analyzed"
+    interview.processing_stage = "analysis_complete"
+    interview.processing_error = None
     interview.ai_provider = active_provider.provider_name
     interview.ai_model = active_provider.model_name
     interview.analyzed_at = _utc_now()
@@ -610,6 +640,7 @@ def analyze_interview(
         )
     )
     session.commit()
+    session.expire(interview, ["findings"])
     return _serialize_interview(_load_interview(session, interview.id))
 
 
@@ -987,6 +1018,8 @@ async def upload_interview_audio(
     target_path.write_bytes(raw_bytes)
 
     interview.audio_url = f"/api/interviews/{interview.id}/audio-file"
+    interview.processing_stage = "uploaded"
+    interview.processing_error = None
     session.add(
         AuditEvent(
             organization_id=interview.organization_id,
@@ -1001,6 +1034,7 @@ async def upload_interview_audio(
         )
     )
     session.commit()
+    session.expire(interview, ["findings"])
     return _serialize_interview(_load_interview(session, interview.id))
 
 
@@ -1023,3 +1057,181 @@ def resolve_interview_audio_file(
         "No uploaded audio file found for this interview.",
         details={"interview_id": str(interview_id)},
     )
+
+
+def _format_timestamp(seconds: float) -> str:
+    total = max(0, int(seconds))
+    mins = total // 60
+    secs = total % 60
+    return f"{mins:02d}:{secs:02d}"
+
+
+def transcribe_uploaded_audio(
+    session: Session,
+    *,
+    interview_id: uuid.UUID,
+    settings: Settings,
+    ai_provider_resolver: Callable[[], AIProvider],
+) -> InterviewDetailResponse:
+    """Transcribe uploaded MP3/WAV/M4A audio via Groq Whisper speech-to-text API."""
+    interview = _load_interview(session, interview_id)
+    audio_path, _mime = resolve_interview_audio_file(session, interview_id=interview_id)
+
+    interview.processing_stage = "transcribing"
+    interview.processing_error = None
+    session.commit()
+
+    ai_provider = ai_provider_resolver()
+    try:
+        stt_result = ai_provider.transcribe_audio(
+            file_bytes=audio_path.read_bytes(),
+            filename=audio_path.name,
+            model=settings.groq_transcription_model,
+        )
+    except Exception as exc:
+        interview.processing_stage = "failed"
+        interview.processing_error = str(exc)
+        session.commit()
+        raise
+
+    segments = stt_result.get("segments") or []
+    if segments:
+        formatted_lines = [
+            f"[{_format_timestamp(seg['start'])} - {_format_timestamp(seg['end'])}] "
+            f"Speaker: {seg['text']}"
+            for seg in segments
+        ]
+        transcript_text = "\n".join(formatted_lines)
+    else:
+        transcript_text = str(stt_result.get("text") or "").strip()
+
+    normalized = normalize_source_text(transcript_text)
+    if not interview.reference_transcript:
+        interview.reference_transcript = normalized
+    interview.verified_transcript = normalized
+    interview.transcript_turns = parse_transcript_turns(normalized, interview.question_set)
+    interview.status = "transcribed"
+    interview.processing_stage = "transcript_review"
+    interview.processing_error = None
+    interview.transcription_mode = "groq_whisper"
+    interview.transcribed_at = _utc_now()
+
+    session.add(
+        AuditEvent(
+            organization_id=interview.organization_id,
+            actor="system:groq_whisper",
+            entity_type="interview",
+            entity_id=str(interview.id),
+            action="audio_transcribed",
+            details={
+                "model": stt_result.get("model"),
+                "segment_count": len(segments),
+                "transcript_length": len(normalized),
+            },
+        )
+    )
+    session.commit()
+    session.expire(interview, ["findings"])
+    return _serialize_interview(_load_interview(session, interview.id))
+
+
+def update_interview_metadata(
+    session: Session,
+    *,
+    interview_id: uuid.UUID,
+    payload: InterviewMetadataUpdateRequest,
+) -> InterviewDetailResponse:
+    """Update editable interview and candidate metadata."""
+    interview = _load_interview(session, interview_id)
+    if payload.candidate_name is not None:
+        interview.candidate.display_name = payload.candidate_name.strip()
+    if payload.qualifications_summary is not None:
+        interview.candidate.qualifications_summary = payload.qualifications_summary.strip()
+    if payload.interviewer_name is not None:
+        interview.interviewer_name = payload.interviewer_name.strip() or None
+    if payload.interviewer_designation is not None:
+        interview.interviewer_designation = payload.interviewer_designation.strip() or None
+    if payload.department is not None:
+        interview.department = payload.department.strip() or None
+    if payload.interview_round is not None:
+        interview.interview_round = payload.interview_round.strip() or None
+    if payload.scheduled_at is not None:
+        interview.scheduled_at = payload.scheduled_at
+    if payload.remarks is not None:
+        interview.remarks = payload.remarks.strip() or None
+
+    session.add(
+        AuditEvent(
+            organization_id=interview.organization_id,
+            actor="reviewer:hr_admin",
+            entity_type="interview",
+            entity_id=str(interview.id),
+            action="metadata_updated",
+            details={"candidate_name": interview.candidate.display_name},
+        )
+    )
+    session.commit()
+    session.expire(interview, ["findings"])
+    return _serialize_interview(_load_interview(session, interview.id))
+
+
+def archive_interview(
+    session: Session,
+    *,
+    interview_id: uuid.UUID,
+    archived: bool,
+) -> InterviewDetailResponse:
+    """Archive or restore an interview while preserving audit history and findings."""
+    interview = _load_interview(session, interview_id)
+    interview.is_archived = archived
+    session.add(
+        AuditEvent(
+            organization_id=interview.organization_id,
+            actor="reviewer:hr_admin",
+            entity_type="interview",
+            entity_id=str(interview.id),
+            action="archived" if archived else "restored",
+            details={"is_archived": archived},
+        )
+    )
+    session.commit()
+    session.expire(interview, ["findings"])
+    return _serialize_interview(_load_interview(session, interview.id))
+
+
+def delete_interview(
+    session: Session,
+    *,
+    interview_id: uuid.UUID,
+) -> dict[str, str]:
+    """Delete an interview if no approved decision record locks it, logging an AuditEvent."""
+    from app.models.decision_record import DecisionRecord
+
+    interview = _load_interview(session, interview_id)
+    approved_record = session.scalar(
+        select(DecisionRecord).where(
+            DecisionRecord.interview_id == interview.id,
+            DecisionRecord.status == "approved",
+        )
+    )
+    if approved_record is not None:
+        raise ClaraError(
+            "Cannot delete an interview linked to an approved Decision Record. Archive it instead.",
+            code="CONFLICT_ERROR",
+            status_code=409,
+            details={"decision_record_id": str(approved_record.id)},
+        )
+
+    session.add(
+        AuditEvent(
+            organization_id=interview.organization_id,
+            actor="reviewer:hr_admin",
+            entity_type="interview",
+            entity_id=str(interview.id),
+            action="deleted",
+            details={"candidate_name": interview.candidate.display_name},
+        )
+    )
+    session.delete(interview)
+    session.commit()
+    return {"deleted_id": str(interview_id)}

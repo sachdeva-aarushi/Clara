@@ -2,9 +2,11 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel
+
+from app.core.exceptions import AIProviderError
 
 TModel = TypeVar("TModel", bound=BaseModel)
 
@@ -50,3 +52,15 @@ class AIProvider(ABC):
         max_tokens: int | None = None,
     ) -> TModel:
         """Generate and validate a Pydantic-structured output from the AI provider."""
+
+    def transcribe_audio(
+        self,
+        *,
+        file_bytes: bytes,
+        filename: str,
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        """Transcribe an audio recording using a dedicated speech-to-text API."""
+        raise AIProviderError(
+            "Audio transcription is not supported by the active AI provider."
+        )
