@@ -2,7 +2,8 @@
 
 import uuid
 
-from fastapi import APIRouter, Body, Depends, Query, Request, status
+from fastapi import APIRouter, Body, Depends, File, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -23,8 +24,10 @@ from app.services.evaluation_integrity.analyzer import (
     create_interview,
     list_interviews,
     load_or_create_hero_demo,
+    resolve_interview_audio_file,
     transcribe_interview,
     update_verified_transcript,
+    upload_interview_audio,
 )
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
@@ -130,3 +133,37 @@ def analyze_interview_endpoint(
     override = request.app.dependency_overrides.get(get_active_ai_provider)
     provider_resolver = override if override is not None else lambda: get_active_ai_provider(settings)
     return analyze_interview(db, interview_id=interview_id, ai_provider_resolver=provider_resolver)
+
+
+@router.post(
+    "/{interview_id}/audio",
+    response_model=InterviewDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Upload an MP3, WAV, or M4A recording for an interview",
+)
+async def upload_interview_audio_endpoint(
+    interview_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> InterviewDetailResponse:
+    """Validate and persist an interview audio recording while retaining transcript fallback."""
+    return await upload_interview_audio(
+        db,
+        interview_id=interview_id,
+        file=file,
+        max_upload_mb=settings.max_upload_mb,
+    )
+
+
+@router.get(
+    "/{interview_id}/audio-file",
+    status_code=status.HTTP_200_OK,
+    summary="Stream an uploaded interview recording",
+)
+def stream_interview_audio_endpoint(
+    interview_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    path, media_type = resolve_interview_audio_file(db, interview_id=interview_id)
+    return FileResponse(path=path, media_type=media_type)

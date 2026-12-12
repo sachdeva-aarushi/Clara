@@ -1,3 +1,4 @@
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { InfoIcon } from "@/components/shared/icons";
 import { frontendEnv } from "@/lib/env";
@@ -33,6 +34,7 @@ export function TopBar() {
           <span className="text-xs text-[#7A7A7A]">
             Evidence-grounded review
           </span>
+          <NotificationBell />
         </div>
       </div>
     </header>

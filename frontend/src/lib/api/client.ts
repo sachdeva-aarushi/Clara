@@ -2,6 +2,8 @@ import { frontendEnv } from "@/lib/env";
 import type {
   ApiErrorDetails,
   ApiErrorEnvelope,
+  AssistantChatRequest,
+  AssistantChatResponse,
   CompareEvaluationsRequest,
   DecisionRecordCreateRequest,
   DecisionRecordDetailResponse,
@@ -20,6 +22,7 @@ import type {
   InterviewCreateRequest,
   InterviewDetailResponse,
   InterviewListResponse,
+  NotificationListResponse,
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
   RoleApproveRequest,
@@ -526,4 +529,38 @@ export async function getWorkforceIntelligence(
       signal,
     }
   );
+}
+
+export async function uploadInterviewAudio(
+  interviewId: string,
+  file: File
+): Promise<InterviewDetailResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/audio`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+}
+
+export async function chatWithClara(
+  payload: AssistantChatRequest
+): Promise<AssistantChatResponse> {
+  return apiRequest<AssistantChatResponse>("/api/assistant/chat", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function listNotifications(
+  signal?: AbortSignal
+): Promise<NotificationListResponse> {
+  return apiRequest<NotificationListResponse>("/api/notifications", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
 }

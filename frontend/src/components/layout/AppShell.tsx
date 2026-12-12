@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SidebarNav } from "@/components/layout/SidebarNav";
+import { TalkToClaraWidget } from "@/components/layout/TalkToClaraWidget";
 import { TopBar } from "@/components/layout/TopBar";
 
 interface AppShellProps {
@@ -16,6 +17,7 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
         </main>
       </div>
+      <TalkToClaraWidget />
     </div>
   );
 }

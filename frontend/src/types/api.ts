@@ -1037,3 +1037,59 @@ export interface WorkforceIntelligenceResponse {
   findings: WorkforceIntelligenceFinding[];
   finding_counts_by_severity: Record<string, number>;
 }
+
+// ---------------------------------------------------------------------------
+// Talk to Clara & Notifications Contracts
+// ---------------------------------------------------------------------------
+
+export type PageContextType =
+  | "overview"
+  | "role_integrity"
+  | "evaluation_integrity"
+  | "decision_records"
+  | "workforce_equity";
+
+export interface AssistantChatRequest {
+  question: string;
+  page_context: PageContextType;
+  record_id?: string | null;
+  record_type?: "role" | "interview" | "decision_record" | "finding" | null;
+}
+
+export interface AssistantCitation {
+  source_type: string;
+  record_id: string;
+  label: string;
+  excerpt: string;
+}
+
+export interface AssistantChatResponse {
+  answer: string;
+  citations: AssistantCitation[];
+  page_context: PageContextType;
+  ai_provider: string;
+  ai_model: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  category:
+    | "evaluation_inconsistency"
+    | "pending_interview_review"
+    | "jd_attention"
+    | "compensation_anomaly"
+    | "leadership_representation";
+  severity: "high" | "medium" | "low";
+  title: string;
+  description: string;
+  record_type: string;
+  record_id: string;
+  target_href: string;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  high_count: number;
+}
