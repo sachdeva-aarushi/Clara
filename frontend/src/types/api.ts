@@ -570,3 +570,212 @@ export interface DecisionRecordSignOffRequest {
   candidate_facing_summary?: string | null;
   approve_candidate_explanation?: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// Workforce Equity Intelligence Contracts
+// ---------------------------------------------------------------------------
+
+export interface WorkforceAnalyticsRequest {
+  period?: string | null;
+  department?: string | null;
+  job_family?: string | null;
+  level?: string | null;
+  reference_group?: string | null;
+  min_cohort_size?: number | null;
+}
+
+export interface WorkforceFilterState {
+  period: string | null;
+  department: string | null;
+  job_family: string | null;
+  level: string | null;
+}
+
+export interface WorkforceAvailableFilters {
+  periods: string[];
+  departments: string[];
+  job_families: string[];
+  levels: string[];
+  demographic_groups: string[];
+}
+
+export interface WorkforceDataCoverage {
+  total_records: number;
+  reported_count: number;
+  undisclosed_count: number;
+  coverage_pct: number;
+  missing_compensation_count: number;
+  suppressed_cohort_count: number;
+  data_quality_notes: string[];
+}
+
+export interface PayGapGroupMetric {
+  demographic_group: string;
+  headcount: number;
+  base_sample_count: number;
+  comp_sample_count: number;
+  is_reference: boolean;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  mean_base_salary: number | null;
+  median_base_salary: number | null;
+  mean_total_compensation: number | null;
+  median_total_compensation: number | null;
+  mean_base_gap_amount: number | null;
+  mean_base_gap_pct: number | null;
+  pay_ratio_base_mean: number | null;
+  median_base_gap_amount: number | null;
+  median_base_gap_pct: number | null;
+  pay_ratio_base_median: number | null;
+  mean_total_gap_amount: number | null;
+  mean_total_gap_pct: number | null;
+  pay_ratio_total_mean: number | null;
+  median_total_gap_amount: number | null;
+  median_total_gap_pct: number | null;
+  pay_ratio_total_median: number | null;
+}
+
+export interface LikeForLikeCellGroupComparison {
+  demographic_group: string;
+  headcount: number;
+  base_sample_count: number;
+  comp_sample_count: number;
+  is_reference: boolean;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  mean_total_compensation: number | null;
+  median_total_compensation: number | null;
+  mean_base_salary: number | null;
+  median_base_salary: number | null;
+  mean_total_gap_amount: number | null;
+  mean_total_gap_pct: number | null;
+  pay_ratio_total_mean: number | null;
+  median_total_gap_amount: number | null;
+  median_total_gap_pct: number | null;
+  pay_ratio_total_median: number | null;
+}
+
+export interface LikeForLikeCellMetric {
+  job_family: string;
+  level: string;
+  level_rank: number;
+  total_headcount: number;
+  reported_headcount: number;
+  reference_group: string | null;
+  reference_comp_sample_count: number;
+  groups: LikeForLikeCellGroupComparison[];
+}
+
+export interface WeightedLikeForLikeGap {
+  demographic_group: string;
+  eligible_cell_count: number;
+  suppressed_cell_count: number;
+  eligible_headcount: number;
+  weighted_mean_total_gap_pct: number | null;
+  weighted_median_total_gap_pct: number | null;
+  weighted_mean_base_gap_pct: number | null;
+  weighted_median_base_gap_pct: number | null;
+}
+
+export interface PayGapAnalyticsResponse {
+  is_synthetic: boolean;
+  synthetic_notice: string;
+  descriptive_disclaimer: string;
+  period: string | null;
+  filters: WorkforceFilterState;
+  available_filters: WorkforceAvailableFilters;
+  min_cohort_size: number;
+  reference_group: string | null;
+  data_coverage: WorkforceDataCoverage;
+  raw_groups: PayGapGroupMetric[];
+  like_for_like_cells: LikeForLikeCellMetric[];
+  weighted_like_for_like_gaps: WeightedLikeForLikeGap[];
+}
+
+export interface LevelGroupRepresentation {
+  demographic_group: string;
+  headcount: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  share_of_level_pct: number | null;
+  share_of_reported_pct: number | null;
+}
+
+export interface LevelRepresentationRow {
+  level: string;
+  level_rank: number;
+  is_leadership: boolean;
+  total_headcount: number;
+  reported_headcount: number;
+  undisclosed_count: number;
+  groups: LevelGroupRepresentation[];
+}
+
+export interface LeadershipRepresentationSummary {
+  total_leadership_headcount: number;
+  reported_leadership_headcount: number;
+  undisclosed_leadership_count: number;
+  leadership_share_of_workforce_pct: number;
+  groups: LevelGroupRepresentation[];
+}
+
+export interface ProgressionRetentionMetric {
+  demographic_group: string;
+  headcount: number;
+  promoted_count: number;
+  retained_count: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  promotion_rate_pct: number | null;
+  retention_rate_pct: number | null;
+}
+
+export interface HiringFunnelGroupMetric {
+  demographic_group: string;
+  applied_count: number;
+  screen_count: number;
+  onsite_count: number;
+  offer_count: number;
+  hired_count: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason: string | null;
+  applied_to_screen_pct: number | null;
+  screen_to_onsite_pct: number | null;
+  onsite_to_offer_pct: number | null;
+  offer_to_hired_pct: number | null;
+  applied_to_hired_pct: number | null;
+}
+
+export interface RepresentationAnalyticsResponse {
+  is_synthetic: boolean;
+  synthetic_notice: string;
+  descriptive_disclaimer: string;
+  period: string | null;
+  filters: WorkforceFilterState;
+  available_filters: WorkforceAvailableFilters;
+  min_cohort_size: number;
+  employee_coverage: WorkforceDataCoverage;
+  funnel_coverage: WorkforceDataCoverage;
+  representation_by_level: LevelRepresentationRow[];
+  leadership_summary: LeadershipRepresentationSummary;
+  progression_and_retention: ProgressionRetentionMetric[];
+  hiring_funnel: HiringFunnelGroupMetric[];
+}
+
+export interface WorkforceExplainResponse {
+  is_synthetic: boolean;
+  synthetic_notice: string;
+  descriptive_disclaimer: string;
+  summary: string;
+  key_observations: string[];
+  data_limitations: string[];
+  recommended_follow_ups: string[];
+  min_cohort_size: number;
+  ai_provider: string;
+  ai_model: string;
+}

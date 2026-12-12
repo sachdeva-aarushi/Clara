@@ -10,6 +10,7 @@ from app.models.finding import Finding
 from app.models.interview import Interview
 from app.models.organization import Organization
 from app.models.role import Role
+from app.models.workforce import HiringFunnelRecord, WorkforceEmployee
 
 __all__ = [
     "AuditEvent",
@@ -19,7 +20,9 @@ __all__ = [
     "Evaluation",
     "EvaluationComparison",
     "Finding",
+    "HiringFunnelRecord",
     "Interview",
     "Organization",
     "Role",
+    "WorkforceEmployee",
 ]

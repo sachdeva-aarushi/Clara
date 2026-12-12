@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from app.models.finding import Finding
     from app.models.interview import Interview
     from app.models.role import Role
+    from app.models.workforce import HiringFunnelRecord, WorkforceEmployee
 
 
 def _utc_now() -> datetime:
@@ -91,6 +92,14 @@ class Organization(Base):
         cascade="all, delete-orphan",
     )
     decision_records: Mapped[list["DecisionRecord"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    workforce_employees: Mapped[list["WorkforceEmployee"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    hiring_funnel_records: Mapped[list["HiringFunnelRecord"]] = relationship(
         back_populates="organization",
         cascade="all, delete-orphan",
     )

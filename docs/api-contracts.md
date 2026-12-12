@@ -1,6 +1,6 @@
 # Clara API & Cross-Layer Contracts
 
-> **Status:** Stage 3 Decision Transparency (Prompt 4)  
+> **Status:** Workforce Equity Intelligence (Prompt 5)  
 > **Source of Truth:** `AGENT.md`  
 > This document defines the shared contract between the Next.js frontend (`frontend/`) and FastAPI backend (`backend/`). Both layers must keep TypeScript interfaces and Pydantic schemas aligned with this specification.
 
@@ -317,15 +317,70 @@ Persists an auditable, versioned post-evaluation decision record compiled strict
 | `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
 | `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
 
-### 4.5 Idempotent Seed Entry Point
+### 4.5 Workforce Equity Domain Tables (Prompt 5)
+
+Voluntarily self-reported demographic fields live **exclusively** in these aggregate workforce analytics tables and are strictly isolated from Stage 1–3 `candidates`, `interviews`, `evaluations`, and candidate-evaluation AI prompts.
+
+#### `WorkforceEmployee` (`workforce_employees`)
+
+Synthetic employee compensation, level, promotion, and retention records powering deterministic pay-gap and representation metrics.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `snapshot_period` | `String(40)` | Not Null, Indexed | Reporting period (e.g., `"2026-Q4"`) |
+| `employee_code` | `String(64)` | Not Null, Indexed | Unique within `(organization_id, snapshot_period, employee_code)` |
+| `department` | `String(120)` | Not Null, Indexed | e.g., `"Engineering"`, `"Product"`, `"Go-To-Market"`, `"People & Operations"` |
+| `job_family` | `String(120)` | Not Null, Indexed | e.g., `"Software Engineering"`, `"Product Management"`, `"Enterprise Sales"` |
+| `level` | `String(40)` | Not Null, Indexed | Organizational band (e.g., `"L3"`, `"L4"`, `"L5"`, `"L6"`, `"L7+"`) |
+| `level_rank` | `Integer` | Not Null | Deterministic numeric sort order (`3`, `4`, `5`, `6`, `7`) |
+| `is_leadership` | `Boolean` | Not Null, Default `false`, Indexed | `true` for leadership levels (`L6`, `L7+`) |
+| `demographic_group` | `String(80)` | Nullable, Indexed | Voluntarily self-reported group (e.g., `"Women"`, `"Men"`, `"Non-binary / Other"`) or `null` when undisclosed |
+| `demographic_reported` | `Boolean` | Not Null, Default `true` | `false` when employee opted out / undisclosed |
+| `base_salary` | `Numeric(12, 2)` | Nullable | Annualized base salary in USD (`null` models missing compensation data) |
+| `total_compensation` | `Numeric(12, 2)` | Nullable | Annualized total compensation in USD (`null` models missing compensation data) |
+| `tenure_years` | `Numeric(5, 2)` | Not Null, Default `0` | Years of tenure in role/company |
+| `promoted_in_period` | `Boolean` | Not Null, Default `false` | Whether promoted during `snapshot_period` |
+| `retained_in_period` | `Boolean` | Not Null, Default `true` | Whether retained through end of `snapshot_period` |
+| `is_demo` | `Boolean` | Not Null, Default `true` | Marks synthetic demo record |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+#### `HiringFunnelRecord` (`hiring_funnel_records`)
+
+Synthetic hiring-funnel progression records (`applied` -> `screen` -> `onsite` -> `offer` -> `hired`) isolated from individual interview/evaluation records.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `snapshot_period` | `String(40)` | Not Null, Indexed | Reporting period (e.g., `"2026-Q4"`) |
+| `record_code` | `String(64)` | Not Null, Indexed | Unique within `(organization_id, snapshot_period, record_code)` |
+| `department` | `String(120)` | Not Null, Indexed | Department filter dimension |
+| `job_family` | `String(120)` | Not Null, Indexed | Job family filter dimension |
+| `level` | `String(40)` | Not Null, Indexed | Target role level |
+| `demographic_group` | `String(80)` | Nullable, Indexed | Voluntarily self-reported demographic group or `null` when undisclosed |
+| `demographic_reported` | `Boolean` | Not Null, Default `true` | `false` when undisclosed |
+| `stage_applied` | `Boolean` | Not Null, Default `true` | Application received |
+| `stage_screen` | `Boolean` | Not Null, Default `false` | Reached initial screen |
+| `stage_onsite` | `Boolean` | Not Null, Default `false` | Reached onsite / structured panel |
+| `stage_offer` | `Boolean` | Not Null, Default `false` | Received offer |
+| `stage_hired` | `Boolean` | NotNull, Default `false` | Accepted offer / hired |
+| `is_demo` | `Boolean` | Not Null, Default `true` | Marks synthetic demo record |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+### 4.6 Idempotent Seed Entry Point
 
 - **Command (run from `backend/`):**
   ```bash
   python -m app.seed.run
   ```
 - **Behavior:**
-  - Repeatable and idempotent: running the command multiple times must not duplicate the `Northstar Technologies` (`slug: "northstar-technologies"`) organization record or create duplicate baseline seed records.
+  - Repeatable and idempotent: running the command multiple times must not duplicate the `Northstar Technologies` (`slug: "northstar-technologies"`) organization record or create duplicate baseline, hero-demo, or workforce seed records.
   - Upserts/retrieves `Organization(name="Northstar Technologies", slug="northstar-technologies", is_demo=True)` and ensures an initial baseline `AuditEvent` exists for the seeded organization without duplicating it on re-runs.
+  - Idempotently seeds Northstar Technologies' Stage 2 Hero Demo and Prompt 5 synthetic workforce dataset (180 `workforce_employees` and 180 `hiring_funnel_records` for `snapshot_period="2026-Q4"`, generated deterministically with a fixed seed, including disclosed/undisclosed coverage, missing-compensation edge cases, and an intentionally small `< 10` cohort to exercise small-cell suppression).
   - Exits with status `0` on success and non-zero with a clear diagnostic message if `DATABASE_URL` is missing or unreachable.
 
 ---
@@ -644,13 +699,169 @@ Human reviewer sign-off gate for approving a decision record (and optionally unl
 
 ---
 
-## 8. Planned Route Surface (Reserved / Upcoming — Prompt 5)
+## 8. Implemented Workforce Equity Intelligence Endpoints (Prompt 5)
 
-The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented yet and will be specified with full schemas in Prompt 5.
+All numerical metrics in Section 8 are computed **deterministically in Python/SQL** from `workforce_employees` and `hiring_funnel_records`. LLMs must **never** compute counts, rates, means, medians, or pay differences.
 
-### Workforce Equity Intelligence (Prompt 5)
-- `POST /api/workforce/pay-gap` — Compute deterministic Python/SQL raw and like-for-like compensation metrics with cohort counts and small-cell rules (`MIN_COHORT_SIZE=10`).
-- `POST /api/workforce/representation` — Compute deterministic leadership representation by level, promotion rates, retention, and hiring-funnel conversion metrics.
+### 8.1 Deterministic Formula & Small-Cohort Rules
+
+1. **Threshold (`min_cohort_size`):**
+   - Defaults to `settings.min_cohort_size` (`MIN_COHORT_SIZE=10`). Requests may supply `min_cohort_size` (`1 <= min_cohort_size <= 100`) to inspect configurable suppression behavior.
+   - A cohort is suppressed whenever its denominator count `< min_cohort_size`:
+     - `is_suppressed = (count < min_cohort_size)`
+     - `small_cohort_warning = (count < min_cohort_size)`
+   - When `is_suppressed == true`, `headcount` / `applied_count` is still disclosed (for sample-size transparency), `suppression_reason` explains the rule (`"Cohort size (n=<count>) is below min_cohort_size=<min_cohort_size>; aggregate metrics suppressed."`), and all derived compensation averages/medians, pay-gap deltas/ratios, representation percentages, promotion/retention rates, and funnel conversion rates for that cohort are set to `null`.
+2. **Data Coverage & Missing Values:**
+   - `total_records`: total rows matching active filters (`period`, `department`, `job_family`, `level`).
+   - `reported_count`: rows where `demographic_reported == true` and `demographic_group` is non-empty.
+   - `undisclosed_count`: `total_records - reported_count`.
+   - `coverage_pct`: `round((reported_count / total_records) * 100, 2)` when `total_records > 0`, else `0.0`.
+   - Rows with `base_salary is null` or `total_compensation is null` are excluded from the corresponding compensation denominator (`base_sample_count` / `comp_sample_count`) and counted in `missing_compensation_count` (rows missing either `base_salary` or `total_compensation`) + `data_quality_notes`.
+3. **Reference Group Selection (`reference_group`):**
+   - Optional request field `reference_group`. When omitted, uses `"Men"` if present among reported cohorts in scope; otherwise selects the largest reported cohort (ties broken alphabetically).
+   - If the reference group itself has `comp_sample_count < min_cohort_size` (or `0`), no pay-gap deltas/ratios can be computed against it (`mean_total_gap_amount = null`, `mean_total_gap_pct = null`, etc., and a data-quality note is emitted). Same check applies to `base_sample_count < min_cohort_size` for base salary gaps.
+4. **Pay-Gap Formulas (Descriptive Comparison Group $G$ vs. Reference Group $R$):**
+   - `mean = round(sum(values) / len(values), 2)` (when `len(values) > 0` and not suppressed, else `null`).
+   - `median = round(statistics.median(values), 2)` (when `len(values) > 0` and not suppressed, else `null`).
+   - `mean_gap_amount = round(mean_G - mean_R, 2)` (negative means group $G$ earns less than $R$).
+   - `mean_gap_pct = round(((mean_G - mean_R) / mean_R) * 100, 2)` when `mean_R > 0`, else `null`.
+   - `pay_ratio_mean = round(mean_G / mean_R, 4)` when `mean_R > 0`, else `null`.
+   - `median_gap_amount = round(median_G - median_R, 2)`.
+   - `median_gap_pct = round(((median_G - median_R) / median_R) * 100, 2)` when `median_R > 0`, else `null`.
+   - `pay_ratio_median = round(median_G / median_R, 4)` when `median_R > 0`, else `null`.
+   - Computed separately for **total compensation** (primary) and **base salary** (secondary).
+5. **Like-for-Like `(job_family, level)` Rules:**
+   - Groups employees by `(job_family, level)` sorted by `job_family ASC, level_rank ASC, level ASC`.
+   - Within each cell, a group comparison against `reference_group` is unsuppressed **only** when **both** the comparison group's `comp_sample_count >= min_cohort_size` **and** the reference group's `comp_sample_count >= min_cohort_size` in that same `(job_family, level)` cell.
+   - **Weighted Like-for-Like Summary (`weighted_like_for_like_gaps`):** For each non-reference group across all unsuppressed `(job_family, level)` cells where both $G$ and $R$ meet `min_cohort_size`, computes the headcount-weighted average of cell-level `mean_gap_pct` and `median_gap_pct` (weighted by `cell_group_comp_sample_count`), reporting `eligible_cell_count`, `eligible_headcount`, and `suppressed_cell_count`. Returns `null` gap values when `eligible_cell_count == 0`.
+6. **Representation, Promotion, Retention & Hiring-Funnel Formulas:**
+   - **Representation by Level:** For each `level` (ordered by `level_rank ASC`), plus an aggregated `leadership_summary` (`is_leadership == true`):
+     - `share_of_level_pct = round((group_headcount / level_total_headcount) * 100, 2)` (when not suppressed and `level_total_headcount > 0`, else `null`).
+     - `share_of_reported_pct = round((group_headcount / level_reported_headcount) * 100, 2)` (when not suppressed and `level_reported_headcount > 0`, else `null`).
+   - **Promotion & Retention:** Per reported demographic group (plus an `"All Employees"` or `"Overall"` summary or explicit group rows):
+     - `promotion_rate_pct = round((promoted_count / headcount) * 100, 2)` (when `headcount >= min_cohort_size`, else `null`).
+     - `retention_rate_pct = round((retained_count / headcount) * 100, 2)` (when `headcount >= min_cohort_size`, else `null`).
+   - **Hiring Funnel:** Stages `applied` -> `screen` -> `onsite` -> `offer` -> `hired` per reported group:
+     - Cohort is suppressed when `applied_count < min_cohort_size`.
+     - Each stage conversion rate (`applied_to_screen_pct`, `screen_to_onsite_pct`, `onsite_to_offer_pct`, `offer_to_hired_pct`, `applied_to_hired_pct`) equals `round((numerator / denominator) * 100, 2)` **only** when `not is_suppressed` **and** `denominator >= min_cohort_size` (and `denominator > 0`); otherwise `null` (protecting small downstream stage cells and preventing division by zero).
+
+### 8.2 `POST /api/workforce/pay-gap`
+
+Computes deterministic raw and like-for-like compensation metrics across `workforce_employees` for Northstar Technologies.
+
+- **Request Body (`application/json`, all fields optional; `{}` allowed):** `WorkforceAnalyticsRequest`:
+  ```json
+  {
+    "period": "string | null",
+    "department": "string | null",
+    "job_family": "string | null",
+    "level": "string | null",
+    "reference_group": "string | null",
+    "min_cohort_size": "integer | null (1..100, defaults to MIN_COHORT_SIZE=10)"
+  }
+  ```
+- **Response (`200 OK`):** `PayGapAnalyticsResponse` (`snake_case`):
+  ```json
+  {
+    "is_synthetic": true,
+    "synthetic_notice": "string",
+    "descriptive_disclaimer": "string",
+    "period": "string | null",
+    "filters": { "period": null, "department": null, "job_family": null, "level": null },
+    "available_filters": {
+      "periods": ["2026-Q4"],
+      "departments": ["Engineering"],
+      "job_families": ["Software Engineering"],
+      "levels": ["L3", "L4", "L5", "L6", "L7+"],
+      "demographic_groups": ["Men", "Women", "Non-binary / Other"]
+    },
+    "min_cohort_size": 10,
+    "reference_group": "string | null",
+    "data_coverage": {
+      "total_records": 180,
+      "reported_count": 168,
+      "undisclosed_count": 12,
+      "coverage_pct": 93.33,
+      "missing_compensation_count": 2,
+      "suppressed_cohort_count": 1,
+      "data_quality_notes": ["string"]
+    },
+    "raw_groups": ["PayGapGroupMetric"],
+    "like_for_like_cells": ["LikeForLikeCellMetric"],
+    "weighted_like_for_like_gaps": ["WeightedLikeForLikeGap"]
+  }
+  ```
+
+### 8.3 `POST /api/workforce/representation`
+
+Computes deterministic leadership representation by organizational level, promotion rates, retention rates, and hiring-funnel stage conversion across `workforce_employees` and `hiring_funnel_records`.
+
+- **Request Body (`application/json`, all fields optional; `{}` allowed):** `WorkforceAnalyticsRequest`.
+- **Response (`200 OK`):** `RepresentationAnalyticsResponse` (`snake_case`):
+  ```json
+  {
+    "is_synthetic": true,
+    "synthetic_notice": "string",
+    "descriptive_disclaimer": "string",
+    "period": "string | null",
+    "filters": { "period": null, "department": null, "job_family": null, "level": null },
+    "available_filters": {
+      "periods": ["2026-Q4"],
+      "departments": ["Engineering"],
+      "job_families": ["Software Engineering"],
+      "levels": ["L3", "L4", "L5", "L6", "L7+"],
+      "demographic_groups": ["Men", "Women", "Non-binary / Other"]
+    },
+    "min_cohort_size": 10,
+    "employee_coverage": "WorkforceDataCoverage",
+    "funnel_coverage": "WorkforceDataCoverage",
+    "representation_by_level": ["LevelRepresentationRow"],
+    "leadership_summary": "LeadershipRepresentationSummary",
+    "progression_and_retention": ["ProgressionRetentionMetric"],
+    "hiring_funnel": ["HiringFunnelGroupMetric"]
+  }
+  ```
+
+### 8.4 `POST /api/workforce/explain`
+
+Optional plain-language narrative summary generated via Groq (`AIProvider.generate_structured`) **strictly from already-computed deterministic aggregate metrics and data-coverage notes**—never from raw employee records and never performing arithmetic in the LLM.
+
+- **Request Body (`application/json`, all fields optional; `{}` allowed):** `WorkforceAnalyticsRequest`.
+- **Validation & Guardrails:**
+  - Computes `PayGapAnalyticsResponse` and `RepresentationAnalyticsResponse` deterministically in Python/SQL first.
+  - Passes only aggregate metrics, counts, suppression flags, and data-quality notes to Groq (zero individual employee/candidate rows).
+  - Returns `503 CONFIGURATION_ERROR` if `GROQ_API_KEY` is missing/placeholder or `AI_PROVIDER != "groq"`.
+  - Appends `AuditEvent(actor="system:ai", entity_type="workforce_analytics", entity_id="<period_or_all>", action="explained")`.
+- **Response (`200 OK`):** `WorkforceExplainResponse`:
+  ```json
+  {
+    "is_synthetic": true,
+    "synthetic_notice": "string",
+    "descriptive_disclaimer": "string",
+    "summary": "string",
+    "key_observations": ["string"],
+    "data_limitations": ["string"],
+    "recommended_follow_ups": ["string"],
+    "min_cohort_size": 10,
+    "ai_provider": "groq",
+    "ai_model": "string"
+  }
+  ```
+
+### 8.5 Workforce Equity Nested Schema Reference (`snake_case`)
+
+- **`WorkforceFilterState`**: `{ period: string | null, department: string | null, job_family: string | null, level: string | null }`
+- **`WorkforceAvailableFilters`**: `{ periods: string[], departments: string[], job_families: string[], levels: string[], demographic_groups: string[] }`
+- **`WorkforceDataCoverage`**: `{ total_records: int, reported_count: int, undisclosed_count: int, coverage_pct: float, missing_compensation_count: int, suppressed_cohort_count: int, data_quality_notes: string[] }`
+- **`PayGapGroupMetric`**: `{ demographic_group: string, headcount: int, base_sample_count: int, comp_sample_count: int, is_reference: boolean, is_suppressed: boolean, small_cohort_warning: boolean, suppression_reason: string | null, mean_base_salary: float | null, median_base_salary: float | null, mean_total_compensation: float | null, median_total_compensation: float | null, mean_base_gap_amount: float | null, mean_base_gap_pct: float | null, pay_ratio_base_mean: float | null, median_base_gap_amount: float | null, median_base_gap_pct: float | null, pay_ratio_base_median: float | null, mean_total_gap_amount: float | null, mean_total_gap_pct: float | null, pay_ratio_total_mean: float | null, median_total_gap_amount: float | null, median_total_gap_pct: float | null, pay_ratio_total_median: float | null }`
+- **`LikeForLikeCellGroupComparison`**: `{ demographic_group: string, headcount: int, base_sample_count: int, comp_sample_count: int, is_reference: boolean, is_suppressed: boolean, small_cohort_warning: boolean, suppression_reason: string | null, mean_total_compensation: float | null, median_total_compensation: float | null, mean_base_salary: float | null, median_base_salary: float | null, mean_total_gap_amount: float | null, mean_total_gap_pct: float | null, pay_ratio_total_mean: float | null, median_total_gap_amount: float | null, median_total_gap_pct: float | null, pay_ratio_total_median: float | null }`
+- **`LikeForLikeCellMetric`**: `{ job_family: string, level: string, level_rank: int, total_headcount: int, reported_headcount: int, reference_group: string | null, reference_comp_sample_count: int, groups: LikeForLikeCellGroupComparison[] }`
+- **`WeightedLikeForLikeGap`**: `{ demographic_group: string, eligible_cell_count: int, suppressed_cell_count: int, eligible_headcount: int, weighted_mean_total_gap_pct: float | null, weighted_median_total_gap_pct: float | null, weighted_mean_base_gap_pct: float | null, weighted_median_base_gap_pct: float | null }`
+- **`LevelGroupRepresentation`**: `{ demographic_group: string, headcount: int, is_suppressed: boolean, small_cohort_warning: boolean, suppression_reason: string | null, share_of_level_pct: float | null, share_of_reported_pct: float | null }`
+- **`LevelRepresentationRow`**: `{ level: string, level_rank: int, is_leadership: boolean, total_headcount: int, reported_headcount: int, undisclosed_count: int, groups: LevelGroupRepresentation[] }`
+- **`LeadershipRepresentationSummary`**: `{ total_leadership_headcount: int, reported_leadership_headcount: int, undisclosed_leadership_count: int, leadership_share_of_workforce_pct: float, groups: LevelGroupRepresentation[] }`
+- **`ProgressionRetentionMetric`**: `{ demographic_group: string, headcount: int, promoted_count: int, retained_count: int, is_suppressed: boolean, small_cohort_warning: boolean, suppression_reason: string | null, promotion_rate_pct: float | null, retention_rate_pct: float | null }`
+- **`HiringFunnelGroupMetric`**: `{ demographic_group: string, applied_count: int, screen_count: int, onsite_count: int, offer_count: int, hired_count: int, is_suppressed: boolean, small_cohort_warning: boolean, suppression_reason: string | null, applied_to_screen_pct: float | null, screen_to_onsite_pct: float | null, onsite_to_offer_pct: float | null, offer_to_hired_pct: float | null, applied_to_hired_pct: float | null }`
 
 ---
 
