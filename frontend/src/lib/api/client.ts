@@ -16,6 +16,7 @@ import type {
   FindingSeverity,
   HealthResponse,
   HeroDemoResponse,
+  HiringOperationsOverviewResponse,
   InterviewCreateRequest,
   InterviewDetailResponse,
   InterviewListResponse,
@@ -168,6 +169,21 @@ export async function apiRequest<T>(
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return apiRequest<HealthResponse>("/api/health", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function getOverview(
+  params?: { department?: string | null },
+  signal?: AbortSignal
+): Promise<HiringOperationsOverviewResponse> {
+  const search = new URLSearchParams();
+  if (params?.department) search.set("department", params.department);
+  const query = search.toString();
+  const path = query ? `/api/overview?${query}` : "/api/overview";
+  return apiRequest<HiringOperationsOverviewResponse>(path, {
     method: "GET",
     cache: "no-store",
     signal,

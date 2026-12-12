@@ -40,6 +40,18 @@ from app.schemas.evaluation_integrity import (
     TranscriptUpdateRequest,
 )
 from app.schemas.health import AIHealthSchema, DatabaseHealthSchema, HealthResponse
+from app.schemas.overview import (
+    ActiveRequisitionItem,
+    AggregateDemographicSummary,
+    CandidateActivityItem,
+    FunnelStageSummary,
+    HiringOperationsOverviewResponse,
+    IntegrityAlertItem,
+    OverviewAggregateComposition,
+    OverviewKPIs,
+    RecentActivityItem,
+    UpcomingInterviewItem,
+)
 from app.schemas.role_integrity import (
     AmbiguousPhrase,
     AuditEventResponse,

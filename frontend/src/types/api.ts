@@ -779,3 +779,124 @@ export interface WorkforceExplainResponse {
   ai_provider: string;
   ai_model: string;
 }
+
+// ---------------------------------------------------------------------------
+// Hiring Operations Overview Contracts
+// ---------------------------------------------------------------------------
+
+export interface OverviewKPIs {
+  active_requisitions: number;
+  open_positions: number;
+  total_candidates: number;
+  scheduled_interviews: number;
+  completed_interviews: number;
+  open_integrity_findings: number;
+}
+
+export interface ActiveRequisitionItem {
+  role_id: string;
+  position: string;
+  department: string;
+  seniority: string;
+  hiring_manager: string;
+  openings: number;
+  candidates_count: number;
+  stage: string;
+  priority: "High" | "Medium" | "Standard";
+  role_status: string;
+  open_findings_count: number;
+  updated_at: string;
+}
+
+export interface CandidateActivityItem {
+  candidate_id: string;
+  candidate_code: string;
+  display_name: string;
+  role_id: string;
+  applied_position: string;
+  department: string;
+  application_stage: string;
+  activity_summary: string;
+  last_activity_at: string;
+}
+
+export interface UpcomingInterviewItem {
+  interview_id: string;
+  candidate_id: string;
+  candidate_name: string;
+  role_id: string;
+  position: string;
+  department: string;
+  interviewer: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  timestamp: string;
+  status: "scheduled" | "transcribed" | "analyzed";
+  action_href: string;
+}
+
+export interface IntegrityAlertItem {
+  finding_id: string;
+  stage: string;
+  stage_label: string;
+  category: string;
+  severity: "low" | "medium" | "high";
+  description: string;
+  review_status: string;
+  created_at: string;
+  target_href: string;
+}
+
+export interface RecentActivityItem {
+  event_id: string;
+  category:
+    | "jd_audit"
+    | "interview"
+    | "finding_review"
+    | "decision_record"
+    | "workspace";
+  title: string;
+  description: string;
+  actor: string;
+  timestamp: string;
+  target_href: string;
+}
+
+export interface FunnelStageSummary {
+  stage_key: string;
+  label: string;
+  count: number;
+  conversion_rate_pct: number | null;
+}
+
+export interface AggregateDemographicSummary {
+  group: string;
+  count: number | null;
+  share_pct: number | null;
+  suppressed: boolean;
+  suppression_reason: string | null;
+}
+
+export interface OverviewAggregateComposition {
+  snapshot_period: string | null;
+  total_funnel_records: number;
+  demographic_coverage_pct: number;
+  min_cohort_size: number;
+  funnel_stages: FunnelStageSummary[];
+  demographic_groups: AggregateDemographicSummary[];
+  privacy_notice: string;
+}
+
+export interface HiringOperationsOverviewResponse {
+  organization_name: string;
+  is_demo: boolean;
+  departments: string[];
+  stages: string[];
+  kpis: OverviewKPIs;
+  active_recruitment: ActiveRequisitionItem[];
+  candidate_activity: CandidateActivityItem[];
+  interviews: UpcomingInterviewItem[];
+  integrity_monitoring: IntegrityAlertItem[];
+  recent_activity: RecentActivityItem[];
+  aggregate_composition: OverviewAggregateComposition;
+}
