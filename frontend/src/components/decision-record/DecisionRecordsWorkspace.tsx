@@ -327,7 +327,7 @@ export function DecisionRecordsWorkspace() {
                     key={rec.id}
                     type="button"
                     onClick={() => void handleSelectRecord(rec.id)}
-                    className={`flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
+                    className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
                       isSelected
                         ? "border-[#183B63] bg-[#183B63] text-white"
                         : "border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] hover:border-[#183B63]"

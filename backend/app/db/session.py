@@ -4,6 +4,7 @@ from collections.abc import Generator
 from functools import lru_cache
 import re
 from typing import Literal
+from urllib.parse import urlparse
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -14,6 +15,16 @@ from app.core.exceptions import DatabaseError
 DatabaseHealthStatus = Literal["connected", "disconnected", "unconfigured"]
 
 _CREDENTIAL_URL_RE = re.compile(r"([a-zA-Z0-9+._-]+://)([^/@\s]+)@")
+
+
+def normalize_database_url(database_url: str) -> str:
+    """Normalize PostgreSQL URLs to use the installed psycopg (v3) driver."""
+    cleaned = database_url.strip()
+    if cleaned.startswith("postgres://"):
+        return f"postgresql+psycopg://{cleaned[len('postgres://'):]}"
+    if cleaned.startswith("postgresql://"):
+        return f"postgresql+psycopg://{cleaned[len('postgresql://'):]}"
+    return cleaned
 
 
 def sanitize_database_error(exc: Exception, database_url: str = "") -> str:
@@ -30,12 +41,21 @@ def sanitize_database_error(exc: Exception, database_url: str = "") -> str:
 
 @lru_cache(maxsize=4)
 def _build_engine(database_url: str) -> Engine:
+    normalized_url = normalize_database_url(database_url)
     connect_args: dict[str, object] = {}
-    if database_url.lower().startswith("postgresql"):
+    if normalized_url.lower().startswith("postgresql"):
         connect_args["connect_timeout"] = 5
+        parsed = urlparse(normalized_url)
+        host = (parsed.hostname or "").lower()
+        if (
+            "sslmode=" not in normalized_url.lower()
+            and host not in {"", "localhost", "127.0.0.1", "::1"}
+        ):
+            connect_args["sslmode"] = "require"
     return create_engine(
-        database_url,
+        normalized_url,
         pool_pre_ping=True,
+        pool_recycle=300,
         connect_args=connect_args,
     )
 

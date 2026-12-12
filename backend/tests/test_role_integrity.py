@@ -343,6 +343,30 @@ def test_audit_role_supports_txt_upload_and_rejects_invalid_uploads(
         assert oversized.status_code == 400
         assert oversized.json()["error"]["code"] == "VALIDATION_ERROR"
 
+        empty_upload = test_client.post(
+            "/api/roles/audit",
+            data={
+                "title": "Senior Software Engineer",
+                "role_family": "Engineering",
+                "seniority": "Senior (L5)",
+            },
+            files={"file": ("empty.txt", b"   \n\t  ", "text/plain")},
+        )
+        assert empty_upload.status_code == 400
+        assert empty_upload.json()["error"]["code"] == "VALIDATION_ERROR"
+
+        null_bytes_upload = test_client.post(
+            "/api/roles/audit",
+            data={
+                "title": "Senior Software Engineer",
+                "role_family": "Engineering",
+                "seniority": "Senior (L5)",
+            },
+            files={"file": ("binary.txt", b"Valid prefix\x00binary", "text/plain")},
+        )
+        assert null_bytes_upload.status_code == 400
+        assert null_bytes_upload.json()["error"]["code"] == "VALIDATION_ERROR"
+
 
 def test_span_verifier_snaps_whitespace_and_case_to_verbatim_slice(
     make_test_app: Callable[..., FastAPI],

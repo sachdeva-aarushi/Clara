@@ -137,7 +137,14 @@ export default function OverviewPage() {
               human decisions. It does not select, reject, rank, or recommend
               candidates, does not infer protected attributes from names,
               voices, or speaking styles, and separates voluntarily reported
-              demographic data for aggregate workforce analysis only.
+              demographic data for aggregate workforce analysis only. All
+              Northstar Technologies records, candidates, voices, and metrics in
+              this workspace are{" "}
+              <span className="font-semibold text-[#0F172A]">
+                Synthetic demo data
+              </span>
+              ; Clara does not claim production certification, live ATS/HRIS
+              integration, or legal compliance.
             </p>
           </div>
         </div>
