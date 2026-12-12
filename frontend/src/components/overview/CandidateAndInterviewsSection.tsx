@@ -126,7 +126,7 @@ export function CandidateAndInterviewsSection({
                     </div>
 
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E7] pt-2.5 text-xs">
-                      <span className="text-[#7A7A7A]">
+                      <span className="line-clamp-1 text-[#7A7A7A]">
                         {cand.activity_summary}
                       </span>
                       <span className="font-medium text-[#141414]">

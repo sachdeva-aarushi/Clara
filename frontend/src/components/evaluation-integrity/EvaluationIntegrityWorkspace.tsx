@@ -5,7 +5,6 @@ import {
   EmptyState,
   ErrorBanner,
   LoadingState,
-  StatusBadge,
 } from "@/components/shared";
 import {
   ClipboardCheckIcon,
@@ -404,33 +403,8 @@ export function EvaluationIntegrityWorkspace() {
 
   return (
     <div className="space-y-6">
-      {/* Workspace Controls & Synthetic Demo Banner */}
-      <section
-        aria-label="Evaluation Integrity Controls"
-        className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)]"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
-                Northstar Technologies · Candidate Pair Workspace
-              </h2>
-              <StatusBadge variant="neutral" label="Synthetic Demo Data" />
-              {primaryInterview ? (
-                <StatusBadge
-                  variant="black"
-                  label={`${primaryInterview.role_title} (Rubric v${primaryInterview.rubric_version})`}
-                />
-              ) : null}
-            </div>
-            <p className="text-xs text-[#7A7A7A]">
-              Synthetic demo candidates, interviews, and evaluator notes only.
-              Protected demographic attributes are excluded from candidate
-              evaluation.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Workspace Actions */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => {
@@ -463,9 +437,7 @@ export function EvaluationIntegrityWorkspace() {
                   : "Load Hero Scenario (Daniel vs. Maya)"}
               </span>
             </button>
-          </div>
-        </div>
-      </section>
+      </div>
 
       {workspaceError ? (
         <ErrorBanner

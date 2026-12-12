@@ -2,6 +2,16 @@
 
 import { useState } from "react";
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { openTalkToClara } from "@/components/layout/TalkToClaraWidget";
+import {
   ErrorBanner,
   LoadingState,
   StatusBadge,
@@ -160,6 +170,26 @@ export function ComparisonPanel({
   const [reviewRationale, setReviewRationale] = useState("");
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [expandedFindingIds, setExpandedFindingIds] = useState<string[]>([]);
+
+  function toggleFindingExpand(id: string) {
+    setExpandedFindingIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  const primaryScores = primaryInterview.evaluations[0]?.scores ?? [];
+  const secondaryScores = secondaryInterview.evaluations[0]?.scores ?? [];
+  const scoreChartData = primaryScores.map((entry) => {
+    const sec = secondaryScores.find(
+      (s) => s.competency_key === entry.competency_key
+    );
+    return {
+      competency: entry.competency_name.split("&")[0].trim(),
+      [primaryInterview.candidate.display_name]: entry.score,
+      [secondaryInterview.candidate.display_name]: sec?.score ?? 0,
+    };
+  });
 
   const primaryName = primaryInterview.candidate.display_name;
   const secondaryName = secondaryInterview.candidate.display_name;
@@ -336,46 +366,112 @@ export function ComparisonPanel({
 
       {comparison ? (
         <div className="space-y-5">
-          {/* Summary & Aligned Competencies */}
+          {/* Visual Interview Analytics */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 lg:col-span-2 space-y-1.5">
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4 lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-                  Comparison Summary (Rubric v{comparison.rubric_version})
-                </p>
-                <span className="text-[11px] font-medium text-[#7A7A7A]">
-                  Evidence-Grounded Comparison
-                </span>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                    Competency Score Comparison (Rubric v{comparison.rubric_version})
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#7A7A7A]">
+                    {primaryName} ({primaryInterview.extracted_evidence.length} evidence items) vs.{" "}
+                    {secondaryName} ({secondaryInterview.extracted_evidence.length} evidence items)
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-[#141414]">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-[#141414]" />
+                    {primaryName}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#EF6131]">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-[#EF6131]" />
+                    {secondaryName}
+                  </span>
+                </div>
               </div>
-              <p className="text-sm leading-6 text-[#141414]">
-                {comparison.summary}
-              </p>
+
+              {scoreChartData.length > 0 ? (
+                <div className="mt-3 h-48 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={scoreChartData}
+                      margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
+                      <XAxis
+                        dataKey="competency"
+                        tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                        axisLine={{ stroke: "#E7E7E7" }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        domain={[0, 4]}
+                        ticks={[0, 1, 2, 3, 4]}
+                        tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                        axisLine={{ stroke: "#E7E7E7" }}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: 12,
+                          border: "1px solid #E7E7E7",
+                          fontSize: 12,
+                        }}
+                      />
+                      <Bar
+                        dataKey={primaryName}
+                        fill="#141414"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey={secondaryName}
+                        fill="#EF6131"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-[#7A7A7A]">
+                  {comparison.summary}
+                </p>
+              )}
             </div>
 
-            <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-4 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-                Aligned Competencies ({comparison.aligned_competencies.length})
-              </p>
-              {comparison.aligned_competencies.length === 0 ? (
-                <p className="text-xs text-[#7A7A7A]">
-                  No competencies marked as aligned in this comparison.
+            <div className="flex flex-col justify-between rounded-2xl border border-[#141414] bg-[#141414] p-4 text-white">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#EF6131]">
+                  Visual Review Summary
                 </p>
-              ) : (
-                <ul className="space-y-1">
-                  {comparison.aligned_competencies.map((item) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-2 text-xs text-[#141414]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-sm bg-[#EF6131]"
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                <p className="mt-2 text-2xl font-bold">
+                  {comparison.findings.length} Flagged
+                </p>
+                <p className="mt-1 text-xs text-white/80">
+                  {comparison.aligned_competencies.length} aligned competencies ·{" "}
+                  {
+                    comparison.findings.filter(
+                      (f) => f.review_status === "open"
+                    ).length
+                  }{" "}
+                  open for human review
+                </p>
+                <p className="mt-3 line-clamp-3 text-xs leading-5 text-white/85">
+                  {comparison.summary}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  openTalkToClara({
+                    question: `Explain the evaluation inconsistencies flagged between ${primaryName} and ${secondaryName} and what evidence supports them.`,
+                    autoSend: true,
+                  })
+                }
+                className="mt-4 w-full rounded-full bg-[#EF6131] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#141414]"
+              >
+                Ask Clara to Explain
+              </button>
             </div>
           </div>
 
@@ -401,6 +497,7 @@ export function ComparisonPanel({
                 {comparison.findings.map((finding) => {
                   const isSelected = selectedFindingId === finding.id;
                   const isReviewing = activeReviewId === finding.id;
+                  const isExpanded = expandedFindingIds.includes(finding.id) || isSelected || isReviewing;
                   const pairedGroups = groupPairedEvidenceByCandidate(
                     finding.paired_evidence ?? [],
                     primaryInterview.candidate.id,
@@ -412,10 +509,10 @@ export function ComparisonPanel({
                   return (
                     <li
                       key={finding.id}
-                      className={`rounded-md border p-4 transition-colors space-y-4 ${
+                      className={`rounded-2xl border p-4 transition-all space-y-3 ${
                         isSelected
                           ? "border-[#141414] bg-[#F6F6F6]"
-                          : "border-[#E7E7E7] bg-[#FFFFFF]"
+                          : "border-[#E7E7E7] bg-[#FFFFFF] hover:border-[#141414]/40"
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -434,18 +531,34 @@ export function ComparisonPanel({
                             label={finding.review_status.replace(/_/g, " ")}
                           />
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSelectFinding(isSelected ? null : finding.id)
-                          }
-                          className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
-                        >
-                          {isSelected
-                            ? "Clear highlight"
-                            : "Highlight in candidate cards"}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleFindingExpand(finding.id)}
+                            className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1 text-[11px] font-semibold text-[#141414] transition-colors hover:border-[#141414]"
+                          >
+                            {isExpanded ? "Hide Details" : "Expand Evidence"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSelectFinding(isSelected ? null : finding.id)
+                            }
+                            className="text-xs font-medium text-[#EF6131] underline-offset-2 hover:underline"
+                          >
+                            {isSelected
+                              ? "Clear highlight"
+                              : "Highlight in cards"}
+                          </button>
+                        </div>
                       </div>
+
+                      {!isExpanded ? (
+                        <p className="line-clamp-2 text-xs leading-5 text-[#141414]">
+                          {finding.rationale}
+                        </p>
+                      ) : (
+                        <>
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
@@ -633,6 +746,8 @@ export function ComparisonPanel({
                           </div>
                         </div>
                       ) : null}
+                        </>
+                      )}
                     </li>
                   );
                 })}

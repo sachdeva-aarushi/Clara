@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ShieldCheckIcon } from "@/components/shared/icons";
 import { ApiClientError, chatWithClara } from "@/lib/api/client";
@@ -59,6 +59,16 @@ const SUGGESTED_QUESTIONS: Record<PageContextType, string[]> = {
     "Summarize the compensation and leadership findings.",
   ],
 };
+
+export interface OpenClaraDetail {
+  question?: string;
+  autoSend?: boolean;
+}
+
+export function openTalkToClara(detail?: OpenClaraDetail) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent<OpenClaraDetail>("clara:open", { detail }));
+}
 
 export function TalkToClaraWidget() {
   const pathname = usePathname();
@@ -126,6 +136,23 @@ export function TalkToClaraWidget() {
     e.preventDefault();
     void askQuestion(question);
   }
+
+  useEffect(() => {
+    function onClaraOpen(event: Event) {
+      const custom = event as CustomEvent<OpenClaraDetail | undefined>;
+      setOpen(true);
+      const q = custom.detail?.question?.trim();
+      if (q) {
+        if (custom.detail?.autoSend) {
+          void askQuestion(q);
+        } else {
+          setQuestion(q);
+        }
+      }
+    }
+    window.addEventListener("clara:open", onClaraOpen);
+    return () => window.removeEventListener("clara:open", onClaraOpen);
+  });
 
   return (
     <>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { openTalkToClara } from "@/components/layout/TalkToClaraWidget";
 import { EmptyState, StatusBadge } from "@/components/shared";
 import {
   AlertTriangleIcon,
@@ -58,12 +59,23 @@ export function IntegrityAndActivitySection({
   const [findingFilter, setFindingFilter] = useState<"all" | "open" | "high">(
     "all"
   );
+  const [expandedFindingIds, setExpandedFindingIds] = useState<string[]>([]);
+  const [showAllActivity, setShowAllActivity] = useState(false);
 
   const visibleFindings = findings.filter((item) => {
     if (findingFilter === "open") return item.review_status === "open";
     if (findingFilter === "high") return item.severity === "high";
     return true;
   });
+  const visibleActivity = showAllActivity
+    ? recentActivity
+    : recentActivity.slice(0, 4);
+
+  function toggleFindingExpand(id: string) {
+    setExpandedFindingIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -142,8 +154,10 @@ export function IntegrityAndActivitySection({
           </div>
         ) : (
           <ul className="mt-4 space-y-3">
-            {visibleFindings.slice(0, 6).map((item) => {
+            {visibleFindings.slice(0, 5).map((item) => {
               const isHigh = item.severity === "high";
+              const isExpanded = expandedFindingIds.includes(item.finding_id);
+              const needsTruncate = item.description.length > 110;
               return (
                 <li
                   key={item.finding_id}
@@ -171,21 +185,48 @@ export function IntegrityAndActivitySection({
                     </span>
                   </div>
 
-                  <p className="mt-2.5 text-xs leading-5 font-medium text-[#141414]">
+                  <p
+                    className={`mt-2.5 text-xs leading-5 font-medium text-[#141414] ${
+                      !isExpanded && needsTruncate ? "line-clamp-2" : ""
+                    }`}
+                  >
                     {item.description}
                   </p>
-
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E7E7E7] pt-2.5">
-                    <span className="text-[11px] font-medium text-[#7A7A7A] capitalize">
-                      Category: {item.category.replaceAll("_", " ")}
-                    </span>
-                    <Link
-                      href={item.target_href}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#EF6131]"
+                  {needsTruncate ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleFindingExpand(item.finding_id)}
+                      className="mt-1 text-[11px] font-semibold text-[#EF6131] hover:underline"
                     >
-                      <span>View Finding</span>
-                      <ArrowRightIcon className="h-3 w-3" />
-                    </Link>
+                      {isExpanded ? "Show less" : "Expand detail"}
+                    </button>
+                  ) : null}
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E7E7] pt-2.5">
+                    <span className="text-[11px] font-medium text-[#7A7A7A] capitalize">
+                      {item.category.replaceAll("_", " ")}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTalkToClara({
+                            question: `Explain this ${item.severity} ${item.stage_label} finding: "${item.description.slice(0, 120)}"`,
+                            autoSend: true,
+                          })
+                        }
+                        className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#141414] transition-colors hover:border-[#EF6131] hover:text-[#EF6131]"
+                      >
+                        Ask Clara
+                      </button>
+                      <Link
+                        href={item.target_href}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#EF6131]"
+                      >
+                        <span>View Finding</span>
+                        <ArrowRightIcon className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
                 </li>
               );
@@ -229,7 +270,7 @@ export function IntegrityAndActivitySection({
           </div>
         ) : (
           <ol className="relative mt-5 ml-3 space-y-4 border-l-2 border-[#E7E7E7] pl-5">
-            {recentActivity.map((event, idx) => {
+            {visibleActivity.map((event, idx) => {
               const Icon = getActivityIcon(event.category);
               const isHighlight = idx === 0;
               return (
@@ -257,7 +298,7 @@ export function IntegrityAndActivitySection({
                         {formatDateTime(event.timestamp)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs leading-5 text-[#7A7A7A]">
+                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#7A7A7A]">
                       {event.description}
                     </p>
                     <div className="mt-2 flex items-center justify-between text-[10px] text-[#7A7A7A]">
@@ -273,6 +314,19 @@ export function IntegrityAndActivitySection({
             })}
           </ol>
         )}
+        {recentActivity.length > 4 ? (
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowAllActivity((prev) => !prev)}
+              className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1 text-[11px] font-semibold text-[#141414] transition-colors hover:border-[#141414]"
+            >
+              {showAllActivity
+                ? "Show fewer"
+                : `Show all (${recentActivity.length})`}
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );

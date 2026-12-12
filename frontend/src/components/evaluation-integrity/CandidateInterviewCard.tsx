@@ -36,12 +36,6 @@ interface ScopedErrorState {
   detail?: string | null;
 }
 
-const INTERVIEW_STATUS_VARIANTS: Record<InterviewStatus, StatusVariant> = {
-  scheduled: "neutral",
-  transcribed: "teal",
-  analyzed: "ok",
-};
-
 const INTERVIEW_STATUS_LABELS: Record<InterviewStatus, string> = {
   scheduled: "Scheduled",
   transcribed: "Transcribed",
@@ -183,6 +177,25 @@ export function CandidateInterviewCard({
   );
   const [editedBy, setEditedBy] = useState("HR Reviewer");
   const [showStructure, setShowStructure] = useState(false);
+  const [openSections, setOpenSections] = useState<{
+    audio: boolean;
+    transcript: boolean;
+    evidence: boolean;
+    feedback: boolean;
+    findings: boolean;
+  }>({
+    audio: true,
+    transcript: false,
+    evidence: false,
+    feedback: true,
+    findings: false,
+  });
+
+  function toggleSection(
+    key: "audio" | "transcript" | "evidence" | "feedback" | "findings"
+  ) {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
 
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSavingTranscript, setIsSavingTranscript] = useState(false);
@@ -316,114 +329,164 @@ export function CandidateInterviewCard({
         </div>
       </header>
 
-      <div className="space-y-5 p-5">
+      <div className="space-y-4 p-5">
+        {/* Compact Profile Card */}
         <div className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-            Baseline Qualifications Summary
-          </p>
-          <p className="mt-1 text-xs leading-5 text-[#141414]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+              Candidate Profile &amp; Qualifications
+            </p>
+            {interview.interview_round || interview.department ? (
+              <span className="text-[11px] font-medium text-[#7A7A7A]">
+                {[interview.department, interview.interview_round]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#141414]">
             {interview.candidate.qualifications_summary}
           </p>
         </div>
 
-      {/* Synthetic Audio Player with Graceful Fallback */}
-      <DemoAudioPlayer
-        audioUrl={interview.audio_url}
-        candidateName={interview.candidate.display_name}
-      />
-
-      {/* Editable Verified Reference Transcript */}
-      <section className="space-y-3" aria-label="Verified Reference Transcript">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-[#141414]">
-              Verified Reference Transcript
-            </h3>
-            <p className="text-xs text-[#7A7A7A]">
-              {hasVerifiedTranscript
-                ? "Verified transcript active for competency evidence extraction."
-                : "Not loaded yet — load the reference transcript fallback or enter transcript text."}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={isTranscribing || isSavingTranscript}
-              onClick={() => void handleLoadReferenceTranscript()}
-              className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
-            >
-              {isTranscribing
-                ? "Loading Reference..."
-                : "Load Reference Transcript"}
-            </button>
-            <button
-              type="button"
-              disabled={isSavingTranscript || isTranscribing}
-              onClick={() => void handleSaveTranscript()}
-              className="rounded-md border border-[#141414] bg-[#141414] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
-            >
-              {isSavingTranscript ? "Saving..." : "Save Transcript"}
-            </button>
-          </div>
-        </div>
-
-        {transcriptError ? (
-          <ErrorBanner
-            title="Transcript Action Failed"
-            code={transcriptError.code}
-            message={transcriptError.message}
-            detail={transcriptError.detail}
-          />
-        ) : null}
-
-        {transcriptSavedMessage && !isTranscriptDirty ? (
-          <p className="text-xs font-medium text-[#141414]">
-            {transcriptSavedMessage}
-          </p>
-        ) : null}
-
-        <textarea
-          aria-label={`${interview.candidate.display_name} verified reference transcript`}
-          rows={8}
-          value={draftTranscript}
-          onChange={(e) => {
-            setDraftTranscript(e.target.value);
-            setTranscriptSavedMessage(null);
-          }}
-          placeholder="Click 'Load Reference Transcript' to load the verified reference transcript fallback, or enter transcript text..."
-          className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 font-mono text-xs leading-5 text-[#141414] focus:border-[#141414] focus:outline-none"
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7A7A7A]">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor={`editor-${interview.id}`}
-              className="text-xs text-[#7A7A7A]"
-            >
-              Edited by
-            </label>
-            <input
-              id={`editor-${interview.id}`}
-              type="text"
-              value={editedBy}
-              onChange={(e) => setEditedBy(e.target.value)}
-              className="w-36 rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2 py-1 text-xs text-[#141414]"
-            />
-            {isTranscriptDirty ? (
-              <StatusBadge variant="warning" label="Unsaved edits" />
-            ) : null}
-          </div>
-
+        {/* Collapsible Audio Recording Card */}
+        <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF]">
           <button
             type="button"
-            onClick={() => setShowStructure((prev) => !prev)}
-            className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
+            onClick={() => toggleSection("audio")}
+            className="flex w-full items-center justify-between px-4 py-3 text-left"
           >
-            {showStructure
-              ? "Hide Question Set & Parsed Turns"
-              : `View Question Set (${interview.question_set.length}) & Turns (${interview.transcript_turns.length})`}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[#141414]">
+                Audio Recording
+              </span>
+              <StatusBadge
+                variant={interview.audio_url ? "black" : "neutral"}
+                label={interview.audio_url ? "Audio Attached" : "No Audio"}
+              />
+            </div>
+            <span className="text-[11px] font-semibold text-[#EF6131]">
+              {openSections.audio ? "Hide" : "Expand"}
+            </span>
           </button>
+          {openSections.audio ? (
+            <div className="border-t border-[#E7E7E7] p-3.5">
+              <DemoAudioPlayer
+                audioUrl={interview.audio_url}
+                candidateName={interview.candidate.display_name}
+              />
+            </div>
+          ) : null}
         </div>
+
+        {/* Collapsible Verified Reference Transcript */}
+        <section
+          className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF]"
+          aria-label="Verified Reference Transcript"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <button
+              type="button"
+              onClick={() => toggleSection("transcript")}
+              className="flex items-center gap-2 text-left"
+            >
+              <h3 className="text-xs font-semibold text-[#141414]">
+                Transcript
+              </h3>
+              <StatusBadge
+                variant={hasVerifiedTranscript ? "ok" : "neutral"}
+                label={
+                  hasVerifiedTranscript
+                    ? `${interview.transcript_turns.length} Turns Verified`
+                    : "Pending"
+                }
+              />
+              <span className="text-[11px] font-semibold text-[#EF6131]">
+                {openSections.transcript ? "Hide" : "Expand"}
+              </span>
+            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isTranscribing || isSavingTranscript}
+                onClick={() => {
+                  setOpenSections((prev) => ({ ...prev, transcript: true }));
+                  void handleLoadReferenceTranscript();
+                }}
+                className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-2.5 py-1 text-[11px] font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
+              >
+                {isTranscribing ? "Loading..." : "Load Reference"}
+              </button>
+              <button
+                type="button"
+                disabled={isSavingTranscript || isTranscribing}
+                onClick={() => void handleSaveTranscript()}
+                className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#EF6131] disabled:opacity-50"
+              >
+                {isSavingTranscript ? "Saving..." : "Save Transcript"}
+              </button>
+            </div>
+          </div>
+
+          {openSections.transcript ? (
+            <div className="space-y-3 border-t border-[#E7E7E7] p-4">
+              {transcriptError ? (
+                <ErrorBanner
+                  title="Transcript Action Failed"
+                  code={transcriptError.code}
+                  message={transcriptError.message}
+                  detail={transcriptError.detail}
+                />
+              ) : null}
+
+              {transcriptSavedMessage && !isTranscriptDirty ? (
+                <p className="text-xs font-medium text-[#141414]">
+                  {transcriptSavedMessage}
+                </p>
+              ) : null}
+
+              <textarea
+                aria-label={`${interview.candidate.display_name} verified reference transcript`}
+                rows={7}
+                value={draftTranscript}
+                onChange={(e) => {
+                  setDraftTranscript(e.target.value);
+                  setTranscriptSavedMessage(null);
+                }}
+                placeholder="Click 'Load Reference' or enter transcript text..."
+                className="w-full rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] p-3 font-mono text-xs leading-5 text-[#141414] focus:border-[#141414] focus:outline-none"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7A7A7A]">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor={`editor-${interview.id}`}
+                    className="text-xs text-[#7A7A7A]"
+                  >
+                    Edited by
+                  </label>
+                  <input
+                    id={`editor-${interview.id}`}
+                    type="text"
+                    value={editedBy}
+                    onChange={(e) => setEditedBy(e.target.value)}
+                    className="w-36 rounded-lg border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs text-[#141414]"
+                  />
+                  {isTranscriptDirty ? (
+                    <StatusBadge variant="warning" label="Unsaved edits" />
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowStructure((prev) => !prev)}
+                  className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
+                >
+                  {showStructure
+                    ? "Hide Question Set & Parsed Turns"
+                    : `View Question Set (${interview.question_set.length}) & Turns (${interview.transcript_turns.length})`}
+                </button>
+              </div>
 
         {showStructure ? (
           <div className="space-y-3 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3">
@@ -477,33 +540,53 @@ export function CandidateInterviewCard({
             ) : null}
           </div>
         ) : null}
+            </div>
+          ) : null}
       </section>
 
-      {/* Transcript-to-Competency Evidence Extraction */}
+      {/* Collapsible Competency Evidence */}
       <section
-        className="space-y-3 border-t border-[#E7E7E7] pt-4"
+        className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF]"
         aria-label="Competency Evidence Extraction"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-[#141414]">
-              Competency Evidence Extracted from Transcript
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => toggleSection("evidence")}
+            className="flex flex-wrap items-center gap-2 text-left"
+          >
+            <h3 className="text-xs font-semibold text-[#141414]">
+              Competency Evidence
             </h3>
-            <p className="text-xs text-[#7A7A7A]">
-              Maps verbatim transcript answers to approved rubric competencies.
-            </p>
-          </div>
+            <StatusBadge
+              variant={interview.extracted_evidence.length > 0 ? "black" : "neutral"}
+              label={`${interview.extracted_evidence.length} Items`}
+            />
+            {transcriptFindings.length > 0 ? (
+              <StatusBadge
+                variant="orange"
+                label={`${transcriptFindings.length} Flagged`}
+              />
+            ) : null}
+            <span className="text-[11px] font-semibold text-[#EF6131]">
+              {openSections.evidence ? "Hide" : "Expand"}
+            </span>
+          </button>
           <button
             type="button"
             disabled={isAnalyzing || !hasVerifiedTranscript || isTranscriptDirty}
-            onClick={() => void handleAnalyzeInterview()}
-            className="rounded-md border border-[#141414] bg-[#141414] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
+            onClick={() => {
+              setOpenSections((prev) => ({ ...prev, evidence: true }));
+              void handleAnalyzeInterview();
+            }}
+            className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#EF6131] disabled:opacity-50"
           >
-            {isAnalyzing
-              ? "Extracting Evidence..."
-              : "Extract Competency Evidence"}
+            {isAnalyzing ? "Extracting..." : "Extract Evidence"}
           </button>
         </div>
+
+        {openSections.evidence ? (
+          <div className="space-y-3 border-t border-[#E7E7E7] p-4">
 
         {!hasVerifiedTranscript ? (
           <p className="text-xs text-[#7A7A7A]">
@@ -620,22 +703,36 @@ export function CandidateInterviewCard({
             ))}
           </div>
         ) : null}
+          </div>
+        ) : null}
       </section>
 
-      {/* Seeded Evaluator Feedback & Scores */}
+      {/* Collapsible Evaluator Feedback & Scores */}
       <section
-        className="space-y-3 border-t border-[#E7E7E7] pt-4"
+        className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF]"
         aria-label="Human Evaluator Feedback and Scores"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#141414]">
-            Human Evaluator Scores &amp; Narrative Feedback
-          </h3>
-          <span className="text-xs text-[#7A7A7A]">
-            {interview.evaluations.length} evaluation
-            {interview.evaluations.length === 1 ? "" : "s"}
+        <button
+          type="button"
+          onClick={() => toggleSection("feedback")}
+          className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left"
+        >
+          <div className="flex items-center gap-2">
+            <h3 className="text-xs font-semibold text-[#141414]">
+              Evaluator Feedback &amp; Scores
+            </h3>
+            <StatusBadge
+              variant={interview.evaluations.length > 0 ? "black" : "neutral"}
+              label={`${interview.evaluations.length} evaluation${interview.evaluations.length === 1 ? "" : "s"}`}
+            />
+          </div>
+          <span className="text-[11px] font-semibold text-[#EF6131]">
+            {openSections.feedback ? "Hide" : "Expand"}
           </span>
-        </div>
+        </button>
+
+        {openSections.feedback ? (
+          <div className="border-t border-[#E7E7E7] p-4">
 
         {interview.evaluations.length === 0 ? (
           <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#7A7A7A]">
@@ -704,6 +801,8 @@ export function CandidateInterviewCard({
             ))}
           </div>
         )}
+          </div>
+        ) : null}
       </section>
       </div>
     </article>

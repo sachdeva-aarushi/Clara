@@ -236,16 +236,7 @@ export function DecisionRecordsWorkspace() {
         aria-label="Compile and Select Decision Records"
         className="no-print rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 space-y-4 print:hidden"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
-              Compile Candidate Decision Record
-            </h2>
-            <p className="mt-0.5 text-xs text-[#7A7A7A]">
-              Assembles approved role criteria, verified transcript evidence,
-              human scores, comments, and Stage 1/2 findings.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => void refreshWorkspace()}
