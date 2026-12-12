@@ -18,10 +18,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=active_settings.app_version,
     )
 
+    allowed_origins = active_settings.cors_origin_list
+    allow_credentials = "*" not in allowed_origins and bool(allowed_origins)
+
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=active_settings.cors_origin_list,
-        allow_credentials=True,
+        allow_origins=allowed_origins,
+        allow_credentials=allow_credentials,
         allow_methods=["*"],
         allow_headers=["*"],
     )

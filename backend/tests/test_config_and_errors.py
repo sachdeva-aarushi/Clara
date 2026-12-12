@@ -14,6 +14,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
+from app.db.session import normalize_database_url
 from app.services.ai.factory import get_ai_provider
 from app.services.ai.groq_provider import GroqAIProvider, normalize_groq_base_url
 from tests.conftest import build_test_settings
@@ -165,3 +166,50 @@ def test_cors_headers_allow_configured_origin_and_block_unlisted(
         )
         assert disallowed.status_code == 200
         assert "access-control-allow-origin" not in disallowed.headers
+
+
+def test_cors_normalization_allowed_origins_and_production_wildcard_guard(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    """CORS parsing strips trailing slashes, supports ALLOWED_ORIGINS, and blocks '*' in prod."""
+    prod_settings = build_test_settings(
+        app_env="production",
+        cors_origins="https://clara-app.vercel.app/, *, http://localhost:3000/",
+        allowed_origins="https://preview-clara.vercel.app/",
+    )
+    assert prod_settings.cors_origin_list == [
+        "https://clara-app.vercel.app",
+        "http://localhost:3000",
+        "https://preview-clara.vercel.app",
+    ]
+
+    application = make_test_app(prod_settings)
+    with TestClient(application) as test_client:
+        vercel_resp = test_client.get(
+            "/api/health",
+            headers={"Origin": "https://clara-app.vercel.app"},
+        )
+        assert vercel_resp.headers.get("access-control-allow-origin") == "https://clara-app.vercel.app"
+        assert vercel_resp.headers.get("access-control-allow-credentials") == "true"
+
+        evil_resp = test_client.get(
+            "/api/health",
+            headers={"Origin": "https://unlisted.example.com"},
+        )
+        assert "access-control-allow-origin" not in evil_resp.headers
+
+
+def test_normalize_database_url_converts_postgres_schemes() -> None:
+    """postgres:// and postgresql:// URLs normalize to postgresql+psycopg:// for psycopg3."""
+    assert (
+        normalize_database_url("postgres://user:pass@db.example.com:5432/postgres")
+        == "postgresql+psycopg://user:pass@db.example.com:5432/postgres"
+    )
+    assert (
+        normalize_database_url("postgresql://user:pass@db.example.com:5432/postgres?sslmode=require")
+        == "postgresql+psycopg://user:pass@db.example.com:5432/postgres?sslmode=require"
+    )
+    assert (
+        normalize_database_url("postgresql+psycopg://user:pass@localhost:5432/postgres")
+        == "postgresql+psycopg://user:pass@localhost:5432/postgres"
+    )

@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     demo_mode: bool = True
     cors_origins: str = "http://localhost:3000"
+    allowed_origins: str = ""
 
     database_url: str = ""
 
@@ -53,8 +54,31 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        """Return normalized list of allowed CORS origins."""
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        """Return normalized list of allowed CORS origins.
+
+        Supports both CORS_ORIGINS and ALLOWED_ORIGINS, strips trailing slashes,
+        and excludes wildcard '*' in production.
+        """
+        raw_sources = [self.cors_origins]
+        if self.allowed_origins.strip():
+            raw_sources.append(self.allowed_origins)
+
+        is_prod = self.app_env.strip().lower() == "production"
+        seen: set[str] = set()
+        origins: list[str] = []
+        for source in raw_sources:
+            for item in source.split(","):
+                cleaned = item.strip()
+                if not cleaned:
+                    continue
+                if cleaned != "*":
+                    cleaned = cleaned.rstrip("/")
+                if is_prod and cleaned == "*":
+                    continue
+                if cleaned not in seen:
+                    seen.add(cleaned)
+                    origins.append(cleaned)
+        return origins
 
     @property
     def is_database_configured(self) -> bool:

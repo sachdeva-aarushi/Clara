@@ -69,6 +69,7 @@ function ActiveRoleReviewView({
               showDot
             />
             <StatusBadge variant="navy" label={`Rubric v${role.rubric_version}`} />
+            <StatusBadge variant="teal" label="Synthetic demo data" showDot />
           </div>
           <p className="text-xs text-[#526987]">
             {role.role_family} · {role.seniority} · Audited via{" "}

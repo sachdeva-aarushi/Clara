@@ -85,8 +85,11 @@ async def extract_uploaded_txt(file: UploadFile, max_upload_mb: int) -> str:
             details={"content_type": file.content_type},
         )
 
-    max_bytes = max_upload_mb * 1024 * 1024
-    raw_bytes = await file.read(max_bytes + 1)
+    max_bytes = max(1, max_upload_mb) * 1024 * 1024
+    try:
+        raw_bytes = await file.read(max_bytes + 1)
+    finally:
+        await file.close()
     if len(raw_bytes) > max_bytes:
         raise ValidationError(
             f"Uploaded file exceeds the {max_upload_mb} MB limit.",
@@ -94,15 +97,20 @@ async def extract_uploaded_txt(file: UploadFile, max_upload_mb: int) -> str:
         )
     if not raw_bytes:
         raise ValidationError("Uploaded .txt file is empty.")
+    if b"\x00" in raw_bytes:
+        raise ValidationError("Uploaded .txt file contains invalid binary null bytes.")
 
     try:
-        decoded = raw_bytes.decode("utf-8")
+        decoded = raw_bytes.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ValidationError(
             "Uploaded .txt file must be valid UTF-8 encoded text."
         ) from exc
 
-    return normalize_source_text(decoded)
+    normalized = normalize_source_text(decoded)
+    if not normalized:
+        raise ValidationError("Uploaded .txt file is empty.")
+    return normalized
 
 
 def validate_role_metadata_and_text(
