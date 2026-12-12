@@ -44,3 +44,15 @@ body {
   font-family: var(--clara-font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+@media print {
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
