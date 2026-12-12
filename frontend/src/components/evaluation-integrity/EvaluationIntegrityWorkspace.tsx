@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   EmptyState,
   ErrorBanner,
@@ -9,16 +9,20 @@ import {
 } from "@/components/shared";
 import {
   ClipboardCheckIcon,
+  PlusIcon,
   RefreshCwIcon,
 } from "@/components/shared/icons";
 import {
   ApiClientError,
   analyzeInterview,
+  archiveInterview,
   compareEvaluations,
+  deleteInterview,
   listInterviews,
   loadHeroDemo,
   reviewFinding,
   transcribeInterview,
+  transcribeInterviewAudio,
   updateInterviewTranscript,
   uploadInterviewAudio,
 } from "@/lib/api/client";
@@ -28,6 +32,7 @@ import type {
   InterviewDetailResponse,
   TranscriptUpdateRequest,
 } from "@/types/api";
+import { AddInterviewModal } from "./AddInterviewModal";
 import { CandidateInterviewCard } from "./CandidateInterviewCard";
 import { ComparisonPanel } from "./ComparisonPanel";
 import { EvaluationOverviewCards } from "./EvaluationOverviewCards";
@@ -103,20 +108,41 @@ export function EvaluationIntegrityWorkspace() {
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     null
   );
+  const [selectedPrimaryId, setSelectedPrimaryId] = useState<string | null>(
+    null
+  );
+  const [selectedSecondaryId, setSelectedSecondaryId] = useState<string | null>(
+    null
+  );
+  const [showArchived, setShowArchived] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingInterview, setEditingInterview] =
+    useState<InterviewDetailResponse | null>(null);
+  const [busyInterviewId, setBusyInterviewId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingHeroDemo, setIsLoadingHeroDemo] = useState(false);
   const [workspaceError, setWorkspaceError] =
     useState<WorkspaceErrorState | null>(null);
 
+  const fetchWorkspace = useCallback(
+    async (includeArchived: boolean, signal?: AbortSignal) => {
+      const res = await listInterviews(
+        { include_archived: includeArchived },
+        signal
+      );
+      setInterviews(res.items);
+      setComparisons(res.comparisons);
+    },
+    []
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
 
-    listInterviews(undefined, controller.signal)
+    listInterviews({ include_archived: showArchived }, controller.signal)
       .then((res) => {
-        if (!active) {
-          return;
-        }
+        if (!active) return;
         setInterviews(res.items);
         setComparisons(res.comparisons);
         setWorkspaceError(null);
@@ -139,15 +165,27 @@ export function EvaluationIntegrityWorkspace() {
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [showArchived]);
+
+  // Real backend polling while any interview is actively transcribing or analyzing
+  useEffect(() => {
+    const hasInFlight = interviews.some(
+      (iv) =>
+        iv.processing_stage === "transcribing" ||
+        iv.processing_stage === "analyzing"
+    );
+    if (!hasInFlight) return;
+    const timer = setInterval(() => {
+      void fetchWorkspace(showArchived).catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [interviews, fetchWorkspace, showArchived]);
 
   async function refreshWorkspace() {
     setIsLoading(true);
     setWorkspaceError(null);
     try {
-      const res = await listInterviews();
-      setInterviews(res.items);
-      setComparisons(res.comparisons);
+      await fetchWorkspace(showArchived);
     } catch (err) {
       setWorkspaceError(
         toWorkspaceError(err, "Unable to refresh Stage 2 interviews.")
@@ -206,18 +244,98 @@ export function EvaluationIntegrityWorkspace() {
   async function handleAnalyze(
     interviewId: string
   ): Promise<InterviewDetailResponse> {
-    const updated = await analyzeInterview(interviewId);
-    replaceInterview(updated);
-    return updated;
+    setBusyInterviewId(interviewId);
+    try {
+      const updated = await analyzeInterview(interviewId);
+      replaceInterview(updated);
+      return updated;
+    } finally {
+      setBusyInterviewId(null);
+    }
   }
 
   async function handleUploadAudio(interviewId: string, file: File) {
-    const updated = await uploadInterviewAudio(interviewId, file);
-    replaceInterview(updated);
+    setBusyInterviewId(interviewId);
+    try {
+      const updated = await uploadInterviewAudio(interviewId, file);
+      replaceInterview(updated);
+    } finally {
+      setBusyInterviewId(null);
+    }
   }
 
-  const [primaryInterview, secondaryInterview] =
-    selectCandidatePair(interviews);
+  async function handleTranscribeAudio(interviewId: string) {
+    setWorkspaceError(null);
+    setBusyInterviewId(interviewId);
+    try {
+      const updated = await transcribeInterviewAudio(interviewId);
+      replaceInterview(updated);
+    } catch (err) {
+      setWorkspaceError(
+        toWorkspaceError(
+          err,
+          "Automatic Groq speech-to-text transcription failed."
+        )
+      );
+    } finally {
+      setBusyInterviewId(null);
+    }
+  }
+
+  async function handleArchiveInterview(
+    interviewId: string,
+    archived: boolean
+  ) {
+    setWorkspaceError(null);
+    setBusyInterviewId(interviewId);
+    try {
+      await archiveInterview(interviewId, { archived });
+      await fetchWorkspace(showArchived);
+    } catch (err) {
+      setWorkspaceError(
+        toWorkspaceError(err, "Unable to update interview archive status.")
+      );
+    } finally {
+      setBusyInterviewId(null);
+    }
+  }
+
+  async function handleDeleteInterview(interviewId: string) {
+    setWorkspaceError(null);
+    setBusyInterviewId(interviewId);
+    try {
+      await deleteInterview(interviewId);
+      if (selectedPrimaryId === interviewId) setSelectedPrimaryId(null);
+      if (selectedSecondaryId === interviewId) setSelectedSecondaryId(null);
+      await fetchWorkspace(showArchived);
+    } catch (err) {
+      setWorkspaceError(
+        toWorkspaceError(err, "Unable to delete interview record.")
+      );
+    } finally {
+      setBusyInterviewId(null);
+    }
+  }
+
+  function handleSelectFromLibrary(iv: InterviewDetailResponse) {
+    if (!selectedPrimaryId || selectedPrimaryId === iv.id) {
+      setSelectedPrimaryId(iv.id);
+      return;
+    }
+    setSelectedSecondaryId(iv.id);
+  }
+
+  const [defaultPrimary, defaultSecondary] = selectCandidatePair(interviews);
+  const primaryInterview =
+    interviews.find((item) => item.id === selectedPrimaryId) ?? defaultPrimary;
+  const secondaryInterview =
+    interviews.find(
+      (item) =>
+        item.id === selectedSecondaryId && item.id !== primaryInterview?.id
+    ) ??
+    (defaultSecondary && defaultSecondary.id !== primaryInterview?.id
+      ? defaultSecondary
+      : null);
 
   const activeComparison =
     (primaryInterview &&
@@ -315,6 +433,17 @@ export function EvaluationIntegrityWorkspace() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                setEditingInterview(null);
+                setIsModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#EF6131] px-4 py-2 text-xs font-semibold text-[#FFFFFF] shadow-[0_8px_18px_-8px_rgba(239,97,49,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414]"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Add New Interview</span>
+            </button>
+            <button
+              type="button"
               disabled={isLoading || isLoadingHeroDemo}
               onClick={() => void refreshWorkspace()}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414] disabled:opacity-50"
@@ -375,8 +504,74 @@ export function EvaluationIntegrityWorkspace() {
 
           <InterviewManagementTable
             interviews={interviews}
+            selectedInterviewIds={[
+              ...(primaryInterview ? [primaryInterview.id] : []),
+              ...(secondaryInterview ? [secondaryInterview.id] : []),
+            ]}
+            showArchived={showArchived}
+            busyInterviewId={busyInterviewId}
+            onToggleArchived={setShowArchived}
+            onAddInterview={() => {
+              setEditingInterview(null);
+              setIsModalOpen(true);
+            }}
+            onEditInterview={(iv) => {
+              setEditingInterview(iv);
+              setIsModalOpen(true);
+            }}
+            onSelectInterview={handleSelectFromLibrary}
             onUploadAudio={handleUploadAudio}
+            onTranscribeAudio={handleTranscribeAudio}
+            onAnalyzeInterview={async (id) => {
+              await handleAnalyze(id);
+            }}
+            onArchiveInterview={handleArchiveInterview}
+            onDeleteInterview={handleDeleteInterview}
           />
+
+          {interviews.length > 1 ? (
+            <section
+              aria-label="Interview Pair Selector"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3 text-xs"
+            >
+              <span className="font-semibold text-[#141414]">
+                Active Inspection &amp; Comparison Pair
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2">
+                  <span className="font-medium text-[#7A7A7A]">Primary:</span>
+                  <select
+                    value={primaryInterview?.id ?? ""}
+                    onChange={(e) => setSelectedPrimaryId(e.target.value)}
+                    className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-semibold text-[#141414] focus:border-[#141414] focus:outline-none"
+                  >
+                    {interviews.map((iv) => (
+                      <option key={iv.id} value={iv.id}>
+                        {iv.candidate.display_name} ({iv.role_title})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <span className="font-medium text-[#7A7A7A]">Secondary:</span>
+                  <select
+                    value={secondaryInterview?.id ?? ""}
+                    onChange={(e) => setSelectedSecondaryId(e.target.value)}
+                    className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-semibold text-[#141414] focus:border-[#141414] focus:outline-none"
+                  >
+                    <option value="">None (Single View)</option>
+                    {interviews
+                      .filter((iv) => iv.id !== primaryInterview?.id)
+                      .map((iv) => (
+                        <option key={iv.id} value={iv.id}>
+                          {iv.candidate.display_name} ({iv.role_title})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+            </section>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             {primaryInterview ? (
@@ -425,11 +620,27 @@ export function EvaluationIntegrityWorkspace() {
               <span className="font-medium text-[#141414]">
                 Load Hero Scenario (Daniel vs. Maya)
               </span>{" "}
-              above to load a paired candidate set.
+              above or add another interview for the same role.
             </div>
           )}
         </>
       )}
+
+      {isModalOpen ? (
+        <AddInterviewModal
+          key={editingInterview?.id ?? "new"}
+          isOpen={isModalOpen}
+          editingInterview={editingInterview}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingInterview(null);
+          }}
+          onSaved={async (saved) => {
+            setSelectedPrimaryId(saved.id);
+            await fetchWorkspace(showArchived);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

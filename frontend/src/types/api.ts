@@ -408,6 +408,15 @@ export interface InterviewDetailResponse {
   status: InterviewStatus;
   audio_url: string | null;
   transcription_mode: string;
+  interviewer_name: string | null;
+  interviewer_designation: string | null;
+  department: string | null;
+  interview_round: string | null;
+  scheduled_at: string | null;
+  remarks: string | null;
+  processing_stage: string;
+  processing_error: string | null;
+  is_archived: boolean;
   candidate: CandidateSummary;
   question_set: InterviewQuestion[];
   reference_transcript: string;
@@ -462,7 +471,7 @@ export interface HeroDemoResponse {
 export interface InterviewCreateCandidateInput {
   candidate_code?: string | null;
   display_name: string;
-  qualifications_summary: string;
+  qualifications_summary?: string;
 }
 
 export interface InterviewCreateEvaluationInput {
@@ -476,9 +485,36 @@ export interface InterviewCreateRequest {
   candidate: InterviewCreateCandidateInput;
   audio_url?: string | null;
   question_set?: InterviewQuestion[] | null;
-  reference_transcript: string;
+  reference_transcript?: string;
   verified_transcript?: string | null;
+  interviewer_name?: string | null;
+  interviewer_designation?: string | null;
+  department?: string | null;
+  interview_round?: string | null;
+  scheduled_at?: string | null;
+  remarks?: string | null;
   evaluation?: InterviewCreateEvaluationInput | null;
+}
+
+export interface InterviewMetadataUpdateRequest {
+  candidate_name?: string | null;
+  candidate_code?: string | null;
+  qualifications_summary?: string | null;
+  role_id?: string | null;
+  interviewer_name?: string | null;
+  interviewer_designation?: string | null;
+  department?: string | null;
+  interview_round?: string | null;
+  scheduled_at?: string | null;
+  remarks?: string | null;
+}
+
+export interface InterviewArchiveRequest {
+  archived: boolean;
+}
+
+export interface InterviewDeleteResponse {
+  deleted_id: string;
 }
 
 export interface TranscriptUpdateRequest {

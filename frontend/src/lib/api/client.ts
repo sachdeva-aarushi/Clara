@@ -19,9 +19,12 @@ import type {
   HealthResponse,
   HeroDemoResponse,
   HiringOperationsOverviewResponse,
+  InterviewArchiveRequest,
   InterviewCreateRequest,
+  InterviewDeleteResponse,
   InterviewDetailResponse,
   InterviewListResponse,
+  InterviewMetadataUpdateRequest,
   NotificationListResponse,
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
@@ -338,6 +341,7 @@ export async function listFindings(
 export interface ListInterviewsParams {
   role_id?: string;
   candidate_id?: string;
+  include_archived?: boolean;
 }
 
 export async function listInterviews(
@@ -347,6 +351,7 @@ export async function listInterviews(
   const search = new URLSearchParams();
   if (params?.role_id) search.set("role_id", params.role_id);
   if (params?.candidate_id) search.set("candidate_id", params.candidate_id);
+  if (params?.include_archived) search.set("include_archived", "true");
 
   const query = search.toString();
   const path = query ? `/api/interviews?${query}` : "/api/interviews";
@@ -542,6 +547,54 @@ export async function uploadInterviewAudio(
     {
       method: "POST",
       body: formData,
+    }
+  );
+}
+
+export async function transcribeInterviewAudio(
+  interviewId: string
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/transcribe-audio`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function updateInterviewMetadata(
+  interviewId: string,
+  payload: InterviewMetadataUpdateRequest
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function archiveInterview(
+  interviewId: string,
+  payload: InterviewArchiveRequest
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/archive`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function deleteInterview(
+  interviewId: string
+): Promise<InterviewDeleteResponse> {
+  return apiRequest<InterviewDeleteResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}`,
+    {
+      method: "DELETE",
     }
   );
 }
