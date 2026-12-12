@@ -82,7 +82,11 @@ export type FindingCategory =
   | "vague"
   | "duplicated"
   | "inflated"
-  | "weakly_justified";
+  | "weakly_justified"
+  | "unsupported_judgment"
+  | "subjective_label"
+  | "inconsistent_characterization"
+  | "missing_evidence";
 export type FindingSeverity = "low" | "medium" | "high";
 export type FindingReviewStatus =
   | "open"
@@ -169,9 +173,30 @@ export interface RoleRubric {
   criteria: RubricCriterion[];
 }
 
+export type PairedEvidenceSourceType =
+  | "evaluator_comment"
+  | "interview_transcript";
+
+export interface PairedEvidenceReference {
+  label: string;
+  candidate_id: string;
+  candidate_name: string;
+  interview_id: string;
+  evaluation_id: string | null;
+  source_type: PairedEvidenceSourceType;
+  source_record_id: string;
+  competency_key: string | null;
+  excerpt: string;
+  char_start: number;
+  char_end: number;
+}
+
 export interface FindingResponse {
   id: string;
   role_id: string | null;
+  interview_id: string | null;
+  evaluation_id: string | null;
+  comparison_id: string | null;
   stage: string;
   category: FindingCategory;
   severity: FindingSeverity;
@@ -180,6 +205,7 @@ export interface FindingResponse {
   excerpt: string;
   char_start: number;
   char_end: number;
+  paired_evidence: PairedEvidenceReference[] | null;
   rationale: string;
   suggested_revision: string | null;
   review_status: FindingReviewStatus;
@@ -257,4 +283,162 @@ export interface RoleApproveRequest {
   rubric?: RoleRubric | null;
   reviewer_name: string;
   approval_notes?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Stage 2 — Evaluation Integrity Contracts
+// ---------------------------------------------------------------------------
+
+export type InterviewStatus = "scheduled" | "transcribed" | "analyzed";
+export type EvidenceStrengthOrGap = "strength" | "adequate" | "gap" | "unclear";
+
+export interface CandidateSummary {
+  id: string;
+  role_id: string;
+  candidate_code: string;
+  display_name: string;
+  qualifications_summary: string;
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface InterviewQuestion {
+  question_index: number;
+  competency_key: string;
+  competency_name: string;
+  prompt: string;
+}
+
+export interface TranscriptTurn {
+  speaker: string;
+  question_index: number | null;
+  competency_key: string | null;
+  text: string;
+  char_start: number;
+  char_end: number;
+}
+
+export interface InterviewEvidenceItem {
+  question_index: number;
+  competency_key: string;
+  competency_name: string;
+  summary: string;
+  strength_or_gap: EvidenceStrengthOrGap;
+  excerpt: string;
+  char_start: number;
+  char_end: number;
+}
+
+export interface RubricScoreEntry {
+  competency_key: string;
+  competency_name: string;
+  score: number;
+  notes: string | null;
+}
+
+export interface EvaluationResponse {
+  id: string;
+  role_id: string;
+  interview_id: string;
+  evaluator_name: string;
+  rubric_version: number;
+  scores: RubricScoreEntry[];
+  comments: string;
+  submitted_at: string | null;
+  created_at: string;
+}
+
+export interface InterviewDetailResponse {
+  id: string;
+  organization_id: string;
+  role_id: string;
+  role_title: string;
+  rubric_version: number;
+  status: InterviewStatus;
+  audio_url: string | null;
+  transcription_mode: string;
+  candidate: CandidateSummary;
+  question_set: InterviewQuestion[];
+  reference_transcript: string;
+  verified_transcript: string | null;
+  transcript_turns: TranscriptTurn[];
+  extracted_evidence: InterviewEvidenceItem[];
+  evaluations: EvaluationResponse[];
+  findings: FindingResponse[];
+  ai_provider: string | null;
+  ai_model: string | null;
+  transcribed_at: string | null;
+  analyzed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EvaluationComparisonResponse {
+  id: string;
+  organization_id: string;
+  role_id: string;
+  primary_interview_id: string;
+  secondary_interview_id: string;
+  primary_evaluation_id: string;
+  secondary_evaluation_id: string;
+  primary_candidate_name: string;
+  secondary_candidate_name: string;
+  rubric_version: number;
+  summary: string;
+  aligned_competencies: string[];
+  discrepancy_count: number;
+  ai_provider: string;
+  ai_model: string;
+  findings: FindingResponse[];
+  created_at: string;
+}
+
+export interface InterviewListResponse {
+  items: InterviewDetailResponse[];
+  total: number;
+  comparisons: EvaluationComparisonResponse[];
+}
+
+export interface HeroDemoResponse {
+  role_id: string;
+  role_title: string;
+  rubric_version: number;
+  created: boolean;
+  interviews: InterviewDetailResponse[];
+  comparisons: EvaluationComparisonResponse[];
+}
+
+export interface InterviewCreateCandidateInput {
+  candidate_code?: string | null;
+  display_name: string;
+  qualifications_summary: string;
+}
+
+export interface InterviewCreateEvaluationInput {
+  evaluator_name: string;
+  scores: RubricScoreEntry[];
+  comments: string;
+}
+
+export interface InterviewCreateRequest {
+  role_id: string;
+  candidate: InterviewCreateCandidateInput;
+  audio_url?: string | null;
+  question_set?: InterviewQuestion[] | null;
+  reference_transcript: string;
+  verified_transcript?: string | null;
+  evaluation?: InterviewCreateEvaluationInput | null;
+}
+
+export interface TranscriptUpdateRequest {
+  verified_transcript: string;
+  edited_by?: string;
+}
+
+export interface CompareEvaluationsRequest {
+  role_id?: string | null;
+  primary_interview_id: string;
+  secondary_interview_id: string;
+  primary_evaluation_id?: string | null;
+  secondary_evaluation_id?: string | null;
 }

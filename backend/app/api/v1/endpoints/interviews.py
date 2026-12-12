@@ -1,0 +1,132 @@
+"""Stage 2 Interview, transcript fallback, and competency evidence API routes."""
+
+import uuid
+
+from fastapi import APIRouter, Body, Depends, Query, Request, status
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings, get_settings
+from app.db.session import get_db
+from app.schemas.evaluation_integrity import (
+    HeroDemoRequest,
+    HeroDemoResponse,
+    InterviewCreateRequest,
+    InterviewDetailResponse,
+    InterviewListResponse,
+    TranscribeRequest,
+    TranscriptUpdateRequest,
+)
+from app.services.ai.base import AIProvider
+from app.services.ai.factory import get_ai_provider
+from app.services.evaluation_integrity.analyzer import (
+    analyze_interview,
+    create_interview,
+    list_interviews,
+    load_or_create_hero_demo,
+    transcribe_interview,
+    update_verified_transcript,
+)
+
+router = APIRouter(prefix="/interviews", tags=["interviews"])
+
+
+def get_active_ai_provider(settings: Settings = Depends(get_settings)) -> AIProvider:
+    """FastAPI dependency returning the configured AIProvider (overridable in tests)."""
+    return get_ai_provider(settings)
+
+
+@router.get(
+    "",
+    response_model=InterviewListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List candidate interviews and evaluation comparisons",
+)
+def list_interviews_endpoint(
+    role_id: uuid.UUID | None = Query(default=None),
+    candidate_id: uuid.UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> InterviewListResponse:
+    """List persisted interviews and comparisons for Northstar Technologies."""
+    return list_interviews(db, role_id=role_id, candidate_id=candidate_id)
+
+
+@router.post(
+    "",
+    response_model=InterviewDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a candidate interview and optional evaluator assessment",
+)
+def create_interview_endpoint(
+    payload: InterviewCreateRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> InterviewDetailResponse:
+    """Create a synthetic/demo candidate interview linked to an existing role."""
+    return create_interview(db, payload=payload, settings=settings)
+
+
+@router.post(
+    "/hero-demo",
+    response_model=HeroDemoResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Idempotently load or seed the Daniel vs. Maya hero scenario",
+)
+def hero_demo_endpoint(
+    payload: HeroDemoRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+) -> HeroDemoResponse:
+    """Ensure Northstar Senior Software Engineer hero interviews (Daniel & Maya) exist."""
+    return load_or_create_hero_demo(db, role_id=payload.role_id if payload else None)
+
+
+@router.post(
+    "/{interview_id}/transcribe",
+    response_model=InterviewDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Load verified reference transcript fallback (transcript-first MVP)",
+)
+def transcribe_interview_endpoint(
+    interview_id: uuid.UUID,
+    payload: TranscribeRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+) -> InterviewDetailResponse:
+    """Populate verified_transcript from reference_transcript and parse transcript turns."""
+    use_fallback = payload.use_reference_fallback if payload is not None else True
+    return transcribe_interview(
+        db,
+        interview_id=interview_id,
+        use_reference_fallback=use_fallback,
+    )
+
+
+@router.patch(
+    "/{interview_id}/transcript",
+    response_model=InterviewDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Save edits to the verified reference transcript",
+)
+def update_transcript_endpoint(
+    interview_id: uuid.UUID,
+    payload: TranscriptUpdateRequest,
+    db: Session = Depends(get_db),
+) -> InterviewDetailResponse:
+    """Persist reviewer edits to verified_transcript and reset status to 'transcribed'."""
+    return update_verified_transcript(db, interview_id=interview_id, payload=payload)
+
+
+@router.post(
+    "/{interview_id}/analyze",
+    response_model=InterviewDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Extract rubric-mapped competency evidence from verified transcript",
+)
+def analyze_interview_endpoint(
+    interview_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> InterviewDetailResponse:
+    """Analyze verified_transcript against the approved rubric using Groq."""
+    override = request.app.dependency_overrides.get(get_active_ai_provider)
+    provider_resolver = override if override is not None else lambda: get_active_ai_provider(settings)
+    return analyze_interview(db, interview_id=interview_id, ai_provider_resolver=provider_resolver)

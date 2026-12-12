@@ -2,13 +2,23 @@ import { frontendEnv } from "@/lib/env";
 import type {
   ApiErrorDetails,
   ApiErrorEnvelope,
+  CompareEvaluationsRequest,
+  EvaluationComparisonResponse,
+  FindingListResponse,
   FindingResponse,
   FindingReviewRequest,
+  FindingReviewStatus,
+  FindingSeverity,
   HealthResponse,
+  HeroDemoResponse,
+  InterviewCreateRequest,
+  InterviewDetailResponse,
+  InterviewListResponse,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
   RoleListResponse,
+  TranscriptUpdateRequest,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -228,4 +238,120 @@ export async function reviewFinding(
       body: JSON.stringify(payload),
     }
   );
+}
+
+export interface ListFindingsParams {
+  role_id?: string;
+  interview_id?: string;
+  comparison_id?: string;
+  stage?: string;
+  review_status?: FindingReviewStatus;
+  severity?: FindingSeverity;
+}
+
+export async function listFindings(
+  params?: ListFindingsParams,
+  signal?: AbortSignal
+): Promise<FindingListResponse> {
+  const search = new URLSearchParams();
+  if (params?.role_id) search.set("role_id", params.role_id);
+  if (params?.interview_id) search.set("interview_id", params.interview_id);
+  if (params?.comparison_id) search.set("comparison_id", params.comparison_id);
+  if (params?.stage) search.set("stage", params.stage);
+  if (params?.review_status) search.set("review_status", params.review_status);
+  if (params?.severity) search.set("severity", params.severity);
+
+  const query = search.toString();
+  const path = query ? `/api/findings?${query}` : "/api/findings";
+  return apiRequest<FindingListResponse>(path, {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export interface ListInterviewsParams {
+  role_id?: string;
+  candidate_id?: string;
+}
+
+export async function listInterviews(
+  params?: ListInterviewsParams,
+  signal?: AbortSignal
+): Promise<InterviewListResponse> {
+  const search = new URLSearchParams();
+  if (params?.role_id) search.set("role_id", params.role_id);
+  if (params?.candidate_id) search.set("candidate_id", params.candidate_id);
+
+  const query = search.toString();
+  const path = query ? `/api/interviews?${query}` : "/api/interviews";
+  return apiRequest<InterviewListResponse>(path, {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function createInterview(
+  payload: InterviewCreateRequest
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>("/api/interviews", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function loadHeroDemo(payload?: {
+  role_id?: string | null;
+}): Promise<HeroDemoResponse> {
+  return apiRequest<HeroDemoResponse>("/api/interviews/hero-demo", {
+    method: "POST",
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export async function transcribeInterview(
+  interviewId: string,
+  payload?: { use_reference_fallback?: boolean }
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/transcribe`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload ?? { use_reference_fallback: true }),
+    }
+  );
+}
+
+export async function updateInterviewTranscript(
+  interviewId: string,
+  payload: TranscriptUpdateRequest
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/transcript`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function analyzeInterview(
+  interviewId: string
+): Promise<InterviewDetailResponse> {
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/analyze`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function compareEvaluations(
+  payload: CompareEvaluationsRequest
+): Promise<EvaluationComparisonResponse> {
+  return apiRequest<EvaluationComparisonResponse>("/api/evaluations/compare", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

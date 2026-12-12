@@ -1,6 +1,6 @@
 # Clara API & Cross-Layer Contracts
 
-> **Status:** Foundation Baseline (Prompt 1)  
+> **Status:** Stage 2 Evaluation Integrity (Prompt 3)  
 > **Source of Truth:** `AGENT.md`  
 > This document defines the shared contract between the Next.js frontend (`frontend/`) and FastAPI backend (`backend/`). Both layers must keep TypeScript interfaces and Pydantic schemas aligned with this specification.
 
@@ -174,23 +174,27 @@ Persists audited role metadata, verbatim original description, revised role brie
 
 #### `Finding` (`findings`)
 
-Evidence-grounded findings across stages (`role_integrity` in Prompt 2; reused by Stages 2–3 in Prompts 3–4). Every finding must reference an exact verified excerpt and character span from the source text.
+Evidence-grounded findings across stages (`role_integrity` in Stage 1; `evaluation_integrity` in Stage 2; reused by Stage 3 in Prompt 4). Every finding must reference an exact verified excerpt and character span from the source text (plus `paired_evidence` for Stage 2 cross-candidate comparisons).
 
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
 | `id` | `UUID` | Primary Key | Generated UUID |
 | `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
 | `role_id` | `UUID` | Foreign Key -> `roles.id`, Nullable, Indexed | Associated role (nullable for cross-stage reuse) |
-| `stage` | `String(40)` | Not Null, Indexed | `"role_integrity"` in Stage 1 |
-| `category` | `String(60)` | Not Null | `"vague"`, `"duplicated"`, `"inflated"`, `"weakly_justified"` |
+| `interview_id` | `UUID` | Foreign Key -> `interviews.id`, Nullable, Indexed | Associated interview for Stage 2 findings |
+| `evaluation_id` | `UUID` | Foreign Key -> `evaluations.id`, Nullable, Indexed | Associated evaluation for Stage 2 findings |
+| `comparison_id` | `UUID` | Foreign Key -> `evaluation_comparisons.id`, Nullable, Indexed | Associated paired comparison for Stage 2 comparison findings |
+| `stage` | `String(40)` | Not Null, Indexed | `"role_integrity"` (Stage 1) or `"evaluation_integrity"` (Stage 2) |
+| `category` | `String(60)` | Not Null | Stage 1: `"vague"`, `"duplicated"`, `"inflated"`, `"weakly_justified"`. Stage 2: `"unsupported_judgment"`, `"subjective_label"`, `"inconsistent_characterization"`, `"missing_evidence"` |
 | `severity` | `String(20)` | Not Null | `"low"`, `"medium"`, `"high"` |
-| `source_type` | `String(60)` | Not Null | `"job_description"` in Stage 1 |
-| `source_record_id` | `String(120)` | Not Null, Indexed | Stringified role ID |
-| `excerpt` | `Text` | Not Null | Verbatim substring from `original_description` |
-| `char_start` | `Integer` | Not Null | 0-based inclusive start offset (`original_description[char_start:char_end] == excerpt`) |
+| `source_type` | `String(60)` | Not Null | Stage 1: `"job_description"`. Stage 2: `"interview_transcript"`, `"evaluator_comment"`, `"paired_evaluation_comparison"` |
+| `source_record_id` | `String(120)` | Not Null, Indexed | Stringified source record ID (`role_id`, `interview_id`, `evaluation_id`, or `comparison_id`) |
+| `excerpt` | `Text` | Not Null | Verbatim substring from primary source (`original_description`, `verified_transcript`, or `evaluator.comments`) |
+| `char_start` | `Integer` | Not Null | 0-based inclusive start offset (`source[char_start:char_end] == excerpt`) |
 | `char_end` | `Integer` | Not Null | 0-based exclusive end offset |
+| `paired_evidence` | `JSON` / `JSONB` | Nullable, Default `null` | Optional array of `PairedEvidenceReference` items linking both candidates' evaluator comments and transcript excerpts |
 | `rationale` | `Text` | Not Null | Explanation of why the span was flagged |
-| `suggested_revision` | `Text` | Nullable | Proposed clearer, observable wording |
+| `suggested_revision` | `Text` | Nullable | Proposed clearer, evidence-grounded wording |
 | `review_status` | `String(40)` | Not Null, Default `"open"` | `"open"`, `"accepted"`, `"dismissed"`, `"needs_more_evidence"` |
 | `review_rationale` | `Text` | Nullable | Reviewer reason when acting on finding |
 | `reviewed_by` | `String(120)` | Nullable | Human reviewer identifier |
@@ -198,7 +202,91 @@ Evidence-grounded findings across stages (`role_integrity` in Prompt 2; reused b
 | `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
 | `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
 
-### 4.3 Idempotent Seed Entry Point
+### 4.3 Stage 2 Domain Tables (Prompt 3)
+
+#### `Candidate` (`candidates`)
+
+Synthetic or demo applicant profile scoped to a role. Must **never** store or infer gender, race, age, disability, or other protected attributes.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `role_id` | `UUID` | Foreign Key -> `roles.id`, Not Null, Indexed | Applied role |
+| `candidate_code` | `String(64)` | Not Null, Indexed | Stable display/demo identifier (e.g., `"CAND-DANIEL-01"`, `"CAND-MAYA-02"`) |
+| `display_name` | `String(120)` | Not Null | Synthetic display name (e.g., `"Daniel"`, `"Maya"`) |
+| `qualifications_summary` | `Text` | Not Null | Equivalent fictional qualifications baseline |
+| `is_demo` | `Boolean` | Not Null, Default `true` | Marks synthetic demo candidate |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+#### `Interview` (`interviews`)
+
+Structured interview record linking a candidate, role/rubric version, optional synthetic audio asset, verified transcript, and AI-extracted competency evidence.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, NotNull, Indexed | Tenant scope |
+| `role_id` | `UUID` | Foreign Key -> `roles.id`, Not Null, Indexed | Associated role |
+| `candidate_id` | `UUID` | Foreign Key -> `candidates.id`, Not Null, Indexed | Associated candidate |
+| `rubric_version` | `Integer` | Not Null, Default `1` | Snapshot of `role.rubric_version` |
+| `status` | `String(40)` | Not Null, Default `"scheduled"` | `"scheduled"`, `"transcribed"`, `"analyzed"` |
+| `audio_url` | `String(500)` | Nullable | Relative/static audio path (e.g., `"/demo/audio/daniel_sse.wav"`); UI renders audio-unavailable fallback if absent/unplayable |
+| `transcription_mode` | `String(40)` | Not Null, Default `"verified_transcript"` | Mirrors `TRANSCRIPTION_MODE` |
+| `question_set` | `JSON` / `JSONB` | Not Null, Default `[]` | Array of `InterviewQuestion` (`question_index`, `competency_key`, `competency_name`, `prompt`) |
+| `reference_transcript` | `Text` | Not Null | Seeded/reference transcript fallback loaded by `/transcribe` |
+| `verified_transcript` | `Text` | Nullable | Active editable transcript analyzed by `/analyze` and `/compare` |
+| `transcript_turns` | `JSON` / `JSONB` | Not Null, Default `[]` | Array of `TranscriptTurn` (`speaker`, `question_index`, `competency_key`, `text`, `char_start`, `char_end`) |
+| `extracted_evidence` | `JSON` / `JSONB` | Not Null, Default `[]` | Array of verified `InterviewEvidenceItem` spans grounded in `verified_transcript` |
+| `ai_provider` | `String(40)` | Nullable | `"groq"` once analyzed |
+| `ai_model` | `String(120)` | Nullable | Model identifier used for analysis |
+| `transcribed_at` | `DateTime(timezone=True)` | Nullable | Timestamp when verified transcript was loaded/saved |
+| `analyzed_at` | `DateTime(timezone=True)` | Nullable | Timestamp of last transcript analysis |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+#### `Evaluation` (`evaluations`)
+
+Human interviewer scores and narrative comments for an interview, evaluated against the role rubric.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `role_id` | `UUID` | Foreign Key -> `roles.id`, Not Null, Indexed | Associated role |
+| `interview_id` | `UUID` | Foreign Key -> `interviews.id`, Not Null, Indexed | Associated interview |
+| `evaluator_name` | `String(120)` | Not Null | Interviewer identifier |
+| `rubric_version` | `Integer` | Not Null, Default `1` | Rubric version used for scoring |
+| `scores` | `JSON` / `JSONB` | Not Null, Default `[]` | Array of `RubricScoreEntry` (`competency_key`, `competency_name`, `score` 1..4, `notes`) |
+| `comments` | `Text` | Not Null | Narrative evaluator feedback text |
+| `submitted_at` | `DateTime(timezone=True)` | Nullable | Evaluation submission timestamp |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+#### `EvaluationComparison` (`evaluation_comparisons`)
+
+Cross-candidate comparison record linking two interviews and their evaluations against the same role rubric.
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | `UUID` | Primary Key | Generated UUID |
+| `organization_id` | `UUID` | Foreign Key -> `organizations.id`, Not Null, Indexed | Tenant scope |
+| `role_id` | `UUID` | Foreign Key -> `roles.id`, Not Null, Indexed | Shared role |
+| `primary_interview_id` | `UUID` | Foreign Key -> `interviews.id`, Not Null, Indexed | First candidate interview |
+| `secondary_interview_id` | `UUID` | Foreign Key -> `interviews.id`, Not Null, Indexed | Second candidate interview |
+| `primary_evaluation_id` | `UUID` | Foreign Key -> `evaluations.id`, Not Null | First candidate evaluation |
+| `secondary_evaluation_id` | `UUID` | Foreign Key -> `evaluations.id`, Not Null | Second candidate evaluation |
+| `rubric_version` | `Integer` | Not Null | Shared rubric version |
+| `summary` | `Text` | Not Null | Neutral summary of comparison results; never asserts discrimination |
+| `aligned_competencies` | `JSON` / `JSONB` | Not Null, Default `[]` | Array of competency keys/descriptions where feedback aligns with transcript evidence |
+| `discrepancy_count` | `Integer` | Not Null, Default `0` | Count of comparison findings generated |
+| `ai_provider` | `String(40)` | Not Null | `"groq"` |
+| `ai_model` | `String(120)` | Not Null | Model identifier used for comparison |
+| `created_at` | `DateTime(timezone=True)` | Not Null, UTC server default | Creation timestamp |
+| `updated_at` | `DateTime(timezone=True)` | Not Null, UTC server default/onupdate | Last update timestamp |
+
+### 4.4 Idempotent Seed Entry Point
 
 - **Command (run from `backend/`):**
   ```bash
@@ -267,7 +355,7 @@ Human reviewer approval and save action.
 ### 5.5 `GET /api/findings` and `PATCH /api/findings/{finding_id}`
 
 - **`GET /api/findings`**
-  - Optional query parameters: `role_id` (UUID), `stage` (string), `review_status` (`open | accepted | dismissed | needs_more_evidence`), `severity` (`low | medium | high`).
+  - Optional query parameters: `role_id` (UUID), `interview_id` (UUID), `comparison_id` (UUID), `stage` (string), `review_status` (`open | accepted | dismissed | needs_more_evidence`), `severity` (`low | medium | high`).
   - **Response (`200 OK`):** `{ "items": [FindingResponse], "total": int }`.
 - **`PATCH /api/findings/{finding_id}`**
   - Request JSON: `{ "review_status": "accepted | dismissed | needs_more_evidence", "review_rationale": "string (min 3 chars)", "reviewed_by": "string (min 2 chars)" }`.
@@ -285,22 +373,164 @@ Human reviewer approval and save action.
   - `seniority_assessment`: `{ stated_seniority, observed_signals: string[], alignment: "aligned" | "inflated" | "under_specified" | "mixed", summary }`
 - **`CompetencyMapping`**: `{ key, name, description, mapped_requirements: string[], observable_signals: string[] }`
 - **`RoleRubric`**: `{ version: int, summary: string, criteria: Array<{ competency_key, competency_name, question_prompt, linked_requirements: string[], scoring_anchors: { level_1_below_bar, level_2_developing, level_3_meets_bar, level_4_exceeds_bar } }> }`
-- **`FindingResponse`**: `{ id, role_id, stage, category: "vague" | "duplicated" | "inflated" | "weakly_justified", severity: "low" | "medium" | "high", source_type, source_record_id, excerpt, char_start, char_end, rationale, suggested_revision, review_status: "open" | "accepted" | "dismissed" | "needs_more_evidence", review_rationale, reviewed_by, reviewed_at, created_at }`
+- **`FindingResponse`**: `{ id, role_id, interview_id, evaluation_id, comparison_id, stage, category: "vague" | "duplicated" | "inflated" | "weakly_justified" | "unsupported_judgment" | "subjective_label" | "inconsistent_characterization" | "missing_evidence", severity: "low" | "medium" | "high", source_type, source_record_id, excerpt, char_start, char_end, paired_evidence: PairedEvidenceReference[] | null, rationale, suggested_revision, review_status: "open" | "accepted" | "dismissed" | "needs_more_evidence", review_rationale, reviewed_by, reviewed_at, created_at }`
 - **`AuditEventResponse`**: `{ id, actor, entity_type, entity_id, action, details, created_at }`
 - **`RoleSummary`**: `{ id, title, role_family, seniority, status: "draft_audited" | "approved", rubric_version, finding_count, open_finding_count, approved_by, approved_at, created_at, updated_at }`
 - **`RoleDetailResponse`**: extends `RoleSummary` with `organization_id`, `original_description`, `revised_description`, `ai_provider`, `ai_model`, `approval_notes`, `extracted_data`, `competencies`, `rubric`, `findings`, `audit_events`.
 
 ---
 
-## 6. Planned Route Surface (Reserved / Upcoming — Prompts 3–5)
+## 6. Implemented Stage 2 Endpoints (Prompt 3)
 
-The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented yet and will be specified with full schemas in Prompts 3–5.
+### 6.1 `GET /api/interviews`
 
-### Stage 2 — Evaluation Integrity (Prompt 3)
-- `POST /api/interviews` — Create or load an interview record for a candidate and approved role rubric.
-- `POST /api/interviews/{interview_id}/transcribe` — MVP loads the verified reference transcript fallback (`TRANSCRIPTION_MODE=verified_transcript`; no live STT dependency).
-- `POST /api/interviews/{interview_id}/analyze` — Extract transcript evidence mapped to rubric questions and competencies.
-- `POST /api/evaluations/compare` — Compare interviewer feedback across candidates (e.g., Daniel vs. Maya) against shared rubric evidence and flag potential evaluation inconsistencies with paired source excerpts.
+Lists persisted candidate interviews for Northstar Technologies (ordered by `created_at ASC`), along with any persisted `EvaluationComparison` records for those interviews (ordered by `created_at DESC`).
+
+- **Optional Query Parameters:** `role_id` (UUID), `candidate_id` (UUID).
+- **Response (`200 OK`):** `InterviewListResponse` (`{ "items": [InterviewDetailResponse], "total": int, "comparisons": [EvaluationComparisonResponse] }`).
+
+### 6.2 `POST /api/interviews`
+
+Creates a synthetic/demo candidate, structured interview, and optional initial evaluator assessment linked to an existing `role_id`.
+
+- **Request Body (`application/json`):** `InterviewCreateRequest`:
+  ```json
+  {
+    "role_id": "UUID",
+    "candidate": {
+      "candidate_code": "string | null (2..64 chars)",
+      "display_name": "string (2..120 chars)",
+      "qualifications_summary": "string (10..2000 chars)"
+    },
+    "audio_url": "string | null",
+    "question_set": "InterviewQuestion[] | null",
+    "reference_transcript": "string (20..50000 chars)",
+    "verified_transcript": "string | null (20..50000 chars)",
+    "evaluation": {
+      "evaluator_name": "string (2..120 chars)",
+      "scores": [
+        {
+          "competency_key": "string",
+          "competency_name": "string",
+          "score": 3,
+          "notes": "string | null"
+        }
+      ],
+      "comments": "string (10..10000 chars)"
+    }
+  }
+  ```
+- **Validation & Behavior:**
+  - Returns `404 NOT_FOUND` if `role_id` does not exist.
+  - Validates `score` in `1..4` and trims/normalizes transcripts (`\r\n` -> `\n`).
+  - Defaults `question_set` from `role.rubric.criteria` when omitted.
+  - Appends `AuditEvent(actor="system:interview", entity_type="interview", entity_id="<interview_id>", action="created")`.
+- **Response (`201 Created`):** `InterviewDetailResponse`.
+
+### 6.3 `POST /api/interviews/hero-demo`
+
+Idempotently loads or creates the Northstar Technologies Stage 2 Hero Scenario:
+- Ensures Northstar Technologies `Organization` and an approved `Senior Software Engineer` role with 5 structured rubric criteria exist (or uses the optional `role_id` when supplied; returns `404 NOT_FOUND` if an explicit `role_id` is missing).
+- Idempotently ensures two synthetic candidates (**Daniel** `CAND-DANIEL-01` and **Maya** `CAND-MAYA-02`) with equivalent fictional qualifications, identical 5-question `question_set`, identical scripted answers in `reference_transcript`, synthetic `audio_url` paths (`/demo/audio/daniel_sse.wav` and `/demo/audio/maya_sse.wav`), and contrasting seeded `Evaluation` comments (`"confident"` for Daniel vs. `"aggressive"` for Maya for the same technical trade-off behavior).
+- Never fabricates AI analysis or comparison findings if they have not been run through Groq.
+- **Request Body (`application/json`, optional):** `{ "role_id": "UUID | null" }` (empty body `{}` or omitted body allowed).
+- **Response (`200 OK`):** `HeroDemoResponse`:
+  ```json
+  {
+    "role_id": "UUID",
+    "role_title": "string",
+    "rubric_version": 1,
+    "created": true,
+    "interviews": ["InterviewDetailResponse"],
+    "comparisons": ["EvaluationComparisonResponse"]
+  }
+  ```
+
+### 6.4 `POST /api/interviews/{interview_id}/transcribe`
+
+Transcript-first MVP step (`TRANSCRIPTION_MODE=verified_transcript`; no live STT dependency). Loads the verified reference transcript fallback into `verified_transcript` and parses `transcript_turns`.
+
+- **Request Body (`application/json`, optional):** `{ "use_reference_fallback": true }` (empty or omitted body allowed).
+- **Behavior:**
+  - Returns `404 NOT_FOUND` if `interview_id` does not exist.
+  - Populates `verified_transcript` from `reference_transcript` when `verified_transcript` is null/empty (or when `use_reference_fallback` is `true` and the transcript has not yet been manually edited, or explicitly requested).
+  - Sets `status = "transcribed"` (if `"scheduled"`), sets `transcribed_at`, builds `transcript_turns`, and appends `AuditEvent(actor="system:transcription", entity_type="interview", entity_id="<interview_id>", action="transcribed")`.
+- **Response (`200 OK`):** `InterviewDetailResponse`.
+
+### 6.5 `PATCH /api/interviews/{interview_id}/transcript`
+
+Saves human edits to `verified_transcript` before or between analyses.
+
+- **Request Body (`application/json`):**
+  ```json
+  {
+    "verified_transcript": "string (20..50000 chars)",
+    "edited_by": "string (2..120 chars, default 'HR Reviewer')"
+  }
+  ```
+- **Behavior:**
+  - Returns `404 NOT_FOUND` if `interview_id` does not exist.
+  - Normalizes newlines, updates `verified_transcript`, resets `status = "transcribed"`, updates `transcribed_at` and `transcript_turns`, and appends `AuditEvent(actor="reviewer:<edited_by>", entity_type="interview", entity_id="<interview_id>", action="transcript_updated")`.
+- **Response (`200 OK`):** `InterviewDetailResponse`.
+
+### 6.6 `POST /api/interviews/{interview_id}/analyze`
+
+Extracts rubric-mapped competency evidence and transcript-level integrity findings from `verified_transcript` via Groq (`AIProvider.generate_structured`), verifying every excerpt verbatim against `verified_transcript`.
+
+- **Guardrails:**
+  - Never passes demographic data, voice pitch, accent, tone, facial expression, or inferred personality to the AI prompt.
+  - Returns `400 VALIDATION_ERROR` if `verified_transcript` is empty/not yet loaded.
+  - Returns `503 CONFIGURATION_ERROR` if `GROQ_API_KEY` is missing/placeholder or `AI_PROVIDER != "groq"`.
+  - Runs at most 1 bounded retry if any extracted excerpt cannot be grounded verbatim in `verified_transcript`; returns `502 AI_PROVIDER_ERROR` if still ungrounded.
+- **Persistence:**
+  - Updates `interview.extracted_evidence`, `interview.status = "analyzed"`, `ai_provider`, `ai_model`, `analyzed_at`.
+  - Replaces prior AI-generated `stage="evaluation_integrity", source_type="interview_transcript", interview_id=interview.id` findings and inserts verified `Finding` rows.
+  - Appends `AuditEvent(actor="system:ai", entity_type="interview", entity_id="<interview_id>", action="analyzed")`.
+- **Response (`200 OK`):** `InterviewDetailResponse`.
+
+### 6.7 `POST /api/evaluations/compare`
+
+Compares two candidates' evaluator feedback and rubric scores against their verified interview transcripts for the same role, flagging potential evaluation inconsistencies (unsupported judgments, subjective labels, inconsistent characterizations) with paired verbatim source excerpts.
+
+- **Request Body (`application/json`):**
+  ```json
+  {
+    "role_id": "UUID | null",
+    "primary_interview_id": "UUID",
+    "secondary_interview_id": "UUID",
+    "primary_evaluation_id": "UUID | null",
+    "secondary_evaluation_id": "UUID | null"
+  }
+  ```
+- **Validation & Guardrails:**
+  - `primary_interview_id` and `secondary_interview_id` must differ (`400 VALIDATION_ERROR`).
+  - Both interviews must exist (`404 NOT_FOUND`), share the same `role_id` (and match `payload.role_id` if provided, else `400 VALIDATION_ERROR`), have non-empty `verified_transcript` (`400 VALIDATION_ERROR`), and have an associated `Evaluation` (`400 VALIDATION_ERROR` / `404 NOT_FOUND`).
+  - Returns `503 CONFIGURATION_ERROR` if `GROQ_API_KEY` is missing/placeholder.
+  - Prompts explicitly require flagging **potential evaluation inconsistencies** for human review—never asserting proof of discrimination or inferring protected attributes.
+  - Deterministic span verification verifies all 4 paired excerpts on every finding against `primary_evaluation.comments`, `secondary_evaluation.comments`, `primary_interview.verified_transcript`, and `secondary_interview.verified_transcript`. Single bounded retry, then `502 AI_PROVIDER_ERROR`.
+- **Persistence:**
+  - Creates an `EvaluationComparison` record and verified `Finding` rows (`stage="evaluation_integrity"`, `source_type="paired_evaluation_comparison"`, `source_record_id=str(comparison.id)`, `comparison_id=comparison.id`, `paired_evidence=[4 PairedEvidenceReference items]`).
+  - Appends `AuditEvent(actor="system:ai", entity_type="evaluation_comparison", entity_id="<comparison_id>", action="compared")`.
+- **Response (`201 Created`):** `EvaluationComparisonResponse`.
+
+### 6.8 Stage 2 Nested Schema Reference (`snake_case`)
+
+- **`CandidateSummary`**: `{ id, role_id, candidate_code, display_name, qualifications_summary, is_demo, created_at }`
+- **`InterviewQuestion`**: `{ question_index: int, competency_key: string, competency_name: string, prompt: string }`
+- **`TranscriptTurn`**: `{ speaker: string, question_index: int | null, competency_key: string | null, text: string, char_start: int, char_end: int }`
+- **`InterviewEvidenceItem`**: `{ question_index: int, competency_key: string, competency_name: string, summary: string, strength_or_gap: "strength" | "adequate" | "gap" | "unclear", excerpt: string, char_start: int, char_end: int }`
+- **`RubricScoreEntry`**: `{ competency_key: string, competency_name: string, score: int (1..4), notes: string | null }`
+- **`EvaluationResponse`**: `{ id, role_id, interview_id, evaluator_name, rubric_version, scores: RubricScoreEntry[], comments: string, submitted_at: string | null, created_at: string }`
+- **`PairedEvidenceReference`**: `{ label: string, candidate_id: UUID, candidate_name: string, interview_id: UUID, evaluation_id: UUID | null, source_type: "evaluator_comment" | "interview_transcript", source_record_id: string, competency_key: string | null, excerpt: string, char_start: int, char_end: int }`
+- **`InterviewDetailResponse`**: `{ id, organization_id, role_id, role_title, rubric_version, status: "scheduled" | "transcribed" | "analyzed", audio_url: string | null, transcription_mode: string, candidate: CandidateSummary, question_set: InterviewQuestion[], reference_transcript: string, verified_transcript: string | null, transcript_turns: TranscriptTurn[], extracted_evidence: InterviewEvidenceItem[], evaluations: EvaluationResponse[], findings: FindingResponse[], ai_provider: string | null, ai_model: string | null, transcribed_at: string | null, analyzed_at: string | null, created_at: string, updated_at: string }`
+- **`InterviewListResponse`**: `{ items: InterviewDetailResponse[], total: int, comparisons: EvaluationComparisonResponse[] }`
+- **`EvaluationComparisonResponse`**: `{ id, organization_id, role_id, primary_interview_id, secondary_interview_id, primary_evaluation_id, secondary_evaluation_id, primary_candidate_name: string, secondary_candidate_name: string, rubric_version: int, summary: string, aligned_competencies: string[], discrepancy_count: int, ai_provider: string, ai_model: string, findings: FindingResponse[], created_at: string }`
+
+---
+
+## 7. Planned Route Surface (Reserved / Upcoming — Prompts 4–5)
+
+The routes below are **reserved** in accordance with `AGENT.md` Section 5. They are **not** implemented yet and will be specified with full schemas in Prompts 4–5.
 
 ### Stage 3 — Decision Transparency (Prompt 4)
 - `POST /api/decision-records` — Compile role/rubric version, transcript evidence, human scores, interviewer comments, findings, and evidence-grounded rationale draft.
@@ -312,11 +542,11 @@ The routes below are **reserved** in accordance with `AGENT.md` Section 5. They 
 
 ---
 
-## 7. Environment Variable Contract
+## 8. Environment Variable Contract
 
 Secrets must remain server-side only and must never be committed to Git. `.env.example` files contain placeholders only.
 
-### 7.1 Backend (`backend/.env.example`)
+### 8.1 Backend (`backend/.env.example`)
 
 | Variable | Required | Default / Placeholder | Purpose |
 |---|---|---|---|
@@ -337,7 +567,7 @@ Secrets must remain server-side only and must never be committed to Git. `.env.e
 
 > **AI Stack Constraint:** Use **only** the official `groq` Python SDK and Groq configuration variables above. **Do NOT add Gemini packages or Gemini environment variables** (such as `google-genai`, `google-generativeai`, or `GEMINI_API_KEY`).
 
-### 7.2 Frontend (`frontend/.env.example`)
+### 8.2 Frontend (`frontend/.env.example`)
 
 | Variable | Required | Default / Placeholder | Purpose |
 |---|---|---|---|

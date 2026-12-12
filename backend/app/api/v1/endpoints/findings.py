@@ -24,6 +24,8 @@ router = APIRouter(prefix="/findings", tags=["findings"])
 )
 def list_findings_endpoint(
     role_id: uuid.UUID | None = Query(default=None),
+    interview_id: uuid.UUID | None = Query(default=None),
+    comparison_id: uuid.UUID | None = Query(default=None),
     stage: str | None = Query(default=None),
     review_status: str | None = Query(default=None),
     severity: str | None = Query(default=None),
@@ -33,6 +35,8 @@ def list_findings_endpoint(
     return list_findings(
         db,
         role_id=role_id,
+        interview_id=interview_id,
+        comparison_id=comparison_id,
         stage=stage,
         review_status=review_status,
         severity=severity,

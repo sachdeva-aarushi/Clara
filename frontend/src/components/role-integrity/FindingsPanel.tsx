@@ -30,6 +30,10 @@ const CATEGORY_LABELS: Record<FindingCategory, string> = {
   duplicated: "Duplicated Criterion",
   inflated: "Inflated Requirement",
   weakly_justified: "Weakly Justified",
+  unsupported_judgment: "Unsupported Judgment",
+  subjective_label: "Subjective Label",
+  inconsistent_characterization: "Inconsistent Characterization",
+  missing_evidence: "Missing Evidence",
 };
 
 const REVIEW_VARIANTS: Record<FindingResponse["review_status"], StatusVariant> = {
