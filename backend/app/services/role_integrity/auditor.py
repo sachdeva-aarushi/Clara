@@ -24,10 +24,14 @@ from app.schemas.role_integrity import (
     RoleApproveRequest,
     RoleAuditLLMOutput,
     RoleDetailResponse,
+    RoleDraftSaveRequest,
     RoleExtractionData,
     RoleListResponse,
+    RoleManagementItem,
     RoleRubric,
     RoleSummary,
+    RoleWorkspaceResponse,
+    RoleWorkspaceSummary,
 )
 from app.seed.run import (
     DEMO_ORGANIZATION_INDUSTRY,
@@ -502,3 +506,316 @@ def review_finding(
     session.commit()
     session.refresh(finding)
     return _serialize_finding(finding)
+
+
+def get_role_workspace(session: Session) -> RoleWorkspaceResponse:
+    """Return JD management table, summary KPIs, findings breakdown, and priority queue."""
+    from app.models.interview import Interview
+
+    organization = session.scalar(
+        select(Organization).where(Organization.slug == DEMO_ORGANIZATION_SLUG)
+    )
+    if organization is None:
+        return RoleWorkspaceResponse(
+            summary=RoleWorkspaceSummary(
+                total_job_descriptions=0,
+                published_roles=0,
+                draft_roles=0,
+                roles_requiring_review=0,
+                high_priority_audits=0,
+                findings_by_severity={"high": 0, "medium": 0, "low": 0},
+                findings_by_category={},
+            ),
+            roles=[],
+            priority_queue=[],
+        )
+
+    roles = list(
+        session.scalars(
+            select(Role)
+            .options(selectinload(Role.findings), selectinload(Role.interviews))
+            .where(Role.organization_id == organization.id)
+            .order_by(Role.updated_at.desc())
+        ).all()
+    )
+
+    now = _utc_now()
+    management_items: list[RoleManagementItem] = []
+    sev_counts: dict[str, int] = {"high": 0, "medium": 0, "low": 0}
+    cat_counts: dict[str, int] = {}
+
+    published_count = 0
+    draft_count = 0
+    needs_review_count = 0
+    high_priority_count = 0
+
+    for role in roles:
+        findings = [f for f in (role.findings or []) if f.stage == "role_integrity"]
+        open_findings = [f for f in findings if f.review_status == "open"]
+        high_open = [f for f in open_findings if f.severity == "high"]
+        med_open = [f for f in open_findings if f.severity == "medium"]
+        active_interviews: list[Interview] = list(role.interviews or [])
+
+        for f in findings:
+            sev_counts[f.severity] = sev_counts.get(f.severity, 0) + 1
+            cat_counts[f.category] = cat_counts.get(f.category, 0) + 1
+
+        if role.status == "approved":
+            if active_interviews:
+                mgmt_status = "Published"
+                published_count += 1
+            else:
+                mgmt_status = "Approved"
+                published_count += 1
+        elif open_findings:
+            mgmt_status = "Needs Review"
+            needs_review_count += 1
+        else:
+            mgmt_status = "Draft"
+            draft_count += 1
+
+        if high_open:
+            integrity_status = "High Risk"
+        elif open_findings:
+            integrity_status = "Needs Review"
+        else:
+            integrity_status = "Clean"
+
+        reasons: list[str] = []
+        score = 0
+        if high_open:
+            score += len(high_open) * 25
+            reasons.append(f"{len(high_open)} high-severity open finding(s)")
+        if med_open:
+            score += len(med_open) * 10
+            reasons.append(f"{len(med_open)} medium-severity open finding(s)")
+        if open_findings:
+            score += len(open_findings) * 12
+            if not high_open and not med_open:
+                reasons.append(f"{len(open_findings)} unresolved finding(s)")
+        if role.status != "approved":
+            score += 15
+            reasons.append("Rubric and revised JD pending human approval")
+        if active_interviews:
+            score += 10
+            reasons.append(f"Active recruitment ({len(active_interviews)} candidate interview(s))")
+
+        updated_at = role.updated_at
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        age_days = max(0, (now - updated_at).days)
+        if age_days >= 7 and (open_findings or role.status != "approved"):
+            score += 10
+            reasons.append(f"Last audited {age_days} days ago")
+        elif not reasons:
+            reasons.append("No unresolved findings; rubric approved")
+
+        if score >= 35 or high_open:
+            priority = "High"
+            high_priority_count += 1
+        elif score >= 15 or open_findings:
+            priority = "Medium"
+        else:
+            priority = "Standard"
+
+        hiring_manager = (
+            role.approved_by
+            if role.approved_by and role.approved_by != "system:seed"
+            else f"{role.role_family} Hiring Lead"
+        )
+
+        management_items.append(
+            RoleManagementItem(
+                role_id=role.id,
+                title=role.title,
+                department=role.role_family,
+                job_family=role.role_family,
+                seniority=role.seniority,
+                hiring_manager=hiring_manager,
+                status=mgmt_status,
+                raw_status=role.status,  # type: ignore[arg-type]
+                last_audited_at=updated_at,
+                integrity_status=integrity_status,
+                priority=priority,
+                priority_score=score,
+                priority_reasons=reasons,
+                finding_count=len(findings),
+                open_finding_count=len(open_findings),
+                high_severity_count=len(high_open),
+                rubric_version=role.rubric_version,
+            )
+        )
+
+    priority_queue = sorted(
+        management_items,
+        key=lambda item: (-item.priority_score, -item.open_finding_count, item.title),
+    )
+
+    return RoleWorkspaceResponse(
+        summary=RoleWorkspaceSummary(
+            total_job_descriptions=len(roles),
+            published_roles=published_count,
+            draft_roles=draft_count,
+            roles_requiring_review=needs_review_count,
+            high_priority_audits=high_priority_count,
+            findings_by_severity=sev_counts,
+            findings_by_category=cat_counts,
+        ),
+        roles=management_items,
+        priority_queue=priority_queue,
+    )
+
+
+def save_role_draft(
+    session: Session,
+    *,
+    role_id: uuid.UUID,
+    payload: RoleDraftSaveRequest,
+) -> RoleDetailResponse:
+    """Save manual edits to revised_description as a draft and append an AuditEvent."""
+    role = session.scalar(
+        select(Role).options(selectinload(Role.findings)).where(Role.id == role_id)
+    )
+    if role is None:
+        raise NotFoundError("Role not found.", details={"role_id": str(role_id)})
+
+    new_revised = normalize_source_text(payload.revised_description)
+    if len(new_revised) < 30:
+        raise ValidationError("Revised description must be at least 30 characters.")
+
+    role.revised_description = new_revised
+    role.approval_notes = payload.notes
+    if role.status == "approved":
+        role.status = "draft_audited"
+        role.rubric_version += 1
+
+    session.add(
+        AuditEvent(
+            organization_id=role.organization_id,
+            actor=f"reviewer:{payload.saved_by}",
+            entity_type="role",
+            entity_id=str(role.id),
+            action="draft_saved",
+            details={
+                "rubric_version": role.rubric_version,
+                "notes": payload.notes,
+            },
+        )
+    )
+    session.commit()
+
+    refreshed = session.scalar(
+        select(Role).options(selectinload(Role.findings)).where(Role.id == role.id)
+    )
+    assert refreshed is not None
+    return _serialize_role_detail(session, refreshed)
+
+
+def regenerate_role_audit(
+    session: Session,
+    *,
+    ai_provider: AIProvider,
+    settings: Settings,
+    role_id: uuid.UUID,
+) -> RoleDetailResponse:
+    """Re-run Groq audit on original_description, increment rubric_version, and update verified findings."""
+    role = session.scalar(
+        select(Role).options(selectinload(Role.findings)).where(Role.id == role_id)
+    )
+    if role is None:
+        raise NotFoundError("Role not found.", details={"role_id": str(role_id)})
+
+    clean_jd = normalize_source_text(role.original_description)
+    user_prompt = build_role_audit_user_prompt(
+        title=role.title,
+        role_family=role.role_family,
+        seniority=role.seniority,
+        job_description=clean_jd,
+    )
+    llm_output = ai_provider.generate_structured(
+        ROLE_AUDIT_SYSTEM_PROMPT,
+        user_prompt,
+        RoleAuditLLMOutput,
+        temperature=0.1,
+    )
+    try:
+        verified = verify_llm_output_spans(clean_jd, llm_output)
+    except AIProviderError as first_err:
+        details = first_err.details if isinstance(first_err.details, dict) else {}
+        unmatched = details.get("unmatched_excerpt")
+        if not unmatched:
+            raise
+        retry_prompt = (
+            f"{user_prompt}\n\n"
+            "CORRECTION REQUIRED: Your previous response used an excerpt that does not appear "
+            f"verbatim in the job description: {unmatched!r}. "
+            "Every excerpt MUST be copied character-for-character from the job description."
+        )
+        retry_output = ai_provider.generate_structured(
+            ROLE_AUDIT_SYSTEM_PROMPT,
+            retry_prompt,
+            RoleAuditLLMOutput,
+            temperature=0.0,
+        )
+        verified = verify_llm_output_spans(clean_jd, retry_output)
+
+    role.rubric_version += 1
+    role.status = "draft_audited"
+    role.revised_description = verified.revised_description
+    role.extracted_data = verified.extracted_data.model_dump()
+    role.competencies = [item.model_dump() for item in verified.competencies]
+    updated_rubric = verified.rubric.model_dump()
+    updated_rubric["version"] = role.rubric_version
+    role.rubric = updated_rubric
+    role.ai_provider = ai_provider.provider_name
+    role.ai_model = ai_provider.model_name
+
+    # Replace open Stage 1 findings with newly verified findings while preserving resolved history
+    for existing in list(role.findings):
+        if existing.stage == "role_integrity" and existing.review_status == "open":
+            session.delete(existing)
+    session.flush()
+
+    for finding_input in verified.findings:
+        session.add(
+            Finding(
+                organization_id=role.organization_id,
+                role_id=role.id,
+                stage="role_integrity",
+                category=finding_input.category,
+                severity=finding_input.severity,
+                source_type="job_description",
+                source_record_id=str(role.id),
+                excerpt=finding_input.excerpt,
+                char_start=finding_input.char_start,
+                char_end=finding_input.char_end,
+                rationale=finding_input.rationale,
+                suggested_revision=finding_input.suggested_revision,
+                review_status="open",
+            )
+        )
+
+    session.add(
+        AuditEvent(
+            organization_id=role.organization_id,
+            actor="system:role_integrity_auditor",
+            entity_type="role",
+            entity_id=str(role.id),
+            action="regenerated",
+            details={
+                "title": role.title,
+                "rubric_version": role.rubric_version,
+                "finding_count": len(verified.findings),
+                "ai_provider": ai_provider.provider_name,
+                "ai_model": ai_provider.model_name,
+                "demo_mode": settings.demo_mode,
+            },
+        )
+    )
+    session.commit()
+
+    refreshed = session.scalar(
+        select(Role).options(selectinload(Role.findings)).where(Role.id == role.id)
+    )
+    assert refreshed is not None
+    return _serialize_role_detail(session, refreshed)

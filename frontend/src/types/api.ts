@@ -270,6 +270,57 @@ export interface RoleDetailResponse extends RoleSummary {
   audit_events: AuditEventResponse[];
 }
 
+export type RoleManagementStatus =
+  | "Draft"
+  | "Published"
+  | "Approved"
+  | "Needs Review";
+
+export type RoleIntegrityStatus = "Clean" | "Needs Review" | "High Risk";
+export type RolePriorityLevel = "High" | "Medium" | "Standard";
+
+export interface RoleDraftSaveRequest {
+  revised_description: string;
+  saved_by: string;
+  notes?: string | null;
+}
+
+export interface RoleManagementItem {
+  role_id: string;
+  title: string;
+  department: string;
+  job_family: string;
+  seniority: string;
+  hiring_manager: string;
+  status: RoleManagementStatus;
+  raw_status: RoleStatus;
+  last_audited_at: string;
+  integrity_status: RoleIntegrityStatus;
+  priority: RolePriorityLevel;
+  priority_score: number;
+  priority_reasons: string[];
+  finding_count: number;
+  open_finding_count: number;
+  high_severity_count: number;
+  rubric_version: number;
+}
+
+export interface RoleWorkspaceSummary {
+  total_job_descriptions: number;
+  published_roles: number;
+  draft_roles: number;
+  roles_requiring_review: number;
+  high_priority_audits: number;
+  findings_by_severity: Record<string, number>;
+  findings_by_category: Record<string, number>;
+}
+
+export interface RoleWorkspaceResponse {
+  summary: RoleWorkspaceSummary;
+  roles: RoleManagementItem[];
+  priority_queue: RoleManagementItem[];
+}
+
 export interface RoleAuditRequest {
   title: string;
   role_family: string;

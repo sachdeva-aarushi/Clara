@@ -549,3 +549,63 @@ def test_approve_role_and_review_finding_persist_versions_and_audit_events(
         missing_resp = test_client.get(f"/api/roles/{uuid.uuid4()}")
         assert missing_resp.status_code == 404
         assert missing_resp.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_role_workspace_prioritization_draft_and_regenerate(
+    make_test_app: Callable[..., FastAPI],
+) -> None:
+    for test_client in _make_role_client(
+        make_test_app, FakeAIProvider(outputs=[_build_valid_llm_output(), _build_valid_llm_output()])
+    ):
+        empty_ws = test_client.get("/api/roles/workspace")
+        assert empty_ws.status_code == 200
+        assert empty_ws.json()["summary"]["total_job_descriptions"] == 0
+
+        create_resp = test_client.post(
+            "/api/roles/audit",
+            json={
+                "title": "Senior Backend Engineer",
+                "role_family": "Engineering",
+                "seniority": "Senior (L5)",
+                "job_description": SAMPLE_JD,
+            },
+        )
+        assert create_resp.status_code == 201
+        role_id = create_resp.json()["id"]
+
+        ws_resp = test_client.get("/api/roles/workspace")
+        assert ws_resp.status_code == 200
+        ws = ws_resp.json()
+        assert ws["summary"]["total_job_descriptions"] == 1
+        assert ws["summary"]["roles_requiring_review"] == 1
+        assert ws["summary"]["high_priority_audits"] == 1
+        assert len(ws["priority_queue"]) == 1
+        assert ws["priority_queue"][0]["priority"] == "High"
+        assert len(ws["priority_queue"][0]["priority_reasons"]) >= 1
+
+        draft_text = create_resp.json()["revised_description"] + "\n- Added manual clarity edit."
+        draft_resp = test_client.post(
+            f"/api/roles/{role_id}/draft",
+            json={
+                "revised_description": draft_text,
+                "saved_by": "Priya Nair",
+                "notes": "Saved work-in-progress edits.",
+            },
+        )
+        assert draft_resp.status_code == 200
+        assert draft_resp.json()["revised_description"] == draft_text
+        assert [ev["action"] for ev in draft_resp.json()["audit_events"]] == [
+            "audited",
+            "draft_saved",
+        ]
+
+        regen_resp = test_client.post(f"/api/roles/{role_id}/regenerate")
+        assert regen_resp.status_code == 200
+        regen = regen_resp.json()
+        assert regen["rubric_version"] == 2
+        assert regen["rubric"]["version"] == 2
+        assert [ev["action"] for ev in regen["audit_events"]] == [
+            "audited",
+            "draft_saved",
+            "regenerated",
+        ]

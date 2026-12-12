@@ -4,23 +4,23 @@ import { frontendEnv } from "@/lib/env";
 
 export function TopBar() {
   return (
-    <header className="no-print border-b border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2.5 sm:px-6 lg:px-8 print:hidden">
+    <header className="no-print border-b border-[#E7E7E7] bg-[#FFFFFF] px-4 py-3 sm:px-6 lg:px-8 print:hidden">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-medium text-[#526987]">Workspace</span>
-          <span aria-hidden="true" className="text-[#CBD5E1]">
+          <span className="font-medium text-[#7A7A7A]">Workspace</span>
+          <span aria-hidden="true" className="text-[#E7E7E7]">
             /
           </span>
-          <span className="font-semibold text-[#0F172A]">
+          <span className="font-semibold text-[#141414]">
             {frontendEnv.tenantName}
           </span>
-          <StatusBadge variant="navy" label="Enterprise Tenant" />
+          <StatusBadge variant="black" label="Enterprise Tenant" />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {frontendEnv.demoMode ? (
             <StatusBadge
-              variant="teal"
+              variant="orange"
               showDot
               label={
                 <span className="inline-flex items-center gap-1">
@@ -30,7 +30,7 @@ export function TopBar() {
               }
             />
           ) : null}
-          <span className="text-xs text-[#526987]">
+          <span className="text-xs text-[#7A7A7A]">
             Evidence-grounded review
           </span>
         </div>

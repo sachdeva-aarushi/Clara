@@ -59,26 +59,26 @@ export function SidebarNav() {
   return (
     <aside
       aria-label="Workspace navigation"
-      className="no-print w-full shrink-0 border-b border-[#CBD5E1] bg-[#FFFFFF] lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0 print:hidden"
+      className="no-print w-full shrink-0 border-b border-[#E7E7E7] bg-[#FFFFFF] lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0 print:hidden"
     >
-      <div className="flex items-center gap-3 border-b border-[#CBD5E1] px-5 py-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#183B63] bg-[#183B63] text-white">
+      <div className="flex items-center gap-3 border-b border-[#E7E7E7] px-5 py-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#141414] text-white shadow-[0_6px_16px_-4px_rgba(20,20,20,0.25)]">
           <ShieldCheckIcon className="h-5 w-5" />
         </div>
         <div className="min-w-0">
           <Link
             href="/"
-            className="block font-serif text-lg leading-tight font-normal tracking-tight text-[#152F4D]"
+            className="block text-lg leading-tight font-semibold tracking-tight text-[#141414]"
           >
             Clara
           </Link>
-          <p className="truncate text-xs text-[#526987]">
+          <p className="truncate text-xs text-[#7A7A7A]">
             Hiring Integrity Workspace
           </p>
         </div>
       </div>
 
-      <nav className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:overflow-x-visible lg:px-3 lg:py-4">
+      <nav className="flex gap-1.5 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:overflow-x-visible lg:px-3.5 lg:py-5">
         {NAV_ITEMS.map((item) => {
           const active = isRouteActive(pathname, item.href);
           const Icon = item.icon;
@@ -87,15 +87,15 @@ export function SidebarNav() {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+              className={`flex shrink-0 items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
                 active
-                  ? "bg-[#183B63] text-white shadow-xs hover:bg-[#152F4D]"
-                  : "text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#183B63]"
+                  ? "bg-[#141414] text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.32)]"
+                  : "text-[#141414] hover:bg-[#F6F6F6]"
               }`}
             >
               <Icon
                 className={`h-4 w-4 shrink-0 ${
-                  active ? "text-white" : "text-[#526987]"
+                  active ? "text-[#EF6131]" : "text-[#7A7A7A]"
                 }`}
               />
               <span className="whitespace-nowrap">{item.label}</span>
@@ -104,11 +104,11 @@ export function SidebarNav() {
         })}
       </nav>
 
-      <div className="hidden border-t border-[#CBD5E1] bg-[#F8FAFC] px-5 py-3.5 lg:block">
-        <p className="text-[11px] font-semibold tracking-wide text-[#526987] uppercase">
+      <div className="hidden border-t border-[#E7E7E7] bg-[#F6F6F6] px-5 py-4 lg:block">
+        <p className="text-[11px] font-semibold tracking-wide text-[#7A7A7A] uppercase">
           Assurance Boundary
         </p>
-        <p className="mt-1 text-xs leading-5 text-[#526987]">
+        <p className="mt-1 text-xs leading-5 text-[#7A7A7A]">
           Review layer for human-approved hiring decisions. No automated
           candidate ranking or selection.
         </p>

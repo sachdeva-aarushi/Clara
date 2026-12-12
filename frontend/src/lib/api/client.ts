@@ -25,7 +25,9 @@ import type {
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
+  RoleDraftSaveRequest,
   RoleListResponse,
+  RoleWorkspaceResponse,
   TranscriptUpdateRequest,
   WorkforceAnalyticsRequest,
   WorkforceExplainResponse,
@@ -249,6 +251,40 @@ export async function approveRole(
     {
       method: "POST",
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function getRoleWorkspace(
+  signal?: AbortSignal
+): Promise<RoleWorkspaceResponse> {
+  return apiRequest<RoleWorkspaceResponse>("/api/roles/workspace", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function saveRoleDraft(
+  roleId: string,
+  payload: RoleDraftSaveRequest
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(
+    `/api/roles/${encodeURIComponent(roleId)}/draft`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function regenerateRoleAudit(
+  roleId: string
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(
+    `/api/roles/${encodeURIComponent(roleId)}/regenerate`,
+    {
+      method: "POST",
     }
   );
 }

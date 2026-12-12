@@ -1,181 +1,138 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   EmptyState,
   ErrorBanner,
   LoadingState,
-  StatusBadge,
 } from "@/components/shared";
-import { FileCheckIcon, PlusIcon } from "@/components/shared/icons";
+import { PlusIcon } from "@/components/shared/icons";
 import {
   ApiClientError,
   approveRole,
   auditRole,
   getRole,
-  listRoles,
+  getRoleWorkspace,
+  regenerateRoleAudit,
   reviewFinding,
+  saveRoleDraft,
 } from "@/lib/api/client";
 import type {
   FindingReviewRequest,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
-  RoleSummary,
+  RoleDraftSaveRequest,
+  RoleWorkspaceResponse,
 } from "@/types/api";
-import { ExtractionAndRubricPanel } from "./ExtractionAndRubricPanel";
-import { FindingsPanel } from "./FindingsPanel";
-import { RoleApprovalPanel } from "./RoleApprovalPanel";
-import { RoleComparisonPanel } from "./RoleComparisonPanel";
+import { RoleImprovementStudio } from "./RoleImprovementStudio";
 import { RoleIntakeForm } from "./RoleIntakeForm";
+import { RoleManagementSection } from "./RoleManagementSection";
+import { RoleOverviewCards } from "./RoleOverviewCards";
 
-interface ActiveRoleReviewViewProps {
-  role: RoleDetailResponse;
-  isApproving: boolean;
-  onApprove: (payload: RoleApproveRequest) => Promise<void>;
-  onReviewFinding: (
-    findingId: string,
-    payload: FindingReviewRequest
-  ) => Promise<void>;
+interface ErrorState {
+  code?: string;
+  message: string;
+  detail?: string | null;
 }
 
-function ActiveRoleReviewView({
-  role,
-  isApproving,
-  onApprove,
-  onReviewFinding,
-}: ActiveRoleReviewViewProps) {
-  const [editedRevisedDescription, setEditedRevisedDescription] = useState(
-    role.revised_description
-  );
-  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
-    role.findings[0]?.id ?? null
-  );
-
-  const highlightedFinding =
-    role.findings.find((item) => item.id === selectedFindingId) ?? null;
-
-  return (
-    <div className="space-y-6">
-      <div className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-serif text-xl font-normal text-[#0F172A]">
-              {role.title}
-            </h2>
-            <StatusBadge
-              variant={role.status === "approved" ? "ok" : "warning"}
-              label={role.status === "approved" ? "Approved" : "Draft Audited"}
-              showDot
-            />
-            <StatusBadge variant="navy" label={`Rubric v${role.rubric_version}`} />
-            <StatusBadge variant="teal" label="Synthetic demo data" showDot />
-          </div>
-          <p className="text-xs text-[#526987]">
-            {role.role_family} · {role.seniority} · Audited via{" "}
-            <code className="font-mono">
-              {role.ai_provider}/{role.ai_model}
-            </code>
-          </p>
-        </div>
-        <div className="text-right text-xs text-[#526987]">
-          <p>{role.finding_count} findings</p>
-          <p>{role.open_finding_count} open</p>
-        </div>
-      </div>
-
-      <RoleComparisonPanel
-        originalDescription={role.original_description}
-        revisedDescription={editedRevisedDescription}
-        onRevisedChange={setEditedRevisedDescription}
-        highlightedFinding={highlightedFinding}
-      />
-
-      <FindingsPanel
-        findings={role.findings}
-        selectedFindingId={selectedFindingId}
-        onSelectFinding={setSelectedFindingId}
-        onReviewFinding={onReviewFinding}
-      />
-
-      <ExtractionAndRubricPanel
-        extractedData={role.extracted_data}
-        competencies={role.competencies}
-        rubric={role.rubric}
-      />
-
-      <RoleApprovalPanel
-        roleStatus={role.status}
-        rubricVersion={role.rubric_version}
-        revisedDescription={editedRevisedDescription}
-        approvedBy={role.approved_by}
-        approvedAt={role.approved_at}
-        existingNotes={role.approval_notes}
-        auditEvents={role.audit_events}
-        isApproving={isApproving}
-        onApprove={async (payload) => {
-          await onApprove({
-            ...payload,
-            revised_description: editedRevisedDescription,
-            rubric: role.rubric,
-          });
-        }}
-      />
-    </div>
-  );
+function toErrorState(err: unknown, fallback: string): ErrorState {
+  if (err instanceof ApiClientError) {
+    return {
+      code: err.code,
+      message: err.message,
+      detail: typeof err.details === "string" ? err.details : null,
+    };
+  }
+  return {
+    code: "UNKNOWN_ERROR",
+    message: err instanceof Error ? err.message : fallback,
+  };
 }
 
 export function RoleIntegrityWorkspace() {
-  const [roles, setRoles] = useState<RoleSummary[]>([]);
-  const [activeRole, setActiveRole] = useState<RoleDetailResponse | null>(null);
-  const [mode, setMode] = useState<"intake" | "detail">("intake");
-  const [isLoadingList, setIsLoadingList] = useState(true);
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [isSubmittingAudit, setIsSubmittingAudit] = useState(false);
-  const [isApproving, setIsApproving] = useState(false);
-  const [listError, setListError] = useState<{
-    code?: string;
-    message: string;
-    detail?: string | null;
-  } | null>(null);
-  const [auditError, setAuditError] = useState<{
-    code?: string;
-    message: string;
-    detail?: string | null;
-  } | null>(null);
+  const [workspace, setWorkspace] = useState<RoleWorkspaceResponse | null>(null);
+  const [selectedRole, setSelectedRole] = useState<RoleDetailResponse | null>(
+    null
+  );
+  const [showNewAuditForm, setShowNewAuditForm] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("");
+
+  const [isLoadingWorkspace, setIsLoadingWorkspace] = useState<boolean>(true);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
+  const [isAuditing, setIsAuditing] = useState<boolean>(false);
+  const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
+  const [isRegenerating, setIsRegenerating] = useState<boolean>(false);
+  const [isApproving, setIsApproving] = useState<boolean>(false);
+  const [errorState, setErrorState] = useState<ErrorState | null>(null);
+
+  const loadRoleDetail = useCallback(async (roleId: string) => {
+    setIsLoadingDetail(true);
+    try {
+      const detail = await getRole(roleId);
+      setSelectedRole(detail);
+    } catch (err) {
+      setErrorState(toErrorState(err, "Unable to load selected role."));
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, []);
+
+  const refreshWorkspace = useCallback(
+    async (preferredRoleId?: string) => {
+      setIsLoadingWorkspace(true);
+      setErrorState(null);
+      try {
+        const ws = await getRoleWorkspace();
+        setWorkspace(ws);
+        const targetId =
+          preferredRoleId ??
+          ws.priority_queue[0]?.role_id ??
+          ws.roles[0]?.role_id ??
+          null;
+        if (targetId) {
+          await loadRoleDetail(targetId);
+        } else {
+          setSelectedRole(null);
+        }
+      } catch (err) {
+        setErrorState(
+          toErrorState(err, "Unable to load Role Integrity workspace.")
+        );
+      } finally {
+        setIsLoadingWorkspace(false);
+      }
+    },
+    [loadRoleDetail]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
 
-    listRoles(controller.signal)
-      .then((res) => {
-        if (!active) {
-          return;
+    getRoleWorkspace(controller.signal)
+      .then((ws) => {
+        if (!active) return;
+        setWorkspace(ws);
+        setErrorState(null);
+        const firstId =
+          ws.priority_queue[0]?.role_id ?? ws.roles[0]?.role_id ?? null;
+        if (firstId) {
+          return getRole(firstId, controller.signal).then((detail) => {
+            if (active) setSelectedRole(detail);
+          });
         }
-        setRoles(res.items);
-        setListError(null);
+        return undefined;
       })
       .catch((err) => {
-        if (!active || controller.signal.aborted) {
-          return;
-        }
-        if (err instanceof ApiClientError) {
-          setListError({
-            code: err.code,
-            message: err.message,
-          });
-        } else {
-          setListError({
-            code: "UNKNOWN_ERROR",
-            message: "Unable to load saved roles.",
-          });
-        }
+        if (!active || controller.signal.aborted) return;
+        setErrorState(
+          toErrorState(err, "Unable to load Role Integrity workspace.")
+        );
       })
       .finally(() => {
-        if (active) {
-          setIsLoadingList(false);
-        }
+        if (active) setIsLoadingWorkspace(false);
       });
 
     return () => {
@@ -184,96 +141,64 @@ export function RoleIntegrityWorkspace() {
     };
   }, []);
 
-  async function refreshRolesList() {
-    setIsLoadingList(true);
-    setListError(null);
+  async function handleAuditNewRole(payload: RoleAuditRequest) {
+    setIsAuditing(true);
+    setErrorState(null);
     try {
-      const res = await listRoles();
-      setRoles(res.items);
+      const created = await auditRole(payload);
+      setSelectedRole(created);
+      setShowNewAuditForm(false);
+      await refreshWorkspace(created.id);
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setListError({ code: err.code, message: err.message });
-      } else {
-        setListError({
-          code: "UNKNOWN_ERROR",
-          message: "Unable to refresh saved roles.",
-        });
-      }
+      setErrorState(toErrorState(err, "Role audit could not complete."));
     } finally {
-      setIsLoadingList(false);
+      setIsAuditing(false);
     }
   }
 
-  async function handleSelectRole(roleId: string) {
-    setAuditError(null);
-    setIsLoadingDetail(true);
-    setMode("detail");
+  async function handleSaveDraft(payload: RoleDraftSaveRequest) {
+    if (!selectedRole) return;
+    setIsSavingDraft(true);
+    setErrorState(null);
     try {
-      const detail = await getRole(roleId);
-      setActiveRole(detail);
+      const updated = await saveRoleDraft(selectedRole.id, payload);
+      setSelectedRole(updated);
+      const ws = await getRoleWorkspace();
+      setWorkspace(ws);
     } catch (err) {
-      setMode("intake");
-      if (err instanceof ApiClientError) {
-        setAuditError({ code: err.code, message: err.message });
-      } else {
-        setAuditError({
-          code: "UNKNOWN_ERROR",
-          message: "Unable to load selected role details.",
-        });
-      }
+      setErrorState(toErrorState(err, "Unable to save draft edits."));
     } finally {
-      setIsLoadingDetail(false);
+      setIsSavingDraft(false);
     }
   }
 
-  async function handleRunAudit(payload: RoleAuditRequest) {
-    setAuditError(null);
-    setIsSubmittingAudit(true);
+  async function handleRegenerate() {
+    if (!selectedRole) return;
+    setIsRegenerating(true);
+    setErrorState(null);
     try {
-      const detail = await auditRole(payload);
-      setActiveRole(detail);
-      setMode("detail");
-      const summaryRes = await listRoles();
-      setRoles(summaryRes.items);
+      const regenerated = await regenerateRoleAudit(selectedRole.id);
+      setSelectedRole(regenerated);
+      const ws = await getRoleWorkspace();
+      setWorkspace(ws);
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setAuditError({
-          code: err.code,
-          message: err.message,
-          detail:
-            typeof err.details === "string"
-              ? err.details
-              : Array.isArray(err.details)
-              ? err.details
-                  .map((d) =>
-                    typeof d === "object" && d !== null && "message" in d
-                      ? String(d.message)
-                      : JSON.stringify(d)
-                  )
-                  .join(" ")
-              : null,
-        });
-      } else {
-        setAuditError({
-          code: "UNKNOWN_ERROR",
-          message: "Unexpected error while auditing job description.",
-        });
-      }
+      setErrorState(toErrorState(err, "Unable to regenerate role audit."));
     } finally {
-      setIsSubmittingAudit(false);
+      setIsRegenerating(false);
     }
   }
 
-  async function handleApproveRole(payload: RoleApproveRequest) {
-    if (!activeRole) {
-      return;
-    }
+  async function handleApprove(payload: RoleApproveRequest) {
+    if (!selectedRole) return;
     setIsApproving(true);
+    setErrorState(null);
     try {
-      const updated = await approveRole(activeRole.id, payload);
-      setActiveRole(updated);
-      const summaryRes = await listRoles();
-      setRoles(summaryRes.items);
+      const approved = await approveRole(selectedRole.id, payload);
+      setSelectedRole(approved);
+      const ws = await getRoleWorkspace();
+      setWorkspace(ws);
+    } catch (err) {
+      setErrorState(toErrorState(err, "Unable to approve role rubric."));
     } finally {
       setIsApproving(false);
     }
@@ -283,125 +208,101 @@ export function RoleIntegrityWorkspace() {
     findingId: string,
     payload: FindingReviewRequest
   ) {
-    if (!activeRole) {
-      return;
+    if (!selectedRole) return;
+    setErrorState(null);
+    try {
+      await reviewFinding(findingId, payload);
+      await loadRoleDetail(selectedRole.id);
+      const ws = await getRoleWorkspace();
+      setWorkspace(ws);
+    } catch (err) {
+      setErrorState(toErrorState(err, "Unable to update finding disposition."));
     }
-    await reviewFinding(findingId, payload);
-    const refreshed = await getRole(activeRole.id);
-    setActiveRole(refreshed);
-    const summaryRes = await listRoles();
-    setRoles(summaryRes.items);
   }
 
   return (
     <div className="space-y-6">
-      <section
-        aria-label="Saved Roles"
-        className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] p-4 shadow-xs space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#526987]">
-              Persisted Roles ({roles.length})
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setAuditError(null);
-              setMode("intake");
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-              mode === "intake"
-                ? "border-[#183B63] bg-[#183B63] text-white"
-                : "border-[#CBD5E1] bg-[#F8FAFC] text-[#183B63] hover:border-[#183B63]"
-            }`}
-          >
-            <PlusIcon className="h-3.5 w-3.5" />
-            <span>New Role Audit</span>
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-[#7A7A7A]">
+          Monochrome document intelligence workspace · Original descriptions and
+          version history preserved
+        </p>
+        <button
+          type="button"
+          onClick={() => setShowNewAuditForm((prev) => !prev)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131]"
+        >
+          <PlusIcon className="h-3.5 w-3.5" />
+          <span>{showNewAuditForm ? "Close New JD Form" : "Audit New JD"}</span>
+        </button>
+      </div>
 
-        {isLoadingList ? (
-          <p className="text-xs text-[#526987]">Loading saved roles...</p>
-        ) : listError ? (
-          <ErrorBanner
-            title="Unable to load saved roles"
-            code={listError.code}
-            message={listError.message}
-            onRetry={() => void refreshRolesList()}
+      {errorState ? (
+        <ErrorBanner
+          title="Role Integrity Action Error"
+          code={errorState.code}
+          message={errorState.message}
+          detail={errorState.detail}
+          onRetry={() => void refreshWorkspace(selectedRole?.id)}
+        />
+      ) : null}
+
+      {showNewAuditForm ? (
+        <div className="rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-6 shadow-[0_14px_34px_-12px_rgba(20,20,20,0.10)]">
+          <RoleIntakeForm
+            isSubmitting={isAuditing}
+            error={errorState}
+            onSubmit={handleAuditNewRole}
+            onClearError={() => setErrorState(null)}
           />
-        ) : roles.length === 0 ? (
-          <p className="text-xs text-[#526987]">
-            No audited roles persisted yet. Submit a job description below to
-            create the first Role Integrity record.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {roles.map((role) => {
-              const isSelected =
-                mode === "detail" && activeRole?.id === role.id;
-              return (
-                <button
-                  key={role.id}
-                  type="button"
-                  onClick={() => void handleSelectRole(role.id)}
-                  className={`flex items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
-                    isSelected
-                      ? "border-[#183B63] bg-[#183B63] text-white"
-                      : "border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] hover:border-[#183B63]"
-                  }`}
-                >
-                  <span className="font-medium">{role.title}</span>
-                  <span
-                    className={
-                      isSelected ? "text-[#CBD5E1]" : "text-[#526987]"
-                    }
-                  >
-                    v{role.rubric_version} · {role.status === "approved" ? "Approved" : "Draft"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
+        </div>
+      ) : null}
 
-      {mode === "intake" ? (
-        <RoleIntakeForm
-          isSubmitting={isSubmittingAudit}
-          error={auditError}
-          onSubmit={handleRunAudit}
-          onClearError={() => setAuditError(null)}
-        />
-      ) : isLoadingDetail ? (
-        <LoadingState
-          label="Loading audited role record"
-          description="Fetching extracted requirements, source-verified findings, and rubric version."
-        />
-      ) : activeRole ? (
-        <ActiveRoleReviewView
-          key={`${activeRole.id}:${activeRole.rubric_version}:${activeRole.status}`}
-          role={activeRole}
+      {isLoadingWorkspace && !workspace ? (
+        <LoadingState label="Loading Role Integrity workspace..." />
+      ) : null}
+
+      {workspace ? (
+        <>
+          <RoleOverviewCards
+            summary={workspace.summary}
+            onFilterStatus={setStatusFilter}
+          />
+
+          <RoleManagementSection
+            roles={workspace.roles}
+            priorityQueue={workspace.priority_queue}
+            selectedRoleId={selectedRole?.id ?? null}
+            searchQuery={searchQuery}
+            statusFilter={statusFilter}
+            onSearchChange={setSearchQuery}
+            onStatusFilterChange={setStatusFilter}
+            onSelectRole={(roleId) => void loadRoleDetail(roleId)}
+          />
+        </>
+      ) : null}
+
+      {isLoadingDetail ? (
+        <LoadingState label="Loading job description studio..." />
+      ) : selectedRole ? (
+        <RoleImprovementStudio
+          key={`${selectedRole.id}-${selectedRole.rubric_version}-${selectedRole.updated_at}`}
+          role={selectedRole}
+          isSavingDraft={isSavingDraft}
+          isRegenerating={isRegenerating}
           isApproving={isApproving}
-          onApprove={handleApproveRole}
+          onSaveDraft={handleSaveDraft}
+          onRegenerate={handleRegenerate}
+          onApprove={handleApprove}
           onReviewFinding={handleReviewFinding}
         />
-      ) : (
+      ) : !isLoadingWorkspace ? (
         <EmptyState
-          icon={<FileCheckIcon className="h-5 w-5" />}
-          badgeLabel="Stage 1"
-          title="Select a saved role or run a new audit"
-          description="Choose a persisted role above or start a new job description audit."
-          actions={[
-            {
-              label: "Start New Audit",
-              href: "/role-integrity",
-              variant: "primary",
-            },
-          ]}
+          title="No job descriptions audited yet"
+          description="Click Audit New JD above to paste or upload a .txt job description for Stage 1 criteria extraction and rubric generation."
+          actions={[]}
         />
-      )}
+      ) : null}
     </div>
   );
 }

@@ -15,7 +15,9 @@ from app.schemas.role_integrity import (
     RoleApproveRequest,
     RoleAuditJsonRequest,
     RoleDetailResponse,
+    RoleDraftSaveRequest,
     RoleListResponse,
+    RoleWorkspaceResponse,
 )
 from app.services.ai.base import AIProvider
 from app.services.ai.factory import get_ai_provider
@@ -24,7 +26,10 @@ from app.services.role_integrity.auditor import (
     audit_role_description,
     extract_uploaded_txt,
     get_role_detail,
+    get_role_workspace,
     list_roles,
+    regenerate_role_audit,
+    save_role_draft,
 )
 
 router = APIRouter(prefix="/roles", tags=["roles"])
@@ -106,6 +111,17 @@ def list_roles_endpoint(db: Session = Depends(get_db)) -> RoleListResponse:
 
 
 @router.get(
+    "/workspace",
+    response_model=RoleWorkspaceResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get Role Integrity JD management table, KPIs, and priority review queue",
+)
+def role_workspace_endpoint(db: Session = Depends(get_db)) -> RoleWorkspaceResponse:
+    """Return dynamic Role Integrity overview cards, management rows, and priority queue."""
+    return get_role_workspace(db)
+
+
+@router.get(
     "/{role_id}",
     response_model=RoleDetailResponse,
     status_code=status.HTTP_200_OK,
@@ -132,3 +148,39 @@ def approve_role_endpoint(
 ) -> RoleDetailResponse:
     """Persist human-reviewed role wording and rubric, mark approved, and append AuditEvent."""
     return approve_role(session=db, role_id=role_id, payload=payload)
+
+
+@router.post(
+    "/{role_id}/draft",
+    response_model=RoleDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Save manual draft edits to revised role description",
+)
+def save_role_draft_endpoint(
+    role_id: uuid.UUID,
+    payload: RoleDraftSaveRequest,
+    db: Session = Depends(get_db),
+) -> RoleDetailResponse:
+    """Persist manual draft edits without approving and log AuditEvent."""
+    return save_role_draft(session=db, role_id=role_id, payload=payload)
+
+
+@router.post(
+    "/{role_id}/regenerate",
+    response_model=RoleDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Regenerate Role Integrity audit and improved JD from original description",
+)
+def regenerate_role_audit_endpoint(
+    role_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    ai_provider: AIProvider = Depends(get_active_ai_provider),
+) -> RoleDetailResponse:
+    """Re-run Groq Stage 1 audit on original description and increment rubric version."""
+    return regenerate_role_audit(
+        session=db,
+        ai_provider=ai_provider,
+        settings=settings,
+        role_id=role_id,
+    )
