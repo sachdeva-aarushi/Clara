@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.schemas.workforce_equity import (
+    FullWorkforceIntelligenceResponse,
     PayGapAnalyticsResponse,
     RepresentationAnalyticsResponse,
     WorkforceAnalyticsRequest,
@@ -34,6 +35,7 @@ from app.services.workforce_equity.csv_intake import (
     list_workforce_imports,
     preview_csv_import,
 )
+from app.services.workforce_equity.historical_intelligence import compute_full_workforce_intelligence
 from app.services.workforce_equity.intelligence import compute_workforce_intelligence
 
 router = APIRouter(prefix="/workforce", tags=["workforce-equity"])
@@ -87,6 +89,21 @@ def intelligence_endpoint(
 ) -> WorkforceIntelligenceResponse:
     """Compute extended deterministic Workforce Equity & Intelligence metrics in Python/Pandas."""
     return compute_workforce_intelligence(db, payload or WorkforceAnalyticsRequest(), settings)
+
+
+@router.post(
+    "/full-intelligence",
+    response_model=FullWorkforceIntelligenceResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Compute unified Workforce Equity & Historical Intelligence dashboard metrics",
+)
+def full_intelligence_endpoint(
+    payload: WorkforceAnalyticsRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> FullWorkforceIntelligenceResponse:
+    """Compute all Workforce Equity, Compensation, Leadership Pipeline, Promotion, and Historical Trends."""
+    return compute_full_workforce_intelligence(db, payload or WorkforceAnalyticsRequest(), settings)
 
 
 @router.post(

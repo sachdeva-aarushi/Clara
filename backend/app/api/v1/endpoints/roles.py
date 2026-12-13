@@ -235,42 +235,77 @@ def export_role_endpoint(
         )
 
     if fmt == "pdf":
-        import fitz
+        def _pdf_escape(s: str) -> str:
+            ascii_s = s.encode("latin-1", "replace").decode("latin-1")
+            return ascii_s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
-        pdf_doc = fitz.open()
-        page = pdf_doc.new_page()
-        y = 50
-        page.insert_text((50, y), f"{role.title} ({role.seniority})", fontsize=16)
-        y += 22
-        page.insert_text((50, y), f"Role Family: {role.role_family} | Rubric v{role.rubric_version}", fontsize=10)
-        y += 24
-        for line in text_body.splitlines():
-            if y > 760:
-                page = pdf_doc.new_page()
-                y = 50
-            page.insert_text((50, y), line[:95], fontsize=10)
-            y += 14
+        lines_with_size: list[tuple[str, int]] = [
+            (f"{role.title} ({role.seniority})", 15),
+            (f"Role Family: {role.role_family} | Rubric v{role.rubric_version}", 10),
+            ("", 10),
+        ]
+        for raw_line in text_body.splitlines():
+            lines_with_size.append((raw_line[:95], 10))
         if rubric_criteria:
-            y += 14
-            if y > 740:
-                page = pdf_doc.new_page()
-                y = 50
-            page.insert_text((50, y), "Structured Competency Rubric", fontsize=12)
-            y += 18
+            lines_with_size.append(("", 10))
+            lines_with_size.append(("Structured Competency Rubric", 12))
             for item in rubric_criteria:
-                if y > 760:
-                    page = pdf_doc.new_page()
-                    y = 50
-                page.insert_text(
-                    (50, y),
-                    f"- {item.get('competency_name', '')}: {item.get('question_prompt', '')}"[:95],
-                    fontsize=10,
+                lines_with_size.append(
+                    (f"- {item.get('competency_name', '')}: {item.get('question_prompt', '')}"[:95], 10)
                 )
-                y += 14
-        pdf_bytes = pdf_doc.tobytes()
-        pdf_doc.close()
+
+        pages_lines: list[list[tuple[str, int]]] = []
+        current_page: list[tuple[str, int]] = []
+        for entry in lines_with_size:
+            current_page.append(entry)
+            if len(current_page) >= 46:
+                pages_lines.append(current_page)
+                current_page = []
+        if current_page or not pages_lines:
+            pages_lines.append(current_page)
+
+        objects: list[bytes] = []
+        # 1: Catalog, 2: Pages, 3: Font
+        page_obj_nums = [4 + i * 2 for i in range(len(pages_lines))]
+        kids_str = " ".join(f"{n} 0 R" for n in page_obj_nums)
+        objects.append(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+        objects.append(f"2 0 obj\n<< /Type /Pages /Kids [{kids_str}] /Count {len(page_obj_nums)} >>\nendobj\n".encode("ascii"))
+        objects.append(b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+
+        for idx, plines in enumerate(pages_lines):
+            p_num = 4 + idx * 2
+            c_num = p_num + 1
+            stream_cmds = ["BT"]
+            y = 750
+            for text_line, fsize in plines:
+                if text_line:
+                    stream_cmds.append(f"/F1 {fsize} Tf 1 0 0 1 50 {y} Tm ({_pdf_escape(text_line)}) Tj")
+                y -= (fsize + 5)
+            stream_cmds.append("ET")
+            stream_bytes = "\n".join(stream_cmds).encode("latin-1")
+            objects.append(
+                f"{p_num} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {c_num} 0 R >>\nendobj\n".encode("ascii")
+            )
+            objects.append(
+                f"{c_num} 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii")
+                + stream_bytes
+                + b"\nendstream\nendobj\n"
+            )
+
+        out = bytearray(b"%PDF-1.4\n")
+        offsets: list[int] = [0]
+        for obj in objects:
+            offsets.append(len(out))
+            out.extend(obj)
+        xref_offset = len(out)
+        out.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("ascii"))
+        for off in offsets[1:]:
+            out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+        out.extend(
+            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("ascii")
+        )
         return Response(
-            content=pdf_bytes,
+            content=bytes(out),
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="{title_slug}-improved.pdf"'},
         )

@@ -43,6 +43,7 @@ import type {
   RoleListResponse,
   RoleWorkspaceResponse,
   TranscriptUpdateRequest,
+  FullWorkforceIntelligenceResponse,
   WorkforceAnalyticsRequest,
   WorkforceExplainResponse,
   WorkforceIntelligenceResponse,
@@ -536,6 +537,20 @@ export async function getWorkforceIntelligence(
 ): Promise<WorkforceIntelligenceResponse> {
   return apiRequest<WorkforceIntelligenceResponse>(
     "/api/workforce/intelligence",
+    {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+      signal,
+    }
+  );
+}
+
+export async function getFullWorkforceIntelligence(
+  payload?: WorkforceAnalyticsRequest,
+  signal?: AbortSignal
+): Promise<FullWorkforceIntelligenceResponse> {
+  return apiRequest<FullWorkforceIntelligenceResponse>(
+    "/api/workforce/full-intelligence",
     {
       method: "POST",
       body: JSON.stringify(payload ?? {}),

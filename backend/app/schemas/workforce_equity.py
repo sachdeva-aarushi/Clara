@@ -28,10 +28,11 @@ class WorkforceAnalyticsRequest(BaseModel):
     department: str | None = Field(default=None, max_length=120)
     job_family: str | None = Field(default=None, max_length=120)
     level: str | None = Field(default=None, max_length=40)
+    location: str | None = Field(default=None, max_length=120)
     reference_group: str | None = Field(default=None, max_length=80)
     min_cohort_size: int | None = Field(default=None, ge=1, le=100)
 
-    @field_validator("period", "department", "job_family", "level", "reference_group")
+    @field_validator("period", "department", "job_family", "level", "location", "reference_group")
     @classmethod
     def _strip_optional(cls, value: str | None) -> str | None:
         if value is None:
@@ -45,6 +46,7 @@ class WorkforceFilterState(BaseModel):
     department: str | None = None
     job_family: str | None = None
     level: str | None = None
+    location: str | None = None
 
 
 class WorkforceAvailableFilters(BaseModel):
@@ -328,3 +330,216 @@ class WorkforceIntelligenceResponse(BaseModel):
     management_vs_executive: list[ManagementVsExecutiveRow]
     findings: list[WorkforceIntelligenceFinding]
     finding_counts_by_severity: dict[str, int]
+
+
+# ---------------------------------------------------------------------------
+# Full Historical & Workforce Intelligence Schemas (Unified Dashboard)
+# ---------------------------------------------------------------------------
+
+
+class WorkforceImportMeta(BaseModel):
+    file_name: str
+    dataset_type: str
+    dataset_version: int
+    imported_at: str
+    record_count: int
+    active_datasets: list[str]
+
+
+class FullDataCoverage(BaseModel):
+    total_employees: int
+    filtered_employees: int
+    demographic_reported_count: int
+    demographic_coverage_pct: float
+    compensation_coverage_pct: float
+    progression_coverage_pct: float
+    unmatched_compensation_ids: list[str] = Field(default_factory=list)
+    unmatched_progression_ids: list[str] = Field(default_factory=list)
+
+
+class WorkforceDashboardKpis(BaseModel):
+    total_workforce: int
+    womens_representation_pct: float | None = None
+    leadership_representation_pct: float | None = None
+    raw_gender_pay_gap_pct: float | None = None
+    adjusted_pay_gap_pct: float | None = None
+    promotion_rate_diff_pp: float | None = None
+    open_workforce_findings: int
+
+
+class VariableCompGroupMetric(BaseModel):
+    demographic_group: str
+    headcount: int
+    sample_count: int
+    is_suppressed: bool
+    small_cohort_warning: bool
+    suppression_reason: str | None = None
+    mean_base_salary: float | None = None
+    mean_bonus: float | None = None
+    mean_equity: float | None = None
+    mean_total_compensation: float | None = None
+    mean_compa_ratio: float | None = None
+    bonus_share_pct: float | None = None
+    equity_share_pct: float | None = None
+
+
+class CompensationAnomalyItem(BaseModel):
+    id: str
+    affected_group: str
+    cohort_label: str
+    observed_difference: str
+    comparison_baseline: str
+    sample_size: int
+    detection_method: str
+    why_investigate: str
+
+
+class CompensationIntelligenceSection(BaseModel):
+    methodology_note: str
+    overall_by_gender: list[PayGapGroupMetric]
+    raw_pay_gap_pct: float | None = None
+    stratified_like_for_like_gap_pct: float | None = None
+    like_for_like_cells: list[LikeForLikeCellMetric]
+    variable_compensation: list[VariableCompGroupMetric]
+    compa_ratio_available: bool
+    equity_comp_available: bool
+    anomalies: list[CompensationAnomalyItem]
+
+
+class PipelineStageMetric(BaseModel):
+    stage_key: str
+    stage_label: str
+    total_headcount: int
+    reported_headcount: int
+    women_count: int
+    women_share_pct: float | None = None
+    men_share_pct: float | None = None
+    is_suppressed: bool
+    drop_off_pp_from_prev: float | None = None
+
+
+class LeadershipRepresentationSection(BaseModel):
+    pipeline_stages: list[PipelineStageMetric]
+    largest_drop_off_transition: str | None = None
+    largest_drop_off_pp: float | None = None
+    by_department: list[DimensionRepresentationRow]
+    by_job_family: list[DimensionRepresentationRow]
+    by_level: list[LevelRepresentationRow]
+    occupational_segregation_notes: list[str]
+
+
+class PromotionVelocityGroupMetric(BaseModel):
+    demographic_group: str
+    headcount: int
+    promoted_count: int
+    promotion_rate_pct: float | None = None
+    avg_time_in_grade_years: float | None = None
+    median_time_in_grade_years: float | None = None
+    avg_time_between_promotions_years: float | None = None
+    is_suppressed: bool
+    suppression_reason: str | None = None
+
+
+class BrokenRungSummary(BaseModel):
+    ic_to_manager_women_rate_pct: float | None = None
+    ic_to_manager_men_rate_pct: float | None = None
+    gap_pp: float | None = None
+    ic_women_count: int
+    ic_men_count: int
+    is_suppressed: bool
+    summary_note: str
+
+
+class PerformancePromotionRow(BaseModel):
+    performance_rating: str
+    women_count: int
+    women_promoted: int
+    women_rate_pct: float | None = None
+    men_count: int
+    men_promoted: int
+    men_rate_pct: float | None = None
+    gap_pp: float | None = None
+    is_suppressed: bool
+
+
+class LevelPromotionMetric(BaseModel):
+    dimension_value: str
+    total_count: int
+    promoted_count: int
+    women_rate_pct: float | None = None
+    men_rate_pct: float | None = None
+    is_suppressed: bool
+
+
+class ApplicationOutcomeMetric(BaseModel):
+    outcome: str
+    women_count: int
+    men_count: int
+    total_count: int
+
+
+class PromotionProgressionSection(BaseModel):
+    velocity_available: bool
+    velocity_by_gender: list[PromotionVelocityGroupMetric]
+    broken_rung: BrokenRungSummary
+    performance_to_promotion: list[PerformancePromotionRow]
+    by_level: list[LevelPromotionMetric]
+    by_department: list[LevelPromotionMetric]
+    application_outcomes: list[ApplicationOutcomeMetric]
+    retention_and_attrition: list[ProgressionRetentionMetric]
+    attrition_before_promotion_note: str
+
+
+class HistoricalPeriodPoint(BaseModel):
+    period: str
+    total_headcount: int
+    women_rep_pct: float | None = None
+    women_leadership_pct: float | None = None
+    raw_pay_gap_pct: float | None = None
+    like_for_like_pay_gap_pct: float | None = None
+    promotion_rate_women_pct: float | None = None
+    promotion_rate_men_pct: float | None = None
+    avg_time_in_grade_years: float | None = None
+    is_suppressed: bool = False
+
+
+class HistoricalTrendsSection(BaseModel):
+    has_sufficient_history: bool
+    period_count: int
+    limitation_notice: str | None = None
+    data_sources_used: list[str]
+    series: list[HistoricalPeriodPoint]
+
+
+class ExpandedWorkforceFinding(BaseModel):
+    id: str
+    category: str
+    title: str
+    severity: Literal["high", "medium", "low"]
+    affected_cohort: str
+    actual_metric: str
+    baseline: str
+    sample_size: int
+    evidence: list[str]
+    recommended_investigation: str
+    section_anchor: str
+
+
+class FullWorkforceIntelligenceResponse(BaseModel):
+    is_synthetic: bool = True
+    synthetic_notice: str
+    descriptive_disclaimer: str
+    min_cohort_size: int
+    filters: WorkforceFilterState
+    available_filters: WorkforceAvailableFilters
+    available_locations: list[str] = Field(default_factory=list)
+    last_successful_import: WorkforceImportMeta | None = None
+    data_coverage: FullDataCoverage
+    kpis: WorkforceDashboardKpis
+    compensation_intelligence: CompensationIntelligenceSection
+    leadership_representation: LeadershipRepresentationSection
+    promotion_progression: PromotionProgressionSection
+    historical_trends: HistoricalTrendsSection
+    hiring_funnel: list[HiringFunnelGroupMetric]
+    findings: list[ExpandedWorkforceFinding]
+    clara_executive_summary: str

@@ -669,6 +669,7 @@ export interface WorkforceAnalyticsRequest {
   department?: string | null;
   job_family?: string | null;
   level?: string | null;
+  location?: string | null;
   reference_group?: string | null;
   min_cohort_size?: number | null;
 }
@@ -678,6 +679,7 @@ export interface WorkforceFilterState {
   department: string | null;
   job_family: string | null;
   level: string | null;
+  location?: string | null;
 }
 
 export interface WorkforceAvailableFilters {
@@ -1271,4 +1273,216 @@ export interface WorkforceAnalyzeImportsResponse {
   snapshot_period: string;
   active_datasets: string[];
   message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Full Workforce Equity & Historical Intelligence Contracts
+// ---------------------------------------------------------------------------
+
+export interface WorkforceImportMeta {
+  file_name: string;
+  dataset_type: string;
+  dataset_version: number;
+  imported_at: string;
+  record_count: number;
+  active_datasets: string[];
+}
+
+export interface FullDataCoverage {
+  total_employees: number;
+  filtered_employees: number;
+  demographic_reported_count: number;
+  demographic_coverage_pct: number;
+  compensation_coverage_pct: number;
+  progression_coverage_pct: number;
+  unmatched_compensation_ids: string[];
+  unmatched_progression_ids: string[];
+}
+
+export interface WorkforceDashboardKpis {
+  total_workforce: number;
+  womens_representation_pct: number | null;
+  leadership_representation_pct: number | null;
+  raw_gender_pay_gap_pct: number | null;
+  adjusted_pay_gap_pct: number | null;
+  promotion_rate_diff_pp: number | null;
+  open_workforce_findings: number;
+}
+
+export interface VariableCompGroupMetric {
+  demographic_group: string;
+  headcount: number;
+  sample_count: number;
+  is_suppressed: boolean;
+  small_cohort_warning: boolean;
+  suppression_reason?: string | null;
+  mean_base_salary?: number | null;
+  mean_bonus?: number | null;
+  mean_equity?: number | null;
+  mean_total_compensation?: number | null;
+  mean_compa_ratio?: number | null;
+  bonus_share_pct?: number | null;
+  equity_share_pct?: number | null;
+}
+
+export interface CompensationAnomalyItem {
+  id: string;
+  affected_group: string;
+  cohort_label: string;
+  observed_difference: string;
+  comparison_baseline: string;
+  sample_size: number;
+  detection_method: string;
+  why_investigate: string;
+}
+
+export interface CompensationIntelligenceSection {
+  methodology_note: string;
+  overall_by_gender: PayGapGroupMetric[];
+  raw_pay_gap_pct: number | null;
+  stratified_like_for_like_gap_pct: number | null;
+  like_for_like_cells: LikeForLikeCellMetric[];
+  variable_compensation: VariableCompGroupMetric[];
+  compa_ratio_available: boolean;
+  equity_comp_available: boolean;
+  anomalies: CompensationAnomalyItem[];
+}
+
+export interface PipelineStageMetric {
+  stage_key: string;
+  stage_label: string;
+  total_headcount: number;
+  reported_headcount: number;
+  women_count: number;
+  women_share_pct: number | null;
+  men_share_pct: number | null;
+  is_suppressed: boolean;
+  drop_off_pp_from_prev: number | null;
+}
+
+export interface LeadershipRepresentationSection {
+  pipeline_stages: PipelineStageMetric[];
+  largest_drop_off_transition: string | null;
+  largest_drop_off_pp: number | null;
+  by_department: DimensionRepresentationRow[];
+  by_job_family: DimensionRepresentationRow[];
+  by_level: LevelRepresentationRow[];
+  occupational_segregation_notes: string[];
+}
+
+export interface PromotionVelocityGroupMetric {
+  demographic_group: string;
+  headcount: number;
+  promoted_count: number;
+  promotion_rate_pct: number | null;
+  avg_time_in_grade_years: number | null;
+  median_time_in_grade_years: number | null;
+  avg_time_between_promotions_years: number | null;
+  is_suppressed: boolean;
+  suppression_reason?: string | null;
+}
+
+export interface BrokenRungSummary {
+  ic_to_manager_women_rate_pct: number | null;
+  ic_to_manager_men_rate_pct: number | null;
+  gap_pp: number | null;
+  ic_women_count: number;
+  ic_men_count: number;
+  is_suppressed: boolean;
+  summary_note: string;
+}
+
+export interface PerformancePromotionRow {
+  performance_rating: string;
+  women_count: number;
+  women_promoted: number;
+  women_rate_pct: number | null;
+  men_count: number;
+  men_promoted: number;
+  men_rate_pct: number | null;
+  gap_pp: number | null;
+  is_suppressed: boolean;
+}
+
+export interface LevelPromotionMetric {
+  dimension_value: string;
+  total_count: number;
+  promoted_count: number;
+  women_rate_pct: number | null;
+  men_rate_pct: number | null;
+  is_suppressed: boolean;
+}
+
+export interface ApplicationOutcomeMetric {
+  outcome: string;
+  women_count: number;
+  men_count: number;
+  total_count: number;
+}
+
+export interface PromotionProgressionSection {
+  velocity_available: boolean;
+  velocity_by_gender: PromotionVelocityGroupMetric[];
+  broken_rung: BrokenRungSummary;
+  performance_to_promotion: PerformancePromotionRow[];
+  by_level: LevelPromotionMetric[];
+  by_department: LevelPromotionMetric[];
+  application_outcomes: ApplicationOutcomeMetric[];
+  retention_and_attrition: ProgressionRetentionMetric[];
+  attrition_before_promotion_note: string;
+}
+
+export interface HistoricalPeriodPoint {
+  period: string;
+  total_headcount: number;
+  women_rep_pct: number | null;
+  women_leadership_pct: number | null;
+  raw_pay_gap_pct: number | null;
+  like_for_like_pay_gap_pct: number | null;
+  promotion_rate_women_pct: number | null;
+  promotion_rate_men_pct: number | null;
+  avg_time_in_grade_years: number | null;
+  is_suppressed: boolean;
+}
+
+export interface HistoricalTrendsSection {
+  has_sufficient_history: boolean;
+  period_count: number;
+  limitation_notice: string | null;
+  data_sources_used: string[];
+  series: HistoricalPeriodPoint[];
+}
+
+export interface ExpandedWorkforceFinding {
+  id: string;
+  category: string;
+  title: string;
+  severity: "high" | "medium" | "low";
+  affected_cohort: string;
+  actual_metric: string;
+  baseline: string;
+  sample_size: number;
+  evidence: string[];
+  recommended_investigation: string;
+  section_anchor: string;
+}
+
+export interface FullWorkforceIntelligenceResponse {
+  is_synthetic: boolean;
+  synthetic_notice: string;
+  descriptive_disclaimer: string;
+  min_cohort_size: number;
+  filters: WorkforceFilterState;
+  available_filters: WorkforceAvailableFilters;
+  available_locations: string[];
+  last_successful_import: WorkforceImportMeta | null;
+  data_coverage: FullDataCoverage;
+  kpis: WorkforceDashboardKpis;
+  compensation_intelligence: CompensationIntelligenceSection;
+  leadership_representation: LeadershipRepresentationSection;
+  promotion_progression: PromotionProgressionSection;
+  historical_trends: HistoricalTrendsSection;
+  hiring_funnel: HiringFunnelGroupMetric[];
+  findings: ExpandedWorkforceFinding[];
+  clara_executive_summary: string;
 }

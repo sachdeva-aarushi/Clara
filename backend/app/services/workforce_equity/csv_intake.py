@@ -411,6 +411,7 @@ def commit_csv_import(
 
     db.add(
         AuditEvent(
+            organization_id=rec.organization_id,
             actor="HR Reviewer",
             entity_type="workforce_import",
             entity_id=str(rec.id),
@@ -541,7 +542,16 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
 
         level = str(r_row.get("job_level") or p_row.get("current_job_level") or "L1").strip()
         level_rank, is_leadership = _level_rank_from_label(level)
-        gender = str(r_row.get("gender") or "").strip() or None
+        raw_gender = str(r_row.get("gender") or "").strip()
+        gender_lc = raw_gender.lower()
+        if gender_lc in {"woman", "women", "female", "f"}:
+            gender = "Women"
+        elif gender_lc in {"man", "men", "male", "m"}:
+            gender = "Men"
+        elif gender_lc in {"non-binary", "nonbinary", "nb"}:
+            gender = "Non-binary"
+        else:
+            gender = raw_gender or None
         department = str(r_row.get("department") or "General").strip()
         job_family = str(r_row.get("job_family") or department).strip()
 
@@ -551,8 +561,13 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
         total_comp = (base + bonus + equity) if base is not None else None
         tenure = _to_decimal(r_row.get("tenure")) or Decimal("0")
 
-        promo_str = str(p_row.get("promotion_status") or p_row.get("promotion_application_outcome") or "").lower()
-        promoted = any(k in promo_str for k in ("promoted", "approved", "yes", "true", "1"))
+        promo_str = str(p_row.get("promotion_status") or p_row.get("promotion_application_outcome") or "").strip().lower()
+        if promo_str in {"not_promoted", "not promoted", "no", "false", "0", "none", "denied", "rejected", "waitlisted", "not_applied"} or promo_str.startswith("not "):
+            promoted = False
+        else:
+            promoted = promo_str in {"promoted", "approved", "yes", "true", "1"} or (
+                any(k in promo_str for k in ("promoted", "approved")) and "not" not in promo_str
+            )
         status_str = str(r_row.get("employment_status") or p_row.get("employment_status") or "active").lower()
         has_exit = bool(str(p_row.get("exit_date") or "").strip())
         retained = not (has_exit or any(k in status_str for k in ("terminated", "exited", "resigned", "inactive")))
@@ -583,6 +598,7 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
 
     db.add(
         AuditEvent(
+            organization_id=org_id,
             actor="HR Reviewer",
             entity_type="workforce_import",
             entity_id=str(roster_imp.id),

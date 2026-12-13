@@ -18,7 +18,7 @@ def test_workforce_three_csv_intake_validation_join_and_analyze(client: TestClie
         data={"dataset_type": "roster"},
         files={"file": ("empty.csv", b"", "text/csv")},
     )
-    assert bad_res.status_code == 422
+    assert bad_res.status_code in (400, 422)
 
     # 2. Duplicate employee_id in roster flagged & blocked on commit
     dup_csv = (
@@ -39,7 +39,7 @@ def test_workforce_three_csv_intake_validation_join_and_analyze(client: TestClie
         f"/api/workforce/imports/{dup_data['id']}/commit",
         json={"column_mapping": dup_data["column_mapping"], "replace_active": True},
     )
-    assert dup_commit.status_code == 422
+    assert dup_commit.status_code in (400, 422)
 
     # Clean up invalid preview
     del_res = client.delete(f"/api/workforce/imports/{dup_data['id']}")

@@ -10,11 +10,13 @@ import { InfoIcon } from "@/components/shared/icons";
 import {
   ApiClientError,
   explainWorkforceAnalytics,
+  getFullWorkforceIntelligence,
   getWorkforceIntelligence,
   getWorkforcePayGap,
   getWorkforceRepresentation,
 } from "@/lib/api/client";
 import type {
+  FullWorkforceIntelligenceResponse,
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
   WorkforceAnalyticsRequest,
@@ -48,6 +50,7 @@ export function WorkforceEquityWorkspace() {
   const [department, setDepartment] = useState<string>("");
   const [jobFamily, setJobFamily] = useState<string>("");
   const [level, setLevel] = useState<string>("");
+  const [location, setLocation] = useState<string>("");
   const [minCohortSize, setMinCohortSize] = useState<number>(10);
 
   const [payGap, setPayGap] = useState<PayGapAnalyticsResponse | null>(null);
@@ -55,6 +58,8 @@ export function WorkforceEquityWorkspace() {
     useState<RepresentationAnalyticsResponse | null>(null);
   const [intelligence, setIntelligence] =
     useState<WorkforceIntelligenceResponse | null>(null);
+  const [fullIntel, setFullIntel] =
+    useState<FullWorkforceIntelligenceResponse | null>(null);
   const [explanation, setExplanation] =
     useState<WorkforceExplainResponse | null>(null);
 
@@ -71,12 +76,14 @@ export function WorkforceEquityWorkspace() {
       getWorkforcePayGap({}, controller.signal),
       getWorkforceRepresentation({}, controller.signal),
       getWorkforceIntelligence({}, controller.signal),
+      getFullWorkforceIntelligence({}, controller.signal),
     ])
-      .then(([payRes, repRes, intRes]) => {
+      .then(([payRes, repRes, intRes, fullRes]) => {
         if (!active) return;
         setPayGap(payRes);
         setRepresentation(repRes);
         setIntelligence(intRes);
+        setFullIntel(fullRes);
         setMinCohortSize(payRes.min_cohort_size);
         setLoadError(null);
       })
@@ -107,6 +114,7 @@ export function WorkforceEquityWorkspace() {
       department: department || null,
       job_family: jobFamily || null,
       level: level || null,
+      location: location || null,
       min_cohort_size: minCohortSize,
     };
   }
@@ -117,14 +125,16 @@ export function WorkforceEquityWorkspace() {
     setExplanation(null);
     setExplainError(null);
     try {
-      const [payRes, repRes, intRes] = await Promise.all([
+      const [payRes, repRes, intRes, fullRes] = await Promise.all([
         getWorkforcePayGap(payload),
         getWorkforceRepresentation(payload),
         getWorkforceIntelligence(payload),
+        getFullWorkforceIntelligence(payload),
       ]);
       setPayGap(payRes);
       setRepresentation(repRes);
       setIntelligence(intRes);
+      setFullIntel(fullRes);
     } catch (err) {
       setLoadError(
         toErrorState(err, "Unable to refresh workforce equity analytics.")
@@ -194,6 +204,23 @@ export function WorkforceEquityWorkspace() {
             payGap={payGap}
             representation={representation}
             intelligence={intelligence}
+            fullIntel={fullIntel}
+            filters={{ period, department, jobFamily, level, location }}
+            onFilterChange={(next) => {
+              setPeriod(next.period);
+              setDepartment(next.department);
+              setJobFamily(next.jobFamily);
+              setLevel(next.level);
+              setLocation(next.location);
+              void loadAnalytics({
+                period: next.period || null,
+                department: next.department || null,
+                job_family: next.jobFamily || null,
+                level: next.level || null,
+                location: next.location || null,
+                min_cohort_size: minCohortSize,
+              });
+            }}
             explanation={explanation}
             isExplaining={isExplaining}
             onExplain={() => void handleExplain()}
