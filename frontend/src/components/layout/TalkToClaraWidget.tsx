@@ -216,8 +216,8 @@ export function TalkToClaraWidget() {
 
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {messages.length === 0 ? (
-              <div className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs leading-5 text-[#7A7A7A]">
-                Ask Clara about flagged job descriptions, Daniel/Maya interview
+              <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4 text-xs leading-5 text-[#7A7A7A]">
+                Ask Clara about flagged job descriptions, candidate interview
                 evidence, evaluator inconsistencies, decision records, or
                 aggregate workforce patterns. Responses cite persisted database
                 records only.

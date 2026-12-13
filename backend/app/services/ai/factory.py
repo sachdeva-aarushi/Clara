@@ -10,10 +10,14 @@ def get_ai_health_status(settings: Settings | None = None) -> AIHealthStatus:
     """Return AI provider/model configuration status without external API calls."""
     active_settings = settings or get_settings()
     provider = active_settings.ai_provider.strip().lower() or "groq"
-    configured = provider == "groq" and active_settings.is_groq_configured
+    effective_model = (active_settings.ai_model or active_settings.groq_model).strip()
+    effective_key = (active_settings.ai_api_key or active_settings.groq_api_key).strip()
+    configured = provider in {"groq", "openai_compatible"} and (
+        active_settings.is_groq_configured if not active_settings.ai_api_key.strip() else bool(effective_key)
+    )
     return AIHealthStatus(
         provider=active_settings.ai_provider,
-        model=active_settings.groq_model,
+        model=effective_model,
         configured=configured,
     )
 
@@ -23,19 +27,43 @@ def get_ai_provider(settings: Settings | None = None) -> AIProvider:
     active_settings = settings or get_settings()
     provider_name = active_settings.ai_provider.strip().lower()
 
-    if provider_name != "groq":
+    if provider_name not in {"groq", "openai_compatible"}:
         raise ConfigurationError(
-            f"Unsupported AI_PROVIDER '{active_settings.ai_provider}'. Expected 'groq'.",
+            f"Unsupported AI_PROVIDER '{active_settings.ai_provider}'. Expected 'groq' or 'openai_compatible'.",
             details={"ai_provider": active_settings.ai_provider},
         )
 
-    if not active_settings.is_groq_configured:
+    api_key = (active_settings.ai_api_key or active_settings.groq_api_key).strip()
+    if not api_key or (not active_settings.ai_api_key.strip() and not active_settings.is_groq_configured):
         raise ConfigurationError(
-            "GROQ_API_KEY is missing or configured with a placeholder value."
+            "AI provider API key (AI_API_KEY / GROQ_API_KEY) is missing or configured with a placeholder value."
         )
 
     return GroqAIProvider(
-        api_key=active_settings.groq_api_key,
-        model=active_settings.groq_model,
-        base_url=active_settings.groq_base_url,
+        api_key=api_key,
+        model=(active_settings.ai_model or active_settings.groq_model).strip(),
+        base_url=(active_settings.ai_base_url or active_settings.groq_base_url).strip(),
     )
+
+
+def get_transcription_provider(settings: Settings | None = None) -> AIProvider:
+    """Construct an independently configurable speech-to-text provider."""
+    active_settings = settings or get_settings()
+    provider_name = (active_settings.transcription_provider or "groq").strip().lower()
+    if provider_name not in {"groq", "openai_compatible"}:
+        raise ConfigurationError(
+            f"Unsupported TRANSCRIPTION_PROVIDER '{active_settings.transcription_provider}'.",
+            details={"transcription_provider": active_settings.transcription_provider},
+        )
+
+    api_key = (active_settings.transcription_api_key or active_settings.groq_api_key).strip()
+    if not api_key or (
+        not active_settings.transcription_api_key.strip() and not active_settings.is_groq_configured
+    ):
+        raise ConfigurationError(
+            "Transcription provider API key (TRANSCRIPTION_API_KEY / GROQ_API_KEY) is missing or invalid."
+        )
+
+    model = (active_settings.transcription_model or active_settings.groq_transcription_model).strip()
+    base_url = (active_settings.transcription_base_url or active_settings.groq_base_url).strip()
+    return GroqAIProvider(api_key=api_key, model=model, base_url=base_url)

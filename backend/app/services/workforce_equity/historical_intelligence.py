@@ -331,6 +331,12 @@ def compute_full_workforce_intelligence(
         )
 
     full_df = pd.DataFrame(records) if records else pd.DataFrame()
+    if not full_df.empty and "employee_code" in full_df.columns:
+        with_code = full_df[full_df["employee_code"].astype(str).str.strip() != ""].drop_duplicates(
+            subset=["employee_code"], keep="first"
+        )
+        without_code = full_df[full_df["employee_code"].astype(str).str.strip() == ""]
+        full_df = pd.concat([with_code, without_code], ignore_index=True)
     available_locations = (
         sorted({str(v) for v in full_df["location"].dropna().tolist() if str(v).strip()})
         if not full_df.empty and "location" in full_df.columns
@@ -631,10 +637,11 @@ def compute_full_workforce_intelligence(
             )
 
     exit_count = int(filtered_df["exit_date"].notna().sum()) if not filtered_df.empty and "exit_date" in filtered_df.columns else 0
+    has_exit_data = exit_count > 0
     attrition_note = (
         f"{exit_count} departure record(s) found in progression history; retention rates are computed across reported cohorts."
-        if exit_count > 0
-        else "No explicit departure/exit dates uploaded; retention reflects active retained_in_period flags."
+        if has_exit_data
+        else "Retention & attrition unavailable: uploaded progression data contains no departure or exit dates."
     )
 
     # 4. Historical Equity Trends (from genuine dated records only)
@@ -839,13 +846,14 @@ def compute_full_workforce_intelligence(
         ),
         promotion_progression=PromotionProgressionSection(
             velocity_available=any(not v.is_suppressed and v.avg_time_in_grade_years is not None for v in velocity_by_gender),
+            retention_available=has_exit_data,
             velocity_by_gender=velocity_by_gender,
             broken_rung=broken_rung,
             performance_to_promotion=perf_rows,
             by_level=_dim_prom("level"),
             by_department=_dim_prom("department"),
             application_outcomes=outcomes,
-            retention_and_attrition=rep_res.progression_and_retention,
+            retention_and_attrition=rep_res.progression_and_retention if has_exit_data else [],
             attrition_before_promotion_note=attrition_note,
         ),
         historical_trends=HistoricalTrendsSection(

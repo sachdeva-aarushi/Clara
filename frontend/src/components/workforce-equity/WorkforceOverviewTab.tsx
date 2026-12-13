@@ -148,7 +148,7 @@ export function WorkforceOverviewTab({
                   isBlack
                     ? "border-[#141414] bg-[#141414] text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)]"
                     : isOrange
-                      ? "border-[#141414] bg-[#141414] text-white shadow-[0_14px_32px_-10px_rgba(239,97,49,0.35)]"
+                      ? "border-[#141414] bg-[#141414] text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.22)]"
                       : "border-[#E7E7E7] bg-[#FFFFFF] text-[#141414] shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] hover:border-[#141414] hover:shadow-[0_14px_32px_-10px_rgba(20,20,20,0.12)]"
                 }`}
               >

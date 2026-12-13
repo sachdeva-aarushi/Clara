@@ -14,10 +14,8 @@ import {
 import { ApiClientError, getOverview } from "@/lib/api/client";
 import type { HiringOperationsOverviewResponse } from "@/types/api";
 import { ActiveRecruitmentTable } from "./ActiveRecruitmentTable";
-import { CandidateInterviewIntakeSection } from "./CandidateInterviewIntakeSection";
 import { OverviewChartsSection } from "./OverviewChartsSection";
 import { OverviewKpiGrid } from "./OverviewKpiGrid";
-import { WorkforceDataUploadSection } from "./WorkforceDataUploadSection";
 
 export function HiringOperationsDashboard() {
   const [selectedDepartment, setSelectedDepartment] = useState<string>("");
@@ -280,14 +278,6 @@ export function HiringOperationsDashboard() {
           <OverviewChartsSection composition={data.aggregate_composition} />
 
           <ActiveRecruitmentTable items={filteredRecruitment} />
-
-          <WorkforceDataUploadSection
-            onAnalyzed={() => triggerReload(selectedDepartment)}
-          />
-
-          <CandidateInterviewIntakeSection
-            onInterviewCreated={() => triggerReload(selectedDepartment)}
-          />
         </>
       ) : null}
     </div>

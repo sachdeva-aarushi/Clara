@@ -66,8 +66,6 @@ _DOMAIN_KEYWORDS = {
     "competencies",
     "interview",
     "candidate",
-    "daniel",
-    "maya",
     "transcript",
     "evaluator",
     "interviewer",

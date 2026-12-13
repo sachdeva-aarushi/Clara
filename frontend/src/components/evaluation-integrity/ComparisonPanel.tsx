@@ -354,9 +354,95 @@ export function ComparisonPanel({
         />
       ) : null}
 
-      {/* 4 Visualizations (Charts & Graphs) + ONE Clara Insight — shown after Compare */}
+      {/* 4 Visualizations (Grayscale Charts) + Rubric-Mapped Evidence + ONE Clara Insight */}
       {fullResult ? (
         <>
+          {fullResult.interview_conditions_note ? (
+            <div className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2.5 text-xs text-[#7A7A7A]">
+              <strong className="text-[#141414]">Interview Context:</strong>{" "}
+              {fullResult.interview_conditions_note}
+            </div>
+          ) : null}
+
+          {fullResult.rubric_evidence_mapping &&
+          fullResult.rubric_evidence_mapping.length > 0 ? (
+            <div className="overflow-x-auto rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF]">
+              <div className="border-b border-[#E7E7E7] px-4 py-3">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
+                  Rubric-Mapped Resume &amp; Transcript Evidence (v{fullResult.rubric_version})
+                </h3>
+              </div>
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E7E7E7] bg-[#FFFFFF] text-[#7A7A7A]">
+                  <tr>
+                    <th className="px-4 py-2.5 font-semibold">Requirement</th>
+                    <th className="px-4 py-2.5 font-semibold">{primaryName} Evidence</th>
+                    <th className="px-4 py-2.5 font-semibold">{secondaryName} Evidence</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7E7E7]">
+                  {fullResult.rubric_evidence_mapping.map((item) => (
+                    <tr key={item.competency_key} className="align-top">
+                      <td className="px-4 py-3 font-semibold text-[#141414]">
+                        {item.requirement}
+                      </td>
+                      <td className="px-4 py-3 space-y-1 text-[#141414]">
+                        <p className="text-[11px] font-semibold">
+                          Coverage: {item.primary_coverage.toUpperCase()}
+                          {item.primary_evaluator_score !== null &&
+                          item.primary_evaluator_score !== undefined
+                            ? ` · Score ${item.primary_evaluator_score}/4`
+                            : ""}
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A]">
+                          <strong>Resume:</strong> {item.primary_resume_excerpt}
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A]">
+                          <strong>
+                            Transcript
+                            {item.primary_transcript_timestamp
+                              ? ` (${item.primary_transcript_timestamp})`
+                              : ""}
+                            :
+                          </strong>{" "}
+                          {item.primary_transcript_excerpt}
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A]">
+                          <strong>Remarks:</strong> {item.primary_evaluator_remarks}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 space-y-1 text-[#141414]">
+                        <p className="text-[11px] font-semibold">
+                          Coverage: {item.secondary_coverage.toUpperCase()}
+                          {item.secondary_evaluator_score !== null &&
+                          item.secondary_evaluator_score !== undefined
+                            ? ` · Score ${item.secondary_evaluator_score}/4`
+                            : ""}
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A]">
+                          <strong>Resume:</strong> {item.secondary_resume_excerpt}
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A]">
+                          <strong>
+                            Transcript
+                            {item.secondary_transcript_timestamp
+                              ? ` (${item.secondary_transcript_timestamp})`
+                              : ""}
+                            :
+                          </strong>{" "}
+                          {item.secondary_transcript_excerpt}
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A]">
+                          <strong>Remarks:</strong> {item.secondary_evaluator_remarks}
+                        </p>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {/* 1. Grounded Rubric Score Breakdown */}
             <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
@@ -369,8 +455,8 @@ export function ComparisonPanel({
                     <span className="h-2 w-2 rounded-full bg-[#141414]" />
                     {primaryName}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[#EF6131]">
-                    <span className="h-2 w-2 rounded-full bg-[#EF6131]" />
+                  <span className="inline-flex items-center gap-1 text-[#7A7A7A]">
+                    <span className="h-2 w-2 rounded-full bg-[#7A7A7A]" />
                     {secondaryName}
                   </span>
                 </div>
@@ -400,7 +486,7 @@ export function ComparisonPanel({
                       <Bar dataKey={primaryName} fill="#141414" radius={[4, 4, 0, 0]} />
                       <Bar
                         dataKey={secondaryName}
-                        fill="#EF6131"
+                        fill="#7A7A7A"
                         radius={[4, 4, 0, 0]}
                       />
                     </BarChart>
@@ -444,7 +530,7 @@ export function ComparisonPanel({
                     <Bar dataKey={primaryName} fill="#141414" radius={[0, 4, 4, 0]} />
                     <Bar
                       dataKey={secondaryName}
-                      fill="#EF6131"
+                      fill="#7A7A7A"
                       radius={[0, 4, 4, 0]}
                     />
                   </BarChart>
@@ -498,7 +584,7 @@ export function ComparisonPanel({
                     />
                     <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
                     <Bar dataKey={primaryName} fill="#141414" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey={secondaryName} fill="#EF6131" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey={secondaryName} fill="#7A7A7A" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -539,8 +625,8 @@ export function ComparisonPanel({
                       tickLine={false}
                     />
                     <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
-                    <Bar dataKey="Flagged" fill="#EF6131" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Aligned" fill="#141414" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Flagged" fill="#141414" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Aligned" fill="#A3A3A3" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -560,7 +646,7 @@ export function ComparisonPanel({
                   </span>
                   {take ? (
                     <StatusBadge
-                      variant={take.risk_level === "high" ? "orange" : "neutral"}
+                      variant={take.risk_level === "high" ? "black" : "neutral"}
                       label={`${take.risk_level.toUpperCase()} RISK`}
                       showDot
                     />
@@ -585,14 +671,14 @@ export function ComparisonPanel({
                 ) : null}
 
                 {take?.gender_pattern_note ? (
-                  <p className="rounded-xl border border-[#EF6131]/40 bg-[#EF6131]/15 px-3 py-2 text-xs text-white">
+                  <p className="rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs text-white">
                     {take.gender_pattern_note}
                   </p>
                 ) : null}
 
                 {take?.recommended_action ? (
                   <p className="text-xs text-[#D4D4D4]">
-                    <span className="font-semibold text-[#EF6131]">
+                    <span className="font-semibold text-white">
                       Recommended Review:{" "}
                     </span>
                     {take.recommended_action}
@@ -608,7 +694,7 @@ export function ComparisonPanel({
                     autoSend: true,
                   })
                 }
-                className="shrink-0 rounded-full bg-[#EF6131] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#141414]"
+                className="shrink-0 rounded-full border border-white/25 bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#E7E7E7]"
               >
                 Discuss with Clara
               </button>
@@ -634,7 +720,7 @@ export function ComparisonPanel({
                   type="button"
                   disabled={submittingId === primaryFinding.id}
                   onClick={() => void submitDecision(primaryFinding.id, "accepted")}
-                  className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141414] hover:bg-[#EF6131] hover:text-white disabled:opacity-50"
+                  className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141414] hover:bg-[#E7E7E7] disabled:opacity-50"
                 >
                   Accept
                 </button>
@@ -649,7 +735,7 @@ export function ComparisonPanel({
                   Dismiss
                 </button>
                 {reviewError ? (
-                  <span className="text-xs text-[#EF6131]">{reviewError}</span>
+                  <span className="text-xs text-white">{reviewError}</span>
                 ) : null}
               </div>
             ) : null}

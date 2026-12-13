@@ -23,6 +23,7 @@ import type {
   WorkforceExplainResponse,
   WorkforceIntelligenceResponse,
 } from "@/types/api";
+import { WorkforceDataUploadSection } from "@/components/overview/WorkforceDataUploadSection";
 import { WorkforceUnifiedDashboard } from "./WorkforceUnifiedDashboard";
 
 interface ErrorState {
@@ -226,7 +227,11 @@ export function WorkforceEquityWorkspace() {
             onExplain={() => void handleExplain()}
           />
 
-          <div className="flex items-start gap-2 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3 text-xs text-[#7A7A7A]">
+          <WorkforceDataUploadSection
+            onAnalyzed={() => void loadAnalytics(buildPayload())}
+          />
+
+          <div className="flex items-start gap-2 rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-3 text-xs text-[#7A7A7A]">
             <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141414]" />
             <span>{payGap.descriptive_disclaimer}</span>
           </div>

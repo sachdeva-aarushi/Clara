@@ -157,6 +157,7 @@ class ResumeExtractResponse(BaseModel):
     word_count: int
     years_experience: int
     matched_skills: list[str]
+    extracted_candidate_name: str | None = None
 
 
 class FullComparisonRequest(BaseModel):
@@ -186,11 +187,29 @@ class ResumeMetricSummary(BaseModel):
     word_count: int
 
 
+class RubricEvidenceMappingItem(BaseModel):
+    competency_key: str
+    requirement: str
+    primary_resume_excerpt: str
+    primary_transcript_excerpt: str
+    primary_transcript_timestamp: str | None = None
+    primary_coverage: Literal["strong", "partial", "missing"]
+    primary_evaluator_score: float | None = None
+    primary_evaluator_remarks: str
+    secondary_resume_excerpt: str
+    secondary_transcript_excerpt: str
+    secondary_transcript_timestamp: str | None = None
+    secondary_coverage: Literal["strong", "partial", "missing"]
+    secondary_evaluator_score: float | None = None
+    secondary_evaluator_remarks: str
+
+
 class AsymmetryFinding(BaseModel):
     category: AsymmetryCategory
     label: str
     status: AsymmetryStatus
     severity: Literal["high", "medium", "low"]
+    linked_requirement: str | None = None
     primary_excerpt: str
     secondary_excerpt: str
     explanation: str
@@ -213,9 +232,13 @@ class FullComparisonResponse(BaseModel):
     secondary_interview_id: str
     primary_name: str
     secondary_name: str
+    primary_interviewer: str | None = None
+    secondary_interviewer: str | None = None
+    interview_conditions_note: str | None = None
     role_title: str
     rubric_version: int
     rubric_breakdown: list[RubricBreakdownItem]
+    rubric_evidence_mapping: list[RubricEvidenceMappingItem] = Field(default_factory=list)
     primary_resume: ResumeMetricSummary
     secondary_resume: ResumeMetricSummary
     asymmetry_findings: list[AsymmetryFinding]
@@ -273,7 +296,25 @@ def extract_resume_text_from_bytes(filename: str, content: bytes) -> ResumeExtra
         word_count=word_count,
         years_experience=years_experience,
         matched_skills=matched_skills,
+        extracted_candidate_name=_extract_candidate_name_from_resume(raw_text),
     )
+
+
+def _extract_candidate_name_from_resume(raw_text: str) -> str | None:
+    """Heuristically extract candidate name from top non-empty resume lines for user confirmation."""
+    skip_tokens = ("resume", "curriculum", "vitae", "cv", "email", "phone", "http", "@", "linkedin", "github")
+    for raw_line in raw_text.splitlines()[:8]:
+        line = re.sub(r"[^A-Za-z\s\-'.]", " ", raw_line).strip()
+        line = re.sub(r"\s+", " ", line)
+        if not line or len(line) > 48:
+            continue
+        lowered = line.lower()
+        if any(tok in lowered for tok in skip_tokens):
+            continue
+        words = line.split()
+        if 2 <= len(words) <= 4 and all(w[0].isupper() for w in words if w):
+            return line
+    return None
 
 
 def _resume_summary(filename: str | None, text: str) -> ResumeMetricSummary:
@@ -603,6 +644,124 @@ def _deterministic_asymmetry_analysis(
     )
 
 
+def _find_best_excerpt(text: str, keywords: list[str]) -> tuple[str, Literal["strong", "partial", "missing"]]:
+    if not text or not text.strip():
+        return "No source evidence provided.", "missing"
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text.strip()) if s.strip()]
+    best_sent = ""
+    best_hits = 0
+    for s in sentences:
+        low = s.lower()
+        hits = sum(1 for kw in keywords if kw in low)
+        if hits > best_hits:
+            best_hits = hits
+            best_sent = s
+    if best_hits >= 2:
+        return best_sent[:240], "strong"
+    if best_hits == 1:
+        return best_sent[:240], "partial"
+    if sentences:
+        return sentences[0][:240], "partial"
+    return "No direct match found.", "missing"
+
+
+def _find_transcript_turn_excerpt(
+    interview: Interview,
+    transcript_text: str,
+    keywords: list[str],
+) -> tuple[str, str | None, Literal["strong", "partial", "missing"]]:
+    turns = interview.transcript_turns or []
+    best_text = ""
+    best_ts: str | None = None
+    best_hits = 0
+    for turn in turns:
+        if not isinstance(turn, dict):
+            continue
+        txt = str(turn.get("text") or turn.get("answer") or "").strip()
+        if not txt:
+            continue
+        low = txt.lower()
+        hits = sum(1 for kw in keywords if kw in low)
+        if hits > best_hits:
+            best_hits = hits
+            best_text = txt
+            ts_val = turn.get("timestamp") or turn.get("start")
+            best_ts = str(ts_val) if ts_val is not None else None
+    if best_text:
+        cov: Literal["strong", "partial", "missing"] = "strong" if best_hits >= 2 else "partial"
+        return best_text[:240], best_ts, cov
+    excerpt, cov = _find_best_excerpt(transcript_text, keywords)
+    return excerpt, None, cov
+
+
+def _build_rubric_evidence_mapping(
+    role: Role | None,
+    primary: Interview,
+    secondary: Interview,
+    p_resume_text: str,
+    s_resume_text: str,
+    p_transcript: str,
+    s_transcript: str,
+    p_remarks: str,
+    s_remarks: str,
+    p_scores_list: list[dict],
+    s_scores_list: list[dict],
+) -> list[RubricEvidenceMappingItem]:
+    rubric = role.rubric if role and isinstance(role.rubric, dict) else {}
+    criteria = rubric.get("criteria") if isinstance(rubric.get("criteria"), list) else []
+    p_score_map = {str(item.get("competency_key") or "").lower(): item for item in p_scores_list if isinstance(item, dict)}
+    s_score_map = {str(item.get("competency_key") or "").lower(): item for item in s_scores_list if isinstance(item, dict)}
+
+    mapped: list[RubricEvidenceMappingItem] = []
+    for idx, crit in enumerate(criteria[:8]):
+        if not isinstance(crit, dict):
+            continue
+        key = str(crit.get("competency_key") or f"criterion_{idx + 1}").strip()
+        name = str(crit.get("competency_name") or key).strip()
+        question_prompt = str(crit.get("question_prompt") or "").strip()
+        requirement = f"{name}: {question_prompt}" if question_prompt else name
+        keywords = [
+            w.lower()
+            for w in re.findall(r"[A-Za-z]{4,}", f"{name} {question_prompt}")
+            if w.lower() not in {"with", "that", "this", "from", "your", "when", "what", "describe"}
+        ] or [name.lower()]
+
+        p_res_ex, p_res_cov = _find_best_excerpt(p_resume_text, keywords)
+        s_res_ex, s_res_cov = _find_best_excerpt(s_resume_text, keywords)
+        p_tr_ex, p_tr_ts, p_tr_cov = _find_transcript_turn_excerpt(primary, p_transcript, keywords)
+        s_tr_ex, s_tr_ts, s_tr_cov = _find_transcript_turn_excerpt(secondary, s_transcript, keywords)
+
+        p_sc_obj = p_score_map.get(key.lower())
+        s_sc_obj = s_score_map.get(key.lower())
+
+        def _combine_cov(a: Literal["strong", "partial", "missing"], b: Literal["strong", "partial", "missing"]) -> Literal["strong", "partial", "missing"]:
+            if a == "strong" or b == "strong":
+                return "strong"
+            if a == "partial" or b == "partial":
+                return "partial"
+            return "missing"
+
+        mapped.append(
+            RubricEvidenceMappingItem(
+                competency_key=key,
+                requirement=requirement,
+                primary_resume_excerpt=p_res_ex,
+                primary_transcript_excerpt=p_tr_ex,
+                primary_transcript_timestamp=p_tr_ts,
+                primary_coverage=_combine_cov(p_res_cov, p_tr_cov),
+                primary_evaluator_score=float(p_sc_obj["score"]) if p_sc_obj and p_sc_obj.get("score") is not None else None,
+                primary_evaluator_remarks=str(p_sc_obj.get("evidence_note") or p_remarks[:180]) if p_sc_obj else (p_remarks[:180] or "No remarks recorded."),
+                secondary_resume_excerpt=s_res_ex,
+                secondary_transcript_excerpt=s_tr_ex,
+                secondary_transcript_timestamp=s_tr_ts,
+                secondary_coverage=_combine_cov(s_res_cov, s_tr_cov),
+                secondary_evaluator_score=float(s_sc_obj["score"]) if s_sc_obj and s_sc_obj.get("score") is not None else None,
+                secondary_evaluator_remarks=str(s_sc_obj.get("evidence_note") or s_remarks[:180]) if s_sc_obj else (s_remarks[:180] or "No remarks recorded."),
+            )
+        )
+    return mapped
+
+
 def run_full_candidate_comparison(
     db: Session,
     payload: FullComparisonRequest,
@@ -663,6 +822,28 @@ def run_full_candidate_comparison(
     p_scores_list = list(p_eval.scores) if p_eval and p_eval.scores else []
     s_scores_list = list(s_eval.scores) if s_eval and s_eval.scores else []
     base_rubric = _build_rubric_breakdown(role, p_scores_list, s_scores_list)
+    rubric_mapping = _build_rubric_evidence_mapping(
+        role=role,
+        primary=primary,
+        secondary=secondary,
+        p_resume_text=p_resume_text,
+        s_resume_text=s_resume_text,
+        p_transcript=p_transcript,
+        s_transcript=s_transcript,
+        p_remarks=p_remarks,
+        s_remarks=s_remarks,
+        p_scores_list=p_scores_list,
+        s_scores_list=s_scores_list,
+    )
+    p_interviewer = p_eval.evaluator_name if p_eval else primary.interviewer_name
+    s_interviewer = s_eval.evaluator_name if s_eval else secondary.interviewer_name
+    conditions_note = (
+        f"Evaluators: {p_interviewer or 'Unspecified'} ({primary.interview_round or 'Round N/A'}) vs. "
+        f"{s_interviewer or 'Unspecified'} ({secondary.interview_round or 'Round N/A'}). "
+        "Different interviewers or interview rounds may explain scoring variance unless language asymmetry is unsupported by evidence."
+        if (p_interviewer != s_interviewer or primary.interview_round != secondary.interview_round)
+        else f"Shared evaluator/round conditions ({p_interviewer or 'Unspecified'}, {primary.interview_round or 'Standard Round'})."
+    )
 
     demographic_data_provided = bool((payload.primary_voluntary_demographic or "").strip()) and bool(
         (payload.secondary_voluntary_demographic or "").strip()
@@ -716,9 +897,13 @@ def run_full_candidate_comparison(
             secondary_interview_id=str(secondary.id),
             primary_name=p_name,
             secondary_name=s_name,
+            primary_interviewer=p_interviewer,
+            secondary_interviewer=s_interviewer,
+            interview_conditions_note=conditions_note,
             role_title=role_title,
             rubric_version=rubric_version,
             rubric_breakdown=base_rubric if base_rubric else ai_result.rubric_breakdown,
+            rubric_evidence_mapping=rubric_mapping,
             primary_resume=p_resume_metrics,
             secondary_resume=s_resume_metrics,
             asymmetry_findings=ai_result.asymmetry_findings,
@@ -740,14 +925,22 @@ def run_full_candidate_comparison(
             p_demo=payload.primary_voluntary_demographic,
             s_demo=payload.secondary_voluntary_demographic,
         )
+        default_req = rubric_mapping[0].requirement if rubric_mapping else f"{role_title} Rubric v{rubric_version}"
+        for f in findings:
+            if not f.linked_requirement:
+                f.linked_requirement = default_req
         return FullComparisonResponse(
             primary_interview_id=str(primary.id),
             secondary_interview_id=str(secondary.id),
             primary_name=p_name,
             secondary_name=s_name,
+            primary_interviewer=p_interviewer,
+            secondary_interviewer=s_interviewer,
+            interview_conditions_note=conditions_note,
             role_title=role_title,
             rubric_version=rubric_version,
             rubric_breakdown=base_rubric,
+            rubric_evidence_mapping=rubric_mapping,
             primary_resume=p_resume_metrics,
             secondary_resume=s_resume_metrics,
             asymmetry_findings=findings,

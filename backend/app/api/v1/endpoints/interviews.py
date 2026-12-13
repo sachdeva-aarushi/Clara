@@ -20,7 +20,7 @@ from app.schemas.evaluation_integrity import (
     TranscriptUpdateRequest,
 )
 from app.services.ai.base import AIProvider
-from app.services.ai.factory import get_ai_provider
+from app.services.ai.factory import get_ai_provider, get_transcription_provider
 from app.services.evaluation_integrity.analyzer import (
     analyze_interview,
     archive_interview,
@@ -195,7 +195,7 @@ def transcribe_uploaded_audio_endpoint(
 ) -> InterviewDetailResponse:
     override = request.app.dependency_overrides.get(get_active_ai_provider)
     provider_resolver = (
-        override if override is not None else lambda: get_active_ai_provider(settings)
+        override if override is not None else lambda: get_transcription_provider(settings)
     )
     return transcribe_uploaded_audio(
         db,

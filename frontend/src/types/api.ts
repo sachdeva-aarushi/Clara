@@ -1151,6 +1151,7 @@ export interface ResumeExtractResponse {
   word_count: number;
   years_experience: number;
   matched_skills: string[];
+  extracted_candidate_name?: string | null;
 }
 
 export interface FullComparisonRequest {
@@ -1173,11 +1174,29 @@ export type AsymmetryCategory =
   | "evidence_asymmetry"
   | "evaluation_consistency";
 
+export interface RubricEvidenceMappingItem {
+  competency_key: string;
+  requirement: string;
+  primary_resume_excerpt: string;
+  primary_transcript_excerpt: string;
+  primary_transcript_timestamp?: string | null;
+  primary_coverage: "strong" | "partial" | "missing";
+  primary_evaluator_score?: number | null;
+  primary_evaluator_remarks: string;
+  secondary_resume_excerpt: string;
+  secondary_transcript_excerpt: string;
+  secondary_transcript_timestamp?: string | null;
+  secondary_coverage: "strong" | "partial" | "missing";
+  secondary_evaluator_score?: number | null;
+  secondary_evaluator_remarks: string;
+}
+
 export interface AsymmetryFinding {
   category: AsymmetryCategory;
   label: string;
   status: "flagged" | "review" | "aligned";
   severity: "high" | "medium" | "low";
+  linked_requirement?: string | null;
   primary_excerpt: string;
   secondary_excerpt: string;
   explanation: string;
@@ -1213,9 +1232,13 @@ export interface FullComparisonResponse {
   secondary_interview_id: string;
   primary_name: string;
   secondary_name: string;
+  primary_interviewer?: string | null;
+  secondary_interviewer?: string | null;
+  interview_conditions_note?: string | null;
   role_title: string;
   rubric_version: number;
   rubric_breakdown: RubricBreakdownItem[];
+  rubric_evidence_mapping?: RubricEvidenceMappingItem[];
   primary_resume: ResumeMetricSummary;
   secondary_resume: ResumeMetricSummary;
   asymmetry_findings: AsymmetryFinding[];
@@ -1422,6 +1445,7 @@ export interface ApplicationOutcomeMetric {
 
 export interface PromotionProgressionSection {
   velocity_available: boolean;
+  retention_available?: boolean;
   velocity_by_gender: PromotionVelocityGroupMetric[];
   broken_rung: BrokenRungSummary;
   performance_to_promotion: PerformancePromotionRow[];

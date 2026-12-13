@@ -183,7 +183,7 @@ export function WorkforceUnifiedDashboard({
               Min Cohort n={fullIntel?.min_cohort_size ?? payGap.min_cohort_size}
             </span>
             {lastImport ? (
-              <span className="rounded-full border border-[#EF6131]/30 bg-[#EF6131]/10 px-3 py-1 font-medium text-[#EF6131]">
+              <span className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 font-medium text-[#141414]">
                 Last Import: {lastImport.file_name} (v{lastImport.dataset_version})
               </span>
             ) : null}
@@ -293,7 +293,7 @@ export function WorkforceUnifiedDashboard({
               Progression Coverage: <strong className="text-[#141414]">{coverage.progression_coverage_pct.toFixed(1)}%</strong>
             </span>
             {coverage.unmatched_compensation_ids.length > 0 || coverage.unmatched_progression_ids.length > 0 ? (
-              <span className="font-medium text-[#EF6131]">
+              <span className="font-medium text-[#141414]">
                 Unmatched IDs: {coverage.unmatched_compensation_ids.length} comp / {coverage.unmatched_progression_ids.length} progression
               </span>
             ) : null}
@@ -330,7 +330,7 @@ export function WorkforceUnifiedDashboard({
 
         <div className="rounded-[16px] border border-[#E7E7E7] bg-white p-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)] transition duration-200 hover:-translate-y-0.5">
           <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A]">Raw Pay Gap</p>
-          <p className="mt-2 text-2xl font-semibold text-[#EF6131]">
+          <p className="mt-2 text-2xl font-semibold text-[#141414]">
             {formatPct(kpis?.raw_gender_pay_gap_pct, true)}
           </p>
           <p className="mt-1 text-[11px] text-[#7A7A7A]">Unadjusted mean diff</p>
@@ -352,10 +352,10 @@ export function WorkforceUnifiedDashboard({
           <p className="mt-1 text-[11px] text-[#7A7A7A]">Women vs Men rate</p>
         </div>
 
-        <div className="rounded-[16px] bg-[#EF6131] p-4 text-white shadow-[0_10px_24px_rgba(239,97,49,0.22)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-white/85">Open Findings</p>
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
+          <p className="text-[11px] uppercase tracking-wider text-white/75">Open Findings</p>
           <p className="mt-2 text-2xl font-semibold">{kpis?.open_workforce_findings ?? findings.length}</p>
-          <p className="mt-1 text-[11px] text-white/85">Deterministic flags</p>
+          <p className="mt-1 text-[11px] text-white/75">Deterministic flags</p>
         </div>
       </section>
 
@@ -363,7 +363,7 @@ export function WorkforceUnifiedDashboard({
       <section id="compensation" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7E7E7] pb-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
               01 · Compensation Intelligence
             </p>
             <h2 className="mt-1 text-lg font-semibold text-[#141414]">
@@ -398,7 +398,7 @@ export function WorkforceUnifiedDashboard({
                   <Tooltip formatter={(value) => formatCurrency(Number(value))} />
                   <Legend />
                   <Bar dataKey="Mean" fill="#141414" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="Median" fill="#EF6131" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Median" fill="#7A7A7A" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -417,7 +417,7 @@ export function WorkforceUnifiedDashboard({
                   <Tooltip formatter={(value) => formatCurrency(Number(value))} />
                   <Legend />
                   <Bar dataKey="Base" stackId="comp" fill="#141414" />
-                  <Bar dataKey="Bonus" stackId="comp" fill="#EF6131" />
+                  <Bar dataKey="Bonus" stackId="comp" fill="#7A7A7A" />
                   <Bar dataKey="Equity" stackId="comp" fill="#7A7A7A" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -512,10 +512,10 @@ export function WorkforceUnifiedDashboard({
             {fullIntel?.compensation_intelligence.anomalies.map((anom) => (
               <div
                 key={anom.id}
-                className="rounded-2xl border border-[#EF6131]/30 bg-[#EF6131]/5 p-4"
+                className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#EF6131]">{anom.cohort_label}</span>
+                  <span className="text-xs font-semibold text-[#7A7A7A]">{anom.cohort_label}</span>
                   <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-[11px] font-medium text-white">
                     n={anom.sample_size}
                   </span>
@@ -533,7 +533,7 @@ export function WorkforceUnifiedDashboard({
       <section id="representation" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7E7E7] pb-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
               02 · Leadership & Representation Intelligence
             </p>
             <h2 className="mt-1 text-lg font-semibold text-[#141414]">
@@ -541,7 +541,7 @@ export function WorkforceUnifiedDashboard({
             </h2>
           </div>
           {fullIntel?.leadership_representation.largest_drop_off_transition ? (
-            <span className="rounded-full border border-[#EF6131]/40 bg-[#EF6131]/10 px-3 py-1 text-xs font-semibold text-[#EF6131]">
+            <span className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-semibold text-[#7A7A7A]">
               Largest Drop-off: {fullIntel.leadership_representation.largest_drop_off_transition} (
               -{fullIntel.leadership_representation.largest_drop_off_pp?.toFixed(1)} pp)
             </span>
@@ -561,7 +561,7 @@ export function WorkforceUnifiedDashboard({
                   <YAxis unit="%" tick={{ fill: "#7A7A7A", fontSize: 11 }} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="Women" stackId="pipe" fill="#EF6131" />
+                  <Bar dataKey="Women" stackId="pipe" fill="#7A7A7A" />
                   <Bar dataKey="Men" stackId="pipe" fill="#141414" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -586,7 +586,7 @@ export function WorkforceUnifiedDashboard({
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[#F6F6F6]">
                       <div
-                        className="h-full rounded-full bg-[#EF6131]"
+                        className="h-full rounded-full bg-[#141414]"
                         style={{ width: `${share ?? 0}%` }}
                       />
                     </div>
@@ -608,7 +608,7 @@ export function WorkforceUnifiedDashboard({
       {/* SECTION 3: PROMOTION & CAREER PROGRESSION INTELLIGENCE */}
       <section id="promotion" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
         <div className="border-b border-[#E7E7E7] pb-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
             03 · Promotion & Career Progression Intelligence
           </p>
           <h2 className="mt-1 text-lg font-semibold text-[#141414]">
@@ -619,7 +619,7 @@ export function WorkforceUnifiedDashboard({
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
           {/* Broken Rung Card */}
           <div className="rounded-2xl bg-[#141414] p-5 text-white">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A7A7A]">
               Broken Rung Analysis (IC → Management)
             </p>
             <div className="mt-3 flex items-baseline gap-3">
@@ -688,7 +688,7 @@ export function WorkforceUnifiedDashboard({
                     <td className="px-4 py-2.5">
                       {row.is_suppressed ? `Suppressed (n=${row.men_count})` : `${formatPct(row.men_rate_pct)} (n=${row.men_count})`}
                     </td>
-                    <td className="px-4 py-2.5 font-semibold text-[#EF6131]">
+                    <td className="px-4 py-2.5 font-semibold text-[#7A7A7A]">
                       {row.is_suppressed ? "Suppressed" : formatPp(row.gap_pp)}
                     </td>
                   </tr>
@@ -707,7 +707,7 @@ export function WorkforceUnifiedDashboard({
       <section id="history" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] pb-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
               04 · Historical Equity Trends
             </p>
             <h2 className="mt-1 text-lg font-semibold text-[#141414]">
@@ -720,8 +720,8 @@ export function WorkforceUnifiedDashboard({
         </div>
 
         {fullIntel?.historical_trends.limitation_notice ? (
-          <div className="mt-4 rounded-2xl border border-[#EF6131]/30 bg-[#EF6131]/5 p-4 text-xs text-[#141414]">
-            <strong className="text-[#EF6131]">Historical Data Limitation:</strong>{" "}
+          <div className="mt-4 rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4 text-xs text-[#141414]">
+            <strong className="text-[#7A7A7A]">Historical Data Limitation:</strong>{" "}
             {fullIntel.historical_trends.limitation_notice}
           </div>
         ) : null}
@@ -735,7 +735,7 @@ export function WorkforceUnifiedDashboard({
                 <YAxis unit="%" tick={{ fill: "#7A7A7A", fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="raw_pay_gap_pct" name="Raw Pay Gap %" stroke="#EF6131" strokeWidth={2.5} />
+                <Line type="monotone" dataKey="raw_pay_gap_pct" name="Raw Pay Gap %" stroke="#7A7A7A" strokeWidth={2.5} />
                 <Line type="monotone" dataKey="like_for_like_pay_gap_pct" name="Like-for-Like Gap %" stroke="#141414" strokeWidth={2.5} />
                 <Line type="monotone" dataKey="women_leadership_pct" name="Women Leadership %" stroke="#7A7A7A" strokeWidth={2} />
               </LineChart>
@@ -748,7 +748,7 @@ export function WorkforceUnifiedDashboard({
       {funnelChartData.length > 0 ? (
         <section id="hiring" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
           <div className="border-b border-[#E7E7E7] pb-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
               05 · Hiring Analytics Funnel
             </p>
             <h2 className="mt-1 text-lg font-semibold text-[#141414]">
@@ -764,7 +764,7 @@ export function WorkforceUnifiedDashboard({
                 <Tooltip />
                 <Legend />
                 <Area type="monotone" dataKey="Screen" stroke="#141414" fill="#141414" fillOpacity={0.12} />
-                <Area type="monotone" dataKey="Offer" stroke="#EF6131" fill="#EF6131" fillOpacity={0.18} />
+                <Area type="monotone" dataKey="Offer" stroke="#7A7A7A" fill="#7A7A7A" fillOpacity={0.18} />
                 <Area type="monotone" dataKey="Hire" stroke="#7A7A7A" fill="#7A7A7A" fillOpacity={0.12} />
               </AreaChart>
             </ResponsiveContainer>
@@ -776,7 +776,7 @@ export function WorkforceUnifiedDashboard({
       <section id="findings" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
         <div className="flex items-center justify-between border-b border-[#E7E7E7] pb-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
               06 · Clara&apos;s Workforce Findings
             </p>
             <h2 className="mt-1 text-lg font-semibold text-[#141414]">
@@ -803,7 +803,7 @@ export function WorkforceUnifiedDashboard({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
                           f.severity === "high"
-                            ? "bg-[#EF6131] text-white"
+                            ? "bg-[#141414] text-white"
                             : "bg-[#141414] text-white"
                         }`}
                       >
@@ -850,7 +850,7 @@ export function WorkforceUnifiedDashboard({
       <section className="rounded-[20px] bg-[#141414] p-6 text-white shadow-[0_16px_40px_rgba(20,20,20,0.18)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7A7A7A]">
               CLARA — WORKFORCE INTELLIGENCE
             </p>
             <h2 className="mt-1.5 text-xl font-semibold text-white">
@@ -862,7 +862,7 @@ export function WorkforceUnifiedDashboard({
             </p>
             {explanation ? (
               <div className="mt-4 rounded-2xl border border-white/15 bg-white/5 p-4 text-xs leading-relaxed text-white/90">
-                <p className="font-semibold text-[#EF6131]">Clara Narrative Analysis</p>
+                <p className="font-semibold text-[#7A7A7A]">Clara Narrative Analysis</p>
                 <p className="mt-1">{explanation.summary}</p>
               </div>
             ) : null}
@@ -885,7 +885,7 @@ export function WorkforceUnifiedDashboard({
                   autoSend: true,
                 })
               }
-              className="rounded-xl bg-[#EF6131] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(239,97,49,0.35)] transition hover:bg-[#d95224]"
+              className="rounded-xl bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#141414] transition hover:bg-[#E7E7E7]"
             >
               Discuss with Clara
             </button>

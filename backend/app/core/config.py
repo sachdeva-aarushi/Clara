@@ -44,11 +44,18 @@ class Settings(BaseSettings):
     supabase_storage_bucket: str = "clara-demo-assets"
 
     ai_provider: str = "groq"
+    ai_api_key: str = ""
+    ai_model: str = ""
+    ai_base_url: str = ""
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     groq_transcription_model: str = "whisper-large-v3-turbo"
     groq_base_url: str = "https://api.groq.com/openai/v1"
 
+    transcription_provider: str = "groq"
+    transcription_api_key: str = ""
+    transcription_model: str = ""
+    transcription_base_url: str = ""
     transcription_mode: str = "verified_transcript"
     max_upload_mb: int = 15
     min_cohort_size: int = 10

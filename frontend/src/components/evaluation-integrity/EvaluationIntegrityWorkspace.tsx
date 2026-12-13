@@ -13,21 +13,18 @@ import {
 } from "@/components/shared/icons";
 import {
   ApiClientError,
-  analyzeInterview,
-  archiveInterview,
   compareEvaluations,
-  deleteInterview,
   listInterviews,
-  loadHeroDemo,
+  listRoles,
   reviewFinding,
   transcribeInterview,
-  transcribeInterviewAudio,
   uploadInterviewAudio,
 } from "@/lib/api/client";
 import type {
   EvaluationComparisonResponse,
   FindingReviewRequest,
   InterviewDetailResponse,
+  RoleSummary,
 } from "@/types/api";
 import { AddInterviewModal } from "./AddInterviewModal";
 import {
@@ -69,21 +66,6 @@ function selectCandidatePair(
     return [interviews[0], null];
   }
 
-  const daniel = interviews.find(
-    (item) =>
-      item.candidate.candidate_code === "CAND-DANIEL-01" ||
-      item.candidate.display_name.toLowerCase() === "daniel"
-  );
-  const maya = interviews.find(
-    (item) =>
-      item.candidate.candidate_code === "CAND-MAYA-02" ||
-      item.candidate.display_name.toLowerCase() === "maya"
-  );
-
-  if (daniel && maya && daniel.role_id === maya.role_id) {
-    return [daniel, maya];
-  }
-
   for (let i = 0; i < interviews.length; i += 1) {
     const first = interviews[i];
     const match = interviews.find(
@@ -102,7 +84,6 @@ export function EvaluationIntegrityWorkspace() {
   const [comparisons, setComparisons] = useState<
     EvaluationComparisonResponse[]
   >([]);
-  const [heroDemoRevision, setHeroDemoRevision] = useState(0);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(
     null
   );
@@ -126,24 +107,24 @@ export function EvaluationIntegrityWorkspace() {
       replaceInterview(updatedInterview);
     }
   }
-  const [showArchived, setShowArchived] = useState(false);
+  const [roles, setRoles] = useState<RoleSummary[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingInterview, setEditingInterview] =
     useState<InterviewDetailResponse | null>(null);
-  const [busyInterviewId, setBusyInterviewId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingHeroDemo, setIsLoadingHeroDemo] = useState(false);
   const [workspaceError, setWorkspaceError] =
     useState<WorkspaceErrorState | null>(null);
 
   const fetchWorkspace = useCallback(
-    async (includeArchived: boolean, signal?: AbortSignal) => {
-      const res = await listInterviews(
-        { include_archived: includeArchived },
-        signal
-      );
+    async (_includeArchived: boolean, signal?: AbortSignal) => {
+      const [res, rolesRes] = await Promise.all([
+        listInterviews({ include_archived: false }, signal),
+        listRoles(signal),
+      ]);
       setInterviews(res.items);
       setComparisons(res.comparisons);
+      setRoles(rolesRes.items);
     },
     []
   );
@@ -152,11 +133,15 @@ export function EvaluationIntegrityWorkspace() {
     const controller = new AbortController();
     let active = true;
 
-    listInterviews({ include_archived: showArchived }, controller.signal)
-      .then((res) => {
+    Promise.all([
+      listInterviews({ include_archived: false }, controller.signal),
+      listRoles(controller.signal),
+    ])
+      .then(([res, rolesRes]) => {
         if (!active) return;
         setInterviews(res.items);
         setComparisons(res.comparisons);
+        setRoles(rolesRes.items);
         setWorkspaceError(null);
       })
       .catch((err) => {
@@ -177,7 +162,7 @@ export function EvaluationIntegrityWorkspace() {
       active = false;
       controller.abort();
     };
-  }, [showArchived]);
+  }, []);
 
   // Real backend polling while any interview is actively transcribing or analyzing
   useEffect(() => {
@@ -188,43 +173,22 @@ export function EvaluationIntegrityWorkspace() {
     );
     if (!hasInFlight) return;
     const timer = setInterval(() => {
-      void fetchWorkspace(showArchived).catch(() => undefined);
+      void fetchWorkspace(false).catch(() => undefined);
     }, 3000);
     return () => clearInterval(timer);
-  }, [interviews, fetchWorkspace, showArchived]);
+  }, [interviews, fetchWorkspace]);
 
   async function refreshWorkspace() {
     setIsLoading(true);
     setWorkspaceError(null);
     try {
-      await fetchWorkspace(showArchived);
+      await fetchWorkspace(false);
     } catch (err) {
       setWorkspaceError(
         toWorkspaceError(err, "Unable to refresh Stage 2 interviews.")
       );
     } finally {
       setIsLoading(false);
-    }
-  }
-
-  async function handleLoadHeroDemo() {
-    setWorkspaceError(null);
-    setIsLoadingHeroDemo(true);
-    try {
-      const res = await loadHeroDemo({});
-      setInterviews(res.interviews);
-      setComparisons(res.comparisons);
-      setHeroDemoRevision((prev) => prev + 1);
-      setSelectedFindingId(res.comparisons[0]?.findings[0]?.id ?? null);
-    } catch (err) {
-      setWorkspaceError(
-        toWorkspaceError(
-          err,
-          "Unable to load the Daniel vs. Maya hero scenario."
-        )
-      );
-    } finally {
-      setIsLoadingHeroDemo(false);
     }
   }
 
@@ -244,95 +208,20 @@ export function EvaluationIntegrityWorkspace() {
     return updated;
   }
 
-  async function handleAnalyze(
-    interviewId: string
-  ): Promise<InterviewDetailResponse> {
-    setBusyInterviewId(interviewId);
-    try {
-      const updated = await analyzeInterview(interviewId);
-      replaceInterview(updated);
-      return updated;
-    } finally {
-      setBusyInterviewId(null);
-    }
-  }
-
   async function handleUploadAudio(interviewId: string, file: File) {
-    setBusyInterviewId(interviewId);
-    try {
-      const updated = await uploadInterviewAudio(interviewId, file);
-      replaceInterview(updated);
-    } finally {
-      setBusyInterviewId(null);
-    }
+    const updated = await uploadInterviewAudio(interviewId, file);
+    replaceInterview(updated);
   }
 
-  async function handleTranscribeAudio(interviewId: string) {
-    setWorkspaceError(null);
-    setBusyInterviewId(interviewId);
-    try {
-      const updated = await transcribeInterviewAudio(interviewId);
-      replaceInterview(updated);
-    } catch (err) {
-      setWorkspaceError(
-        toWorkspaceError(
-          err,
-          "Automatic Groq speech-to-text transcription failed."
-        )
-      );
-    } finally {
-      setBusyInterviewId(null);
-    }
-  }
+  const scopedInterviews = selectedRoleId
+    ? interviews.filter((item) => item.role_id === selectedRoleId)
+    : interviews;
 
-  async function handleArchiveInterview(
-    interviewId: string,
-    archived: boolean
-  ) {
-    setWorkspaceError(null);
-    setBusyInterviewId(interviewId);
-    try {
-      await archiveInterview(interviewId, { archived });
-      await fetchWorkspace(showArchived);
-    } catch (err) {
-      setWorkspaceError(
-        toWorkspaceError(err, "Unable to update interview archive status.")
-      );
-    } finally {
-      setBusyInterviewId(null);
-    }
-  }
-
-  async function handleDeleteInterview(interviewId: string) {
-    setWorkspaceError(null);
-    setBusyInterviewId(interviewId);
-    try {
-      await deleteInterview(interviewId);
-      if (selectedPrimaryId === interviewId) setSelectedPrimaryId(null);
-      if (selectedSecondaryId === interviewId) setSelectedSecondaryId(null);
-      await fetchWorkspace(showArchived);
-    } catch (err) {
-      setWorkspaceError(
-        toWorkspaceError(err, "Unable to delete interview record.")
-      );
-    } finally {
-      setBusyInterviewId(null);
-    }
-  }
-
-  function handleSelectFromLibrary(iv: InterviewDetailResponse) {
-    if (!selectedPrimaryId || selectedPrimaryId === iv.id) {
-      setSelectedPrimaryId(iv.id);
-      return;
-    }
-    setSelectedSecondaryId(iv.id);
-  }
-
-  const [defaultPrimary, defaultSecondary] = selectCandidatePair(interviews);
+  const [defaultPrimary, defaultSecondary] = selectCandidatePair(scopedInterviews);
   const primaryInterview =
-    interviews.find((item) => item.id === selectedPrimaryId) ?? defaultPrimary;
+    scopedInterviews.find((item) => item.id === selectedPrimaryId) ?? defaultPrimary;
   const secondaryInterview =
-    interviews.find(
+    scopedInterviews.find(
       (item) =>
         item.id === selectedSecondaryId && item.id !== primaryInterview?.id
     ) ??
@@ -407,41 +296,59 @@ export function EvaluationIntegrityWorkspace() {
 
   return (
     <div className="space-y-6">
-      {/* Workspace Actions */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingInterview(null);
-                setIsModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-[#FFFFFF] shadow-[0_8px_18px_-8px_rgba(239,97,49,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414]"
-            >
-              <PlusIcon className="h-3.5 w-3.5" />
-              <span>Add New Interview</span>
-            </button>
-            <button
-              type="button"
-              disabled={isLoading || isLoadingHeroDemo}
-              onClick={() => void refreshWorkspace()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414] disabled:opacity-50"
-            >
-              <RefreshCwIcon className="h-3.5 w-3.5" />
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              disabled={isLoadingHeroDemo}
-              onClick={() => void handleLoadHeroDemo()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414] disabled:opacity-50"
-            >
-              <span>
-                {isLoadingHeroDemo
-                  ? "Loading Hero Scenario..."
-                  : "Load Hero Scenario (Daniel vs. Maya)"}
-              </span>
-            </button>
-      </div>
+      {/* Create Candidate Comparison Bar */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] px-5 py-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
+              Create Candidate Comparison
+            </p>
+            <h2 className="text-sm font-semibold text-[#141414]">
+              Select Approved Role &amp; Candidate Pair
+            </h2>
+          </div>
+          <select
+            aria-label="Filter by Approved Role and Rubric"
+            value={selectedRoleId}
+            onChange={(e) => {
+              setSelectedRoleId(e.target.value);
+              setSelectedPrimaryId(null);
+              setSelectedSecondaryId(null);
+            }}
+            className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] focus:border-[#141414] focus:outline-none"
+          >
+            <option value="">All Published / Approved Roles</option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.title} ({r.seniority} · Rubric v{r.rubric_version})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingInterview(null);
+              setIsModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#2A2A2A]"
+          >
+            <PlusIcon className="h-3.5 w-3.5" />
+            <span>Add Candidate / Interview</span>
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => void refreshWorkspace()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
+          >
+            <RefreshCwIcon className="h-3.5 w-3.5" />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </section>
 
       {workspaceError ? (
         <ErrorBanner
@@ -458,17 +365,17 @@ export function EvaluationIntegrityWorkspace() {
           label="Loading candidate interviews and evaluations"
           description="Retrieving persisted interview transcripts, rubric scores, and comparison findings."
         />
-      ) : interviews.length === 0 ? (
+      ) : scopedInterviews.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheckIcon className="h-5 w-5" />}
-          badgeLabel="Stage 2 Ready"
+          badgeLabel="Stage 2 Intake"
           badgeVariant="navy"
-          title="No candidate interviews loaded yet"
-          description="Load the Northstar Technologies synthetic hero scenario (Daniel and Maya) to inspect identical scripted technical answers, audio-unavailable fallback, competency evidence extraction, and contrasting evaluator feedback."
+          title="No candidate interviews added yet"
+          description="Add two candidate interviews for an approved job description and rubric version to upload resumes, transcribe recordings, map evidence to rubric criteria, and run comparison checks."
           details={[
-            "Daniel (CAND-DANIEL-01) and Maya (CAND-MAYA-02) share equivalent qualifications and identical scripted answers across 5 rubric competencies.",
-            "Transcript-first analysis works reliably whether synthetic demo audio files are present or unavailable.",
-            "Cross-candidate comparison surfaces potential evaluation inconsistencies with paired verbatim excerpts for human review.",
+            "Candidate names are extracted from uploaded resumes and confirmed before evaluation.",
+            "Every candidate's resume and transcript excerpts are mapped against the exact same approved rubric.",
+            "Clara compares evaluation language and evidence standards without ranking or selecting candidates.",
           ]}
         />
       ) : (
@@ -476,7 +383,7 @@ export function EvaluationIntegrityWorkspace() {
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             {primaryInterview ? (
               <CandidateInterviewCard
-                key={`${primaryInterview.id}:${heroDemoRevision}`}
+                key={primaryInterview.id}
                 interview={primaryInterview}
                 accentTheme="black"
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
@@ -491,9 +398,9 @@ export function EvaluationIntegrityWorkspace() {
 
             {secondaryInterview ? (
               <CandidateInterviewCard
-                key={`${secondaryInterview.id}:${heroDemoRevision}`}
+                key={secondaryInterview.id}
                 interview={secondaryInterview}
-                accentTheme="orange"
+                accentTheme="black"
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   secondaryInterview.id
                 )}
@@ -518,13 +425,12 @@ export function EvaluationIntegrityWorkspace() {
               onReviewFinding={handleReviewFinding}
             />
           ) : (
-            <div className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-4 text-xs text-[#7A7A7A]">
-              At least two candidate interviews for the same role are required
-              to run cross-candidate evaluation comparison. Click{" "}
-              <span className="font-medium text-[#141414]">
-                Load Hero Scenario (Daniel vs. Maya)
+            <div className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] p-4 text-xs text-[#7A7A7A]">
+              At least two candidate interviews for the same role and rubric version are required to run a cross-candidate comparison. Use{" "}
+              <span className="font-semibold text-[#141414]">
+                Add Candidate / Interview
               </span>{" "}
-              above or add another interview for the same role.
+              above to add a second candidate.
             </div>
           )}
         </>
@@ -540,8 +446,12 @@ export function EvaluationIntegrityWorkspace() {
             setEditingInterview(null);
           }}
           onSaved={async (saved) => {
-            setSelectedPrimaryId(saved.id);
-            await fetchWorkspace(showArchived);
+            if (!selectedPrimaryId) {
+              setSelectedPrimaryId(saved.id);
+            } else {
+              setSelectedSecondaryId(saved.id);
+            }
+            await fetchWorkspace(false);
           }}
         />
       ) : null}

@@ -3,7 +3,12 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { ErrorBanner, StatusBadge } from "@/components/shared";
 import { UploadIcon, XIcon } from "@/components/shared/icons";
-import { ApiClientError, extractResume, uploadInterviewResume } from "@/lib/api/client";
+import {
+  ApiClientError,
+  extractResume,
+  updateInterviewMetadata,
+  uploadInterviewResume,
+} from "@/lib/api/client";
 import type { InterviewDetailResponse, InterviewStatus } from "@/types/api";
 import { DemoAudioPlayer } from "./DemoAudioPlayer";
 
@@ -115,6 +120,8 @@ export function CandidateInterviewCard({
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [isUploadingAudio, setIsUploadingAudio] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [suggestedName, setSuggestedName] = useState<string | null>(null);
+  const [isConfirmingName, setIsConfirmingName] = useState(false);
 
   const isOrangeTheme = accentTheme === "orange";
   const hasTranscript = Boolean(interview.verified_transcript?.trim());
@@ -174,15 +181,32 @@ export function CandidateInterviewCard({
     }
 
     try {
-      const updated = await uploadInterviewResume(interview.id, file);
+      const [updated, extracted] = await Promise.all([
+        uploadInterviewResume(interview.id, file),
+        extractResume(file).catch(() => null),
+      ]);
       const parsed = parseResumeText(
         updated.resume_filename ?? file.name,
         updated.resume_text ?? ""
       );
+      if (
+        extracted?.extracted_candidate_name &&
+        extracted.extracted_candidate_name.toLowerCase() !==
+          interview.candidate.display_name.toLowerCase()
+      ) {
+        setSuggestedName(extracted.extracted_candidate_name);
+      }
       onUploadResume(interview.id, parsed, updated);
     } catch (err) {
       try {
         const extracted = await extractResume(file);
+        if (
+          extracted.extracted_candidate_name &&
+          extracted.extracted_candidate_name.toLowerCase() !==
+            interview.candidate.display_name.toLowerCase()
+        ) {
+          setSuggestedName(extracted.extracted_candidate_name);
+        }
         onUploadResume(interview.id, {
           fileName: extracted.filename,
           wordCount: extracted.word_count,
@@ -195,6 +219,32 @@ export function CandidateInterviewCard({
           err instanceof Error ? err.message : "Unable to store resume file."
         );
       }
+    }
+  }
+
+  async function handleConfirmExtractedName() {
+    if (!suggestedName) return;
+    setIsConfirmingName(true);
+    try {
+      const updated = await updateInterviewMetadata(interview.id, {
+        candidate_name: suggestedName,
+      });
+      onUploadResume(
+        interview.id,
+        resumeData ??
+          parseResumeText(
+            updated.resume_filename ?? "resume",
+            updated.resume_text ?? ""
+          ),
+        updated
+      );
+      setSuggestedName(null);
+    } catch (err) {
+      setResumeError(
+        err instanceof Error ? err.message : "Unable to confirm candidate name."
+      );
+    } finally {
+      setIsConfirmingName(false);
     }
   }
 
@@ -217,11 +267,36 @@ export function CandidateInterviewCard({
             </p>
           </div>
           <StatusBadge
-            variant={isOrangeTheme ? "black" : "orange"}
+            variant={isOrangeTheme ? "black" : "neutral"}
             label={INTERVIEW_STATUS_LABELS[interview.status]}
             showDot
           />
         </header>
+
+        {suggestedName ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] bg-[#FFFFFF] px-5 py-2.5 text-xs">
+            <span className="text-[#141414]">
+              Extracted resume name: <strong>{suggestedName}</strong>
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isConfirmingName}
+                onClick={() => void handleConfirmExtractedName()}
+                className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+              >
+                {isConfirmingName ? "Confirming..." : "Confirm Name"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSuggestedName(null)}
+                className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-[11px] font-medium text-[#141414]"
+              >
+                Keep Current
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-4 p-5">
           {/* Audio Player */}
@@ -281,7 +356,7 @@ export function CandidateInterviewCard({
           </div>
 
           {audioError ? (
-            <p className="text-xs font-medium text-[#EF6131]">{audioError}</p>
+            <p className="text-xs font-medium text-[#141414]">{audioError}</p>
           ) : null}
 
           {transcriptError ? (

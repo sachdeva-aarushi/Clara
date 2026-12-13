@@ -26,12 +26,12 @@ export function TopBar() {
         <div className="flex flex-wrap items-center gap-2">
           {frontendEnv.demoMode ? (
             <StatusBadge
-              variant="orange"
+              variant="neutral"
               showDot
               label={
                 <span className="inline-flex items-center gap-1">
                   <InfoIcon className="h-3 w-3" />
-                  <span>Synthetic demo data</span>
+                  <span>Workspace mode</span>
                 </span>
               }
             />

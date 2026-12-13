@@ -181,7 +181,7 @@ export function DecisionRecordView({
       {!record.is_complete ? (
         <section
           aria-label="Completeness and Blocking Items"
-          className="rounded-[18px] border border-[#141414]/50 border-l-4 border-l-[#141414] bg-[#F6F6F6] p-5 shadow-[0_10px_28px_-10px_rgba(239,97,49,0.16)] space-y-3"
+          className="rounded-[18px] border border-[#141414]/50 border-l-4 border-l-[#141414] bg-[#F6F6F6] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[#141414]">

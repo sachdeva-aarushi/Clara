@@ -480,6 +480,7 @@ class ApplicationOutcomeMetric(BaseModel):
 
 class PromotionProgressionSection(BaseModel):
     velocity_available: bool
+    retention_available: bool = False
     velocity_by_gender: list[PromotionVelocityGroupMetric]
     broken_rung: BrokenRungSummary
     performance_to_promotion: list[PerformancePromotionRow]
