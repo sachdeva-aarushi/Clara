@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     ai_model: str = ""
     ai_base_url: str = ""
     groq_api_key: str = ""
+    groq_api_key_fallback: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     groq_transcription_model: str = "whisper-large-v3-turbo"
     groq_base_url: str = "https://api.groq.com/openai/v1"

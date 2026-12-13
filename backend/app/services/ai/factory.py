@@ -43,6 +43,7 @@ def get_ai_provider(settings: Settings | None = None) -> AIProvider:
         api_key=api_key,
         model=(active_settings.ai_model or active_settings.groq_model).strip(),
         base_url=(active_settings.ai_base_url or active_settings.groq_base_url).strip(),
+        fallback_api_key=active_settings.groq_api_key_fallback,
     )
 
 
@@ -66,4 +67,9 @@ def get_transcription_provider(settings: Settings | None = None) -> AIProvider:
 
     model = (active_settings.transcription_model or active_settings.groq_transcription_model).strip()
     base_url = (active_settings.transcription_base_url or active_settings.groq_base_url).strip()
-    return GroqAIProvider(api_key=api_key, model=model, base_url=base_url)
+    return GroqAIProvider(
+        api_key=api_key,
+        model=model,
+        base_url=base_url,
+        fallback_api_key=active_settings.groq_api_key_fallback,
+    )

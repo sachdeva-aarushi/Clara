@@ -8,13 +8,11 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F6F6] text-[#141414] lg:flex-row print:block print:bg-[#FFFFFF]">
+    <div className="flex min-h-screen flex-col bg-[#FFFFFF] text-[#141414] print:block print:bg-[#FFFFFF]">
       <SidebarNav />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:p-0">
-          <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
-        </main>
-      </div>
+      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:p-0">
+        <div className="mx-auto w-full max-w-6xl print:max-w-none">{children}</div>
+      </main>
       <TalkToClaraWidget />
     </div>
   );

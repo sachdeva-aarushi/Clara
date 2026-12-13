@@ -101,12 +101,15 @@ class GroqAIProvider(AIProvider):
         base_url: str | None = None,
         timeout: float = 30.0,
         client: Groq | None = None,
+        fallback_api_key: str | None = None,
     ) -> None:
         self._api_key = (api_key or "").strip()
+        self._fallback_api_key = (fallback_api_key or "").strip()
         self.model_name = (model or "").strip()
         self.base_url = normalize_groq_base_url(base_url)
         self.timeout = timeout
         self._client = client
+        self._fallback_client: Groq | None = None
 
         if not self.model_name:
             raise ConfigurationError("GROQ_MODEL must be configured.")
@@ -128,6 +131,27 @@ class GroqAIProvider(AIProvider):
             timeout=self.timeout,
         )
         return self._client
+
+    def _get_fallback_client(self) -> Groq | None:
+        if not _is_valid_api_key(self._fallback_api_key) or self._fallback_api_key == self._api_key:
+            return None
+        if self._fallback_client is None:
+            self._fallback_client = Groq(
+                api_key=self._fallback_api_key,
+                base_url=self.base_url,
+                timeout=self.timeout,
+            )
+        return self._fallback_client
+
+    def _call_with_fallback(self, fn: Any) -> Any:
+        client = self._get_client()
+        try:
+            return fn(client)
+        except GroqError as exc:
+            fb_client = self._get_fallback_client()
+            if fb_client is not None:
+                return fn(fb_client)
+            raise exc
 
     def generate_text(
         self,
@@ -151,7 +175,7 @@ class GroqAIProvider(AIProvider):
             kwargs["max_tokens"] = max_tokens
 
         try:
-            response = client.chat.completions.create(**kwargs)
+            response = self._call_with_fallback(lambda c: c.chat.completions.create(**kwargs))
         except GroqError as exc:
             raise AIProviderError(
                 f"Groq request failed: {exc.__class__.__name__}.",
@@ -200,7 +224,7 @@ class GroqAIProvider(AIProvider):
             kwargs["extra_body"] = {"reasoning_effort": "low"}
 
         try:
-            response = client.chat.completions.create(**kwargs)
+            response = self._call_with_fallback(lambda c: c.chat.completions.create(**kwargs))
         except GroqError as exc:
             status_code = getattr(exc, "status_code", None)
             if status_code == 413 or "rate_limit_exceeded" in str(exc):
@@ -246,10 +270,12 @@ class GroqAIProvider(AIProvider):
         client = self._get_client()
         stt_model = (model or "whisper-large-v3-turbo").strip()
         try:
-            transcription = client.audio.transcriptions.create(
-                file=(filename, file_bytes),
-                model=stt_model,
-                response_format="verbose_json",
+            transcription = self._call_with_fallback(
+                lambda c: c.audio.transcriptions.create(
+                    file=(filename, file_bytes),
+                    model=stt_model,
+                    response_format="verbose_json",
+                )
             )
         except GroqError as exc:
             status_code = getattr(exc, "status_code", None)

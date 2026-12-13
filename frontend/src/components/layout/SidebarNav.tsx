@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentType, SVGProps } from "react";
+import { useState, type ComponentType, type SVGProps } from "react";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import {
   BarChart3Icon,
   ClipboardCheckIcon,
   FileCheckIcon,
   FileTextIcon,
   LayoutDashboardIcon,
-  ShieldCheckIcon,
+  SparklesIcon,
+  XIcon,
 } from "@/components/shared/icons";
 
 interface NavItem {
@@ -44,6 +46,11 @@ const NAV_ITEMS: ReadonlyArray<NavItem> = [
     href: "/workforce-equity",
     icon: BarChart3Icon,
   },
+  {
+    label: "Talk to Clara",
+    href: "/talk-to-clara",
+    icon: SparklesIcon,
+  },
 ];
 
 function isRouteActive(pathname: string, href: string): boolean {
@@ -55,68 +62,103 @@ function isRouteActive(pathname: string, href: string): boolean {
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <aside
-      aria-label="Workspace navigation"
-      className="no-print w-full shrink-0 border-b border-[#E7E7E7] bg-[#FFFFFF] lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0 print:hidden"
-    >
-      <div className="flex items-center gap-3 border-b border-[#E7E7E7] px-5 py-4">
-        <Link href="/overview" className="shrink-0">
-          <img
-            src="/clara-logo.png"
-            alt="Clara logo"
-            className="h-10 w-10 object-contain"
-          />
-        </Link>
-        <div className="min-w-0">
-          <Link
-            href="/overview"
-            className="block text-lg leading-tight font-semibold tracking-tight text-[#141414]"
+    <>
+      {/* Top Monochrome Bar with Hamburger Menu & Clara Branding */}
+      <header className="no-print sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-[#262626] bg-[#141414] px-4 text-white sm:px-6 print:hidden">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white transition-colors hover:bg-white/15"
           >
-            Clara
+            {menuOpen ? (
+              <XIcon className="h-4 w-4" />
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                className="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16" />
+                <path d="M4 12h16" />
+                <path d="M4 17h16" />
+              </svg>
+            )}
+          </button>
+
+          <Link href="/overview" className="flex items-center gap-2.5">
+            <img
+              src="/clara-logo.png"
+              alt="Clara logo"
+              className="h-7 w-7 rounded-md bg-white p-0.5 object-contain"
+            />
+            <span className="text-sm font-semibold tracking-[0.18em] uppercase text-white">
+              Clara
+            </span>
           </Link>
-          <p className="truncate text-xs text-[#7A7A7A]">
-            Hiring Integrity Workspace
-          </p>
         </div>
-      </div>
 
-      <nav className="flex gap-1.5 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:overflow-x-visible lg:px-3.5 lg:py-5">
-        {NAV_ITEMS.map((item) => {
-          const active = isRouteActive(pathname, item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
-                active
-                  ? "bg-[#141414] text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.32)]"
-                  : "text-[#141414] hover:bg-[#F6F6F6]"
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  active ? "text-[#141414]" : "text-[#7A7A7A]"
-                }`}
-              />
-              <span className="whitespace-nowrap">{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/talk-to-clara"
+            className="hidden rounded-full border border-white/20 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white hover:text-[#141414] sm:inline-flex"
+          >
+            Talk to Clara
+          </Link>
+          <NotificationBell />
+        </div>
+      </header>
 
-      <div className="hidden border-t border-[#E7E7E7] bg-[#F6F6F6] px-5 py-4 lg:block">
-        <p className="text-[11px] font-semibold tracking-wide text-[#7A7A7A] uppercase">
-          Assurance Boundary
-        </p>
-        <p className="mt-1 text-xs leading-5 text-[#7A7A7A]">
-          Review layer for human-approved hiring decisions. No automated
-          candidate ranking or selection.
-        </p>
-      </div>
-    </aside>
+      {/* Floating Black Hamburger Navigation Drawer (Pathly-style) */}
+      {menuOpen ? (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-0 z-40 bg-black/25 print:hidden"
+          />
+          <aside
+            aria-label="Workspace navigation"
+            className="no-print fixed left-4 top-16 z-50 w-64 rounded-2xl border border-[#262626] bg-[#141414] p-3 text-white shadow-[0_24px_48px_rgba(0,0,0,0.35)] print:hidden"
+          >
+            <nav className="flex flex-col gap-1">
+              {NAV_ITEMS.map((item) => {
+                const active = isRouteActive(pathname, item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                    className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150 ${
+                      active
+                        ? "bg-[#FFFFFF] text-[#141414] shadow-sm"
+                        : "text-white/85 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? "text-[#141414]" : "text-white/75"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
+        </>
+      ) : null}
+    </>
   );
 }

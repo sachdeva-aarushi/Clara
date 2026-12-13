@@ -117,11 +117,13 @@ function Layer({
   lite,
   shared,
   progress,
+  monochromeDark = false,
 }: {
   cfg: LayerConfig;
   lite: boolean;
   shared: MutableRefObject<SharedState>;
   progress: MotionValue<number>;
+  monochromeDark?: boolean;
 }) {
   const geometry = useMemo(() => {
     const cols = Math.round((lite ? 40 : 84) * cfg.colsScale);
@@ -142,13 +144,13 @@ function Layer({
           uAmp: { value: cfg.amp },
           uPhase: { value: cfg.phase },
           uAlpha: { value: cfg.alpha },
-          uBase: { value: new THREE.Color(cfg.color) },
-          uAccent: { value: new THREE.Color("#C85B32") },
-          uAccentOn: { value: cfg.accent ? 1 : 0 },
+          uBase: { value: new THREE.Color(monochromeDark ? "#E7E7E7" : cfg.color) },
+          uAccent: { value: new THREE.Color(monochromeDark ? "#FFFFFF" : "#C85B32") },
+          uAccentOn: { value: monochromeDark ? 0 : cfg.accent ? 1 : 0 },
           uMouseStrength: { value: cfg.mouse },
         },
       }),
-    [cfg],
+    [cfg, monochromeDark],
   );
 
   useEffect(
@@ -218,9 +220,17 @@ export type HeroGridProps = {
   reduced: boolean;
   active: boolean;
   onReady: () => void;
+  monochromeDark?: boolean;
 };
 
-export default function HeroGrid({ progress, lite, reduced, active, onReady }: HeroGridProps) {
+export default function HeroGrid({
+  progress,
+  lite,
+  reduced,
+  active,
+  onReady,
+  monochromeDark = false,
+}: HeroGridProps) {
   const shared = useRef<SharedState>({
     time: 4,
     tx: 0,
@@ -257,7 +267,14 @@ export default function HeroGrid({ progress, lite, reduced, active, onReady }: H
       <Rig shared={shared} progress={progress} reduced={reduced} />
       <group position={[0, 0, GROUP_Z]}>
         {(lite ? LAYERS.slice(1) : LAYERS).map((cfg, i) => (
-          <Layer key={i} cfg={cfg} lite={lite} shared={shared} progress={progress} />
+          <Layer
+            key={i}
+            cfg={cfg}
+            lite={lite}
+            shared={shared}
+            progress={progress}
+            monochromeDark={monochromeDark}
+          />
         ))}
       </group>
     </Canvas>

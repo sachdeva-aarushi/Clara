@@ -69,23 +69,11 @@ export function WorkforceUnifiedDashboard({
   intelligence,
   fullIntel,
   filters,
-  onFilterChange,
   explanation,
   isExplaining,
   onExplain,
 }: WorkforceUnifiedDashboardProps) {
-  const [expandedFindingIds, setExpandedFindingIds] = useState<Record<string, boolean>>({});
   const [showLikeForLikeTable, setShowLikeForLikeTable] = useState(false);
-
-  const toggleFinding = (id: string) => {
-    setExpandedFindingIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const availPeriods = fullIntel?.available_filters.periods ?? payGap.available_filters.periods;
-  const availDepts = fullIntel?.available_filters.departments ?? payGap.available_filters.departments;
-  const availFamilies = fullIntel?.available_filters.job_families ?? payGap.available_filters.job_families;
-  const availLevels = fullIntel?.available_filters.levels ?? payGap.available_filters.levels;
-  const availLocations = fullIntel?.available_locations ?? [];
 
   const compChartData = useMemo(() => {
     const groups = fullIntel?.compensation_intelligence.overall_by_gender ?? payGap.raw_groups;
@@ -159,203 +147,64 @@ export function WorkforceUnifiedDashboard({
   }, [fullIntel, intelligence.findings]);
 
   const kpis = fullIntel?.kpis;
-  const coverage = fullIntel?.data_coverage;
-  const lastImport = fullIntel?.last_successful_import;
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Top Filter & Data Coverage Bar */}
-      <section className="rounded-[18px] border border-[#E7E7E7] bg-white p-5 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E7E7] pb-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
-              Enterprise Workforce Intelligence
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#141414]">
-              Workforce Equity & Historical Intelligence
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1 font-medium text-[#141414]">
-              {fullIntel?.is_synthetic ? "Synthetic Demo Data" : "Active Enterprise Datasets"}
-            </span>
-            <span className="rounded-full bg-[#141414] px-3 py-1 font-medium text-white">
-              Min Cohort n={fullIntel?.min_cohort_size ?? payGap.min_cohort_size}
-            </span>
-            {lastImport ? (
-              <span className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 font-medium text-[#141414]">
-                Last Import: {lastImport.file_name} (v{lastImport.dataset_version})
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-6">
-          <select
-            aria-label="Reporting Period"
-            value={filters.period}
-            onChange={(e) => onFilterChange({ ...filters, period: e.target.value })}
-            className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs font-medium text-[#141414] outline-none focus:border-[#141414]"
-          >
-            <option value="">All Reporting Periods</option>
-            {availPeriods.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Department"
-            value={filters.department}
-            onChange={(e) => onFilterChange({ ...filters, department: e.target.value })}
-            className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs font-medium text-[#141414] outline-none focus:border-[#141414]"
-          >
-            <option value="">All Departments</option>
-            {availDepts.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Job Family"
-            value={filters.jobFamily}
-            onChange={(e) => onFilterChange({ ...filters, jobFamily: e.target.value })}
-            className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs font-medium text-[#141414] outline-none focus:border-[#141414]"
-          >
-            <option value="">All Job Families</option>
-            {availFamilies.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Job Level"
-            value={filters.level}
-            onChange={(e) => onFilterChange({ ...filters, level: e.target.value })}
-            className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs font-medium text-[#141414] outline-none focus:border-[#141414]"
-          >
-            <option value="">All Levels</option>
-            {availLevels.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Location"
-            value={filters.location}
-            onChange={(e) => onFilterChange({ ...filters, location: e.target.value })}
-            className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-xs font-medium text-[#141414] outline-none focus:border-[#141414]"
-          >
-            <option value="">All Locations</option>
-            {availLocations.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() =>
-              onFilterChange({
-                period: "",
-                department: "",
-                jobFamily: "",
-                level: "",
-                location: "",
-              })
-            }
-            className="rounded-xl border border-[#141414] bg-white px-3 py-2 text-xs font-semibold text-[#141414] transition hover:bg-[#141414] hover:text-white"
-          >
-            Reset Filters
-          </button>
-        </div>
-
-        {coverage ? (
-          <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-[#7A7A7A]">
-            <span>
-              Coverage: <strong className="text-[#141414]">{coverage.filtered_employees}</strong> / {coverage.total_employees} employees
-            </span>
-            <span>
-              Demographic Reported: <strong className="text-[#141414]">{coverage.demographic_coverage_pct.toFixed(1)}%</strong>
-            </span>
-            <span>
-              Compensation Coverage: <strong className="text-[#141414]">{coverage.compensation_coverage_pct.toFixed(1)}%</strong>
-            </span>
-            <span>
-              Progression Coverage: <strong className="text-[#141414]">{coverage.progression_coverage_pct.toFixed(1)}%</strong>
-            </span>
-            {coverage.unmatched_compensation_ids.length > 0 || coverage.unmatched_progression_ids.length > 0 ? (
-              <span className="font-medium text-[#141414]">
-                Unmatched IDs: {coverage.unmatched_compensation_ids.length} comp / {coverage.unmatched_progression_ids.length} progression
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-
-      {/* 7 Prominent KPI Cards */}
+      {/* 7 Prominent Black KPI Cards */}
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-7">
-        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.12)] transition duration-200 hover:-translate-y-0.5">
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
           <p className="text-[11px] uppercase tracking-wider text-white/70">Total Workforce</p>
           <p className="mt-2 text-2xl font-semibold">{kpis?.total_workforce ?? payGap.data_coverage.total_records}</p>
-          <p className="mt-1 text-[11px] text-white/60">Active matched scope</p>
+          <p className="mt-1 text-[11px] text-white/60">Matched employees</p>
         </div>
 
-        <div className="rounded-[16px] border border-[#E7E7E7] bg-white p-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A]">Women&apos;s Rep.</p>
-          <p className="mt-2 text-2xl font-semibold text-[#141414]">
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
+          <p className="text-[11px] uppercase tracking-wider text-white/70">Women&apos;s Rep.</p>
+          <p className="mt-2 text-2xl font-semibold text-white">
             {formatPct(kpis?.womens_representation_pct)}
           </p>
-          <p className="mt-1 text-[11px] text-[#7A7A7A]">Overall reported share</p>
+          <p className="mt-1 text-[11px] text-white/60">Overall share</p>
         </div>
 
-        <div className="rounded-[16px] border border-[#E7E7E7] bg-white p-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A]">Leadership Rep.</p>
-          <p className="mt-2 text-2xl font-semibold text-[#141414]">
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
+          <p className="text-[11px] uppercase tracking-wider text-white/70">Leadership Rep.</p>
+          <p className="mt-2 text-2xl font-semibold text-white">
             {formatPct(
               kpis?.leadership_representation_pct ??
                 representation.leadership_summary.groups.find((g) => g.demographic_group === "Women")?.share_of_reported_pct
             )}
           </p>
-          <p className="mt-1 text-[11px] text-[#7A7A7A]">Women in Manager+</p>
-        </div>
-
-        <div className="rounded-[16px] border border-[#E7E7E7] bg-white p-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A]">Raw Pay Gap</p>
-          <p className="mt-2 text-2xl font-semibold text-[#141414]">
-            {formatPct(kpis?.raw_gender_pay_gap_pct, true)}
-          </p>
-          <p className="mt-1 text-[11px] text-[#7A7A7A]">Unadjusted mean diff</p>
-        </div>
-
-        <div className="rounded-[16px] border border-[#E7E7E7] bg-white p-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A]">Adjusted Gap</p>
-          <p className="mt-2 text-2xl font-semibold text-[#141414]">
-            {formatPct(kpis?.adjusted_pay_gap_pct, true)}
-          </p>
-          <p className="mt-1 text-[11px] text-[#7A7A7A]">Stratified like-for-like</p>
-        </div>
-
-        <div className="rounded-[16px] border border-[#E7E7E7] bg-white p-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A]">Promotion Diff</p>
-          <p className="mt-2 text-2xl font-semibold text-[#141414]">
-            {formatPp(kpis?.promotion_rate_diff_pp)}
-          </p>
-          <p className="mt-1 text-[11px] text-[#7A7A7A]">Women vs Men rate</p>
+          <p className="mt-1 text-[11px] text-white/60">Women in Manager+</p>
         </div>
 
         <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
-          <p className="text-[11px] uppercase tracking-wider text-white/75">Open Findings</p>
+          <p className="text-[11px] uppercase tracking-wider text-white/70">Raw Pay Gap</p>
+          <p className="mt-2 text-2xl font-semibold text-white">
+            {formatPct(kpis?.raw_gender_pay_gap_pct, true)}
+          </p>
+          <p className="mt-1 text-[11px] text-white/60">Unadjusted mean diff</p>
+        </div>
+
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
+          <p className="text-[11px] uppercase tracking-wider text-white/70">Adjusted Gap</p>
+          <p className="mt-2 text-2xl font-semibold text-white">
+            {formatPct(kpis?.adjusted_pay_gap_pct, true)}
+          </p>
+          <p className="mt-1 text-[11px] text-white/60">Like-for-like</p>
+        </div>
+
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
+          <p className="text-[11px] uppercase tracking-wider text-white/70">Promotion Diff</p>
+          <p className="mt-2 text-2xl font-semibold text-white">
+            {formatPp(kpis?.promotion_rate_diff_pp)}
+          </p>
+          <p className="mt-1 text-[11px] text-white/60">Women vs Men rate</p>
+        </div>
+
+        <div className="rounded-[16px] bg-[#141414] p-4 text-white shadow-[0_10px_24px_rgba(20,20,20,0.14)] transition duration-200 hover:-translate-y-0.5">
+          <p className="text-[11px] uppercase tracking-wider text-white/70">Open Findings</p>
           <p className="mt-2 text-2xl font-semibold">{kpis?.open_workforce_findings ?? findings.length}</p>
-          <p className="mt-1 text-[11px] text-white/75">Deterministic flags</p>
+          <p className="mt-1 text-[11px] text-white/60">Flagged items</p>
         </div>
       </section>
 
@@ -432,7 +281,7 @@ export function WorkforceUnifiedDashboard({
               <thead className="bg-[#F6F6F6] text-[#7A7A7A]">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Group</th>
-                  <th className="px-4 py-2.5 font-semibold">n</th>
+                  <th className="px-4 py-2.5 font-semibold">Employees</th>
                   <th className="px-4 py-2.5 font-semibold">Mean Base</th>
                   <th className="px-4 py-2.5 font-semibold">Mean Bonus</th>
                   <th className="px-4 py-2.5 font-semibold">Mean Equity</th>
@@ -476,7 +325,7 @@ export function WorkforceUnifiedDashboard({
                 <tr>
                   <th className="px-4 py-2.5">Job Family</th>
                   <th className="px-4 py-2.5">Level</th>
-                  <th className="px-4 py-2.5">n</th>
+                  <th className="px-4 py-2.5">Employees</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5">Group Means</th>
                 </tr>
@@ -494,8 +343,8 @@ export function WorkforceUnifiedDashboard({
                       {cell.groups
                         .map((g) =>
                           g.is_suppressed
-                            ? `${g.demographic_group}: Suppressed (n=${g.headcount})`
-                            : `${g.demographic_group}: ${formatCurrency(g.mean_total_compensation)} (n=${g.headcount})`
+                            ? `${g.demographic_group}: Too small to display`
+                            : `${g.demographic_group}: ${formatCurrency(g.mean_total_compensation)}`
                         )
                         .join(" · ")}
                     </td>
@@ -517,7 +366,7 @@ export function WorkforceUnifiedDashboard({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#7A7A7A]">{anom.cohort_label}</span>
                   <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-[11px] font-medium text-white">
-                    n={anom.sample_size}
+                    {anom.sample_size} employees
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-[#141414]">{anom.observed_difference}</p>
@@ -581,7 +430,7 @@ export function WorkforceUnifiedDashboard({
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-[#141414]">{dept.dimension_value}</span>
                       <span className="text-[#7A7A7A]">
-                        {share !== null ? `${share.toFixed(1)}% Women (n=${dept.reported_headcount})` : `Suppressed (n=${dept.reported_headcount})`}
+                        {share !== null ? `${share.toFixed(1)}% Women` : "Too small to display"}
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[#F6F6F6]">
@@ -619,7 +468,7 @@ export function WorkforceUnifiedDashboard({
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
           {/* Broken Rung Card */}
           <div className="rounded-2xl bg-[#141414] p-5 text-white">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A7A7A]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/70">
               Broken Rung Analysis (IC → Management)
             </p>
             <div className="mt-3 flex items-baseline gap-3">
@@ -629,32 +478,33 @@ export function WorkforceUnifiedDashboard({
               <span className="text-xs text-white/70">Women vs Men IC rate</span>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-white/80">
-              {fullIntel?.promotion_progression.broken_rung.summary_note}
+              {fullIntel?.promotion_progression.broken_rung.is_suppressed
+                ? "Cohort too small to display."
+                : `Women IC promotion rate: ${formatPct(fullIntel?.promotion_progression.broken_rung.ic_to_manager_women_rate_pct)} vs Men: ${formatPct(fullIntel?.promotion_progression.broken_rung.ic_to_manager_men_rate_pct)}.`}
             </p>
           </div>
 
           {/* Velocity Cards */}
           {(fullIntel?.promotion_progression.velocity_by_gender ?? []).slice(0, 2).map((vel) => (
-            <div key={vel.demographic_group} className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-5">
+            <div key={vel.demographic_group} className="rounded-2xl bg-[#141414] p-5 text-white">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#7A7A7A]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-white/70">
                   Velocity · {vel.demographic_group}
                 </p>
-                <span className="text-xs text-[#7A7A7A]">n={vel.headcount}</span>
               </div>
               {vel.is_suppressed ? (
-                <p className="mt-3 text-xs text-[#7A7A7A]">{vel.suppression_reason}</p>
+                <p className="mt-3 text-xs text-white/70">Cohort too small to display.</p>
               ) : (
                 <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <p className="text-[#7A7A7A]">Promotion Rate</p>
-                    <p className="mt-0.5 text-lg font-semibold text-[#141414]">
+                    <p className="text-white/70">Promotion Rate</p>
+                    <p className="mt-0.5 text-lg font-semibold text-white">
                       {formatPct(vel.promotion_rate_pct)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[#7A7A7A]">Avg Time in Grade</p>
-                    <p className="mt-0.5 text-lg font-semibold text-[#141414]">
+                    <p className="text-white/70">Avg Time in Grade</p>
+                    <p className="mt-0.5 text-lg font-semibold text-white">
                       {vel.avg_time_in_grade_years !== null && vel.avg_time_in_grade_years !== undefined
                         ? `${vel.avg_time_in_grade_years.toFixed(1)} yrs`
                         : "N/A"}
@@ -670,7 +520,7 @@ export function WorkforceUnifiedDashboard({
         {(fullIntel?.promotion_progression.performance_to_promotion.length ?? 0) > 0 ? (
           <div className="mt-5 overflow-x-auto rounded-2xl border border-[#E7E7E7]">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F6F6F6] text-[#7A7A7A]">
+              <thead className="bg-[#FFFFFF] text-[#7A7A7A] border-b border-[#E7E7E7]">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Performance Rating</th>
                   <th className="px-4 py-2.5 font-semibold">Women Rate</th>
@@ -683,13 +533,13 @@ export function WorkforceUnifiedDashboard({
                   <tr key={row.performance_rating}>
                     <td className="px-4 py-2.5 font-semibold text-[#141414]">{row.performance_rating}</td>
                     <td className="px-4 py-2.5">
-                      {row.is_suppressed ? `Suppressed (n=${row.women_count})` : `${formatPct(row.women_rate_pct)} (n=${row.women_count})`}
+                      {row.is_suppressed ? "Too small to display" : formatPct(row.women_rate_pct)}
                     </td>
                     <td className="px-4 py-2.5">
-                      {row.is_suppressed ? `Suppressed (n=${row.men_count})` : `${formatPct(row.men_rate_pct)} (n=${row.men_count})`}
+                      {row.is_suppressed ? "Too small to display" : formatPct(row.men_rate_pct)}
                     </td>
-                    <td className="px-4 py-2.5 font-semibold text-[#7A7A7A]">
-                      {row.is_suppressed ? "Suppressed" : formatPp(row.gap_pp)}
+                    <td className="px-4 py-2.5 font-semibold text-[#141414]">
+                      {row.is_suppressed ? "—" : formatPp(row.gap_pp)}
                     </td>
                   </tr>
                 ))}
@@ -771,80 +621,6 @@ export function WorkforceUnifiedDashboard({
           </div>
         </section>
       ) : null}
-
-      {/* SECTION 6: CLARA'S WORKFORCE FINDINGS */}
-      <section id="findings" className="rounded-[18px] border border-[#E7E7E7] bg-white p-6 shadow-[0_6px_24px_rgba(20,20,20,0.04)]">
-        <div className="flex items-center justify-between border-b border-[#E7E7E7] pb-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
-              06 · Clara&apos;s Workforce Findings
-            </p>
-            <h2 className="mt-1 text-lg font-semibold text-[#141414]">
-              Deterministic Equity Signals ({findings.length})
-            </h2>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          {findings.length === 0 ? (
-            <p className="rounded-xl bg-[#F6F6F6] p-4 text-xs text-[#7A7A7A]">
-              No workforce disparities exceeded configured deterministic thresholds for the active filter scope.
-            </p>
-          ) : (
-            findings.map((f) => {
-              const isOpen = !!expandedFindingIds[f.id];
-              return (
-                <div
-                  key={f.id}
-                  className="rounded-2xl border border-[#E7E7E7] bg-white p-4 transition hover:border-[#141414]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
-                          f.severity === "high"
-                            ? "bg-[#141414] text-white"
-                            : "bg-[#141414] text-white"
-                        }`}
-                      >
-                        {f.severity}
-                      </span>
-                      <h3 className="text-sm font-semibold text-[#141414]">{f.title}</h3>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs">
-                      <span className="font-medium text-[#141414]">{f.actual_metric}</span>
-                      <span className="text-[#7A7A7A]">n={f.sample_size}</span>
-                      <button
-                        type="button"
-                        onClick={() => toggleFinding(f.id)}
-                        className="rounded-lg border border-[#E7E7E7] px-2.5 py-1 text-xs font-medium text-[#141414] hover:bg-[#F6F6F6]"
-                      >
-                        {isOpen ? "Hide Details" : "Explore Finding"}
-                      </button>
-                    </div>
-                  </div>
-                  {isOpen ? (
-                    <div className="mt-3 space-y-2 border-t border-[#E7E7E7] pt-3 text-xs text-[#7A7A7A]">
-                      <p>
-                        <strong className="text-[#141414]">Affected Cohort:</strong> {f.affected_cohort} ·{" "}
-                        <strong className="text-[#141414]">Baseline:</strong> {f.baseline}
-                      </p>
-                      <ul className="list-disc space-y-1 pl-4">
-                        {f.evidence.map((ev, idx) => (
-                          <li key={idx}>{ev}</li>
-                        ))}
-                      </ul>
-                      <p className="rounded-xl bg-[#F6F6F6] p-2.5 text-[#141414]">
-                        <strong>Recommended Investigation:</strong> {f.recommended_investigation}
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </section>
 
       {/* BOTTOM PROMINENT CARD: CLARA — WORKFORCE INTELLIGENCE */}
       <section className="rounded-[20px] bg-[#141414] p-6 text-white shadow-[0_16px_40px_rgba(20,20,20,0.18)]">

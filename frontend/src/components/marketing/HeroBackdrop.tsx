@@ -20,7 +20,13 @@ function hasWebGL(): boolean {
   }
 }
 
-export function HeroBackdrop({ progress }: { progress: MotionValue<number> }) {
+export function HeroBackdrop({
+  progress,
+  monochromeDark = false,
+}: {
+  progress: MotionValue<number>;
+  monochromeDark?: boolean;
+}) {
   const reduced = !!useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const [mount, setMount] = useState(false);
@@ -63,6 +69,7 @@ export function HeroBackdrop({ progress }: { progress: MotionValue<number> }) {
           lite={lite}
           reduced={reduced}
           active={active}
+          monochromeDark={monochromeDark}
           onReady={() => setReady(true)}
         />
       )}

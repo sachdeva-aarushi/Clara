@@ -235,56 +235,96 @@ def export_role_endpoint(
         )
 
     if fmt == "pdf":
+        import textwrap
+
         def _pdf_escape(s: str) -> str:
             ascii_s = s.encode("latin-1", "replace").decode("latin-1")
             return ascii_s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
-        lines_with_size: list[tuple[str, int]] = [
-            (f"{role.title} ({role.seniority})", 15),
-            (f"Role Family: {role.role_family} | Rubric v{role.rubric_version}", 10),
-            ("", 10),
+        # Entries: (text, font_ref, font_size, extra_gap_after)
+        entries: list[tuple[str, str, int, int]] = [
+            (f"{role.title} ({role.seniority})", "F2", 16, 4),
+            (f"Role Family: {role.role_family}  |  Rubric v{role.rubric_version}  |  Status: {role.status.upper()}", "F1", 10, 8),
+            ("__RULE__", "F1", 1, 10),
+            ("Updated Job Description", "F2", 12, 4),
         ]
-        for raw_line in text_body.splitlines():
-            lines_with_size.append((raw_line[:95], 10))
-        if rubric_criteria:
-            lines_with_size.append(("", 10))
-            lines_with_size.append(("Structured Competency Rubric", 12))
-            for item in rubric_criteria:
-                lines_with_size.append(
-                    (f"- {item.get('competency_name', '')}: {item.get('question_prompt', '')}"[:95], 10)
-                )
 
-        pages_lines: list[list[tuple[str, int]]] = []
-        current_page: list[tuple[str, int]] = []
-        for entry in lines_with_size:
-            current_page.append(entry)
-            if len(current_page) >= 46:
-                pages_lines.append(current_page)
-                current_page = []
-        if current_page or not pages_lines:
-            pages_lines.append(current_page)
+        for raw_para in text_body.splitlines():
+            cleaned_p = raw_para.strip()
+            if not cleaned_p:
+                entries.append(("", "F1", 10, 4))
+                continue
+            is_heading = (
+                cleaned_p.endswith(":")
+                or (len(cleaned_p) < 48 and cleaned_p.istitle())
+                or cleaned_p.startswith("##")
+            )
+            cleaned_p = cleaned_p.lstrip("# ").strip()
+            if is_heading:
+                entries.append((cleaned_p, "F2", 11, 3))
+            else:
+                for wrapped in textwrap.wrap(cleaned_p, width=84) or [""]:
+                    entries.append((wrapped, "F1", 10, 2))
+
+        if rubric_criteria:
+            entries.append(("", "F1", 10, 6))
+            entries.append(("__RULE__", "F1", 1, 10))
+            entries.append(("Structured Competency Rubric", "F2", 12, 6))
+            for idx, item in enumerate(rubric_criteria, start=1):
+                comp_name = str(item.get("competency_name") or "").strip()
+                q_prompt = str(item.get("question_prompt") or "").strip()
+                entries.append((f"{idx}. {comp_name}", "F2", 10, 2))
+                if q_prompt:
+                    for wrapped in textwrap.wrap(q_prompt, width=80):
+                        entries.append((f"   {wrapped}", "F1", 10, 2))
+                entries.append(("", "F1", 10, 3))
+
+        pages_entries: list[list[tuple[str, str, int, int]]] = []
+        cur_page: list[tuple[str, str, int, int]] = []
+        y_cursor = 742
+        for ent in entries:
+            needed = ent[2] + 4 + ent[3]
+            if y_cursor - needed < 56 and cur_page:
+                pages_entries.append(cur_page)
+                cur_page = []
+                y_cursor = 742
+            cur_page.append(ent)
+            y_cursor -= needed
+        if cur_page or not pages_entries:
+            pages_entries.append(cur_page)
 
         objects: list[bytes] = []
-        # 1: Catalog, 2: Pages, 3: Font
-        page_obj_nums = [4 + i * 2 for i in range(len(pages_lines))]
+        # 1: Catalog, 2: Pages, 3: F1 Helvetica, 4: F2 Helvetica-Bold
+        page_obj_nums = [5 + i * 2 for i in range(len(pages_entries))]
         kids_str = " ".join(f"{n} 0 R" for n in page_obj_nums)
         objects.append(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
-        objects.append(f"2 0 obj\n<< /Type /Pages /Kids [{kids_str}] /Count {len(page_obj_nums)} >>\nendobj\n".encode("ascii"))
+        objects.append(
+            f"2 0 obj\n<< /Type /Pages /Kids [{kids_str}] /Count {len(page_obj_nums)} >>\nendobj\n".encode("ascii")
+        )
         objects.append(b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+        objects.append(b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n")
 
-        for idx, plines in enumerate(pages_lines):
-            p_num = 4 + idx * 2
+        for idx, pentries in enumerate(pages_entries):
+            p_num = 5 + idx * 2
             c_num = p_num + 1
-            stream_cmds = ["BT"]
-            y = 750
-            for text_line, fsize in plines:
+            stream_cmds: list[str] = []
+            y = 742
+            for text_line, font_ref, fsize, gap_after in pentries:
+                if text_line == "__RULE__":
+                    stream_cmds.append(f"0.85 w 50 {y} m 562 {y} l S")
+                    y -= (fsize + 4 + gap_after)
+                    continue
                 if text_line:
-                    stream_cmds.append(f"/F1 {fsize} Tf 1 0 0 1 50 {y} Tm ({_pdf_escape(text_line)}) Tj")
-                y -= (fsize + 5)
-            stream_cmds.append("ET")
+                    stream_cmds.append("BT")
+                    stream_cmds.append(
+                        f"/{font_ref} {fsize} Tf 1 0 0 1 50 {y} Tm ({_pdf_escape(text_line)}) Tj"
+                    )
+                    stream_cmds.append("ET")
+                y -= (fsize + 4 + gap_after)
             stream_bytes = "\n".join(stream_cmds).encode("latin-1")
             objects.append(
-                f"{p_num} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {c_num} 0 R >>\nendobj\n".encode("ascii")
+                f"{p_num} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {c_num} 0 R >>\nendobj\n".encode("ascii")
             )
             objects.append(
                 f"{c_num} 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii")
