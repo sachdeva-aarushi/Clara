@@ -50,7 +50,7 @@ export function OverviewKpiGrid({
     {
       label: "Total Candidates",
       value: kpis.total_candidates,
-      detail: `${totalFunnelRecords} aggregate funnel records`,
+      detail: "Persisted interview candidates",
       href: "/evaluation-integrity",
       icon: UsersIcon,
       variant: "white",

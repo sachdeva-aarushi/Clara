@@ -413,8 +413,10 @@ export interface InterviewDetailResponse {
   rubric_version: number;
   status: InterviewStatus;
   audio_url: string | null;
+  audio_filename?: string | null;
   resume_filename?: string | null;
   resume_text?: string | null;
+  feedback_report_filename?: string | null;
   transcription_mode: string;
   interviewer_name: string | null;
   interviewer_designation: string | null;

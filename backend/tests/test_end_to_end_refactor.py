@@ -590,3 +590,106 @@ def test_decision_record_four_states_and_gated_candidate_explanation(
         assert unlocked_res.status_code == 200
         assert unlocked_res.json()["unlocked"] is True
         assert unlocked_res.json()["summary"] is not None
+
+
+def test_assistant_question_routing_mixed_unavailable_and_provider_failure(
+    db_session: Session, make_test_app: Any
+) -> None:
+    """Verify analytics-only, RAG-only, mixed, unavailable ATS funnel, open wording, and AI failure."""
+    from app.api.v1.endpoints.assistant import get_active_ai_provider as assistant_ai_dep
+    from app.core.exceptions import AIProviderError
+    from app.schemas.assistant import AssistantChatRequest
+    from app.services.assistant import _build_routed_context_payload
+
+    settings = build_test_settings()
+
+    # 1. Analytics-only route (headcount & representation)
+    routes_hc, ctx_hc = _build_routed_context_payload(
+        db_session,
+        request=AssistantChatRequest(
+            question="How many active employees and women are in our workforce?",
+            page_context="overview",
+        ),
+        settings=settings,
+    )
+    assert routes_hc.headcount_representation is True
+    assert routes_hc.rag_policies is False
+    assert "headcount_and_representation" in ctx_hc["workforce_intelligence"]
+    assert "northstar_knowledge_base_rag" not in ctx_hc
+
+    # 2. RAG-only route (Northstar policy)
+    routes_rag, ctx_rag = _build_routed_context_payload(
+        db_session,
+        request=AssistantChatRequest(
+            question="Explain Northstar's compensation salary-band policy and compa-ratio guidelines.",
+            page_context="overview",
+        ),
+        settings=settings,
+    )
+    assert routes_rag.rag_policies is True
+    assert len(ctx_rag["northstar_knowledge_base_rag"]) >= 1
+    assert any(
+        "Compensation" in item["document"]
+        for item in ctx_rag["northstar_knowledge_base_rag"]
+    )
+
+    # 3. Mixed route (Analytics + RAG)
+    routes_mix, ctx_mix = _build_routed_context_payload(
+        db_session,
+        request=AssistantChatRequest(
+            question="How does Northstar's promotion policy compare to our actual promotion outcomes by gender?",
+            page_context="workforce_equity",
+        ),
+        settings=settings,
+    )
+    assert routes_mix.promotions_leadership is True
+    assert routes_mix.rag_policies is True
+    assert "promotions_and_leadership" in ctx_mix["workforce_intelligence"]
+    assert "northstar_knowledge_base_rag" in ctx_mix
+
+    # 4. Unavailable ATS hiring-funnel data explicitly marked Unavailable
+    routes_fn, ctx_fn = _build_routed_context_payload(
+        db_session,
+        request=AssistantChatRequest(
+            question="What is our ATS hiring funnel conversion rate?",
+            page_context="workforce_equity",
+        ),
+        settings=settings,
+    )
+    assert routes_fn.hiring_funnel is True
+    assert ctx_fn["workforce_intelligence"]["ats_hiring_funnel"]["status"] == "Unavailable"
+
+    # 5. Natural-language question without rigid keywords is NOT blocked as out of scope
+    captured_prompts: list[str] = []
+
+    class _CaptureAI(_RefactorFakeAIProvider):
+        def generate_structured(self, system_prompt, user_prompt, schema, *, temperature=0.0):
+            captured_prompts.append(user_prompt)
+            return super().generate_structured(
+                system_prompt, user_prompt, schema, temperature=temperature
+            )
+
+    app = make_test_app()
+    app.dependency_overrides[assistant_ai_dep] = lambda: _CaptureAI()
+    with TestClient(app) as client:
+        ok_res = client.post(
+            "/api/assistant/chat",
+            json={"question": "Are there differences across teams or people?", "page_context": "overview"},
+        )
+        assert ok_res.status_code == 200
+        assert "Out of inspection scope" not in ok_res.json()["answer"]
+        assert len(captured_prompts) == 1
+
+    # 6. AIProvider failure surfaces structured error, never fabricated metrics
+    class _FailingAI(_RefactorFakeAIProvider):
+        def generate_structured(self, system_prompt, user_prompt, schema, *, temperature=0.0):
+            raise AIProviderError("Groq upstream unavailable", details={"status_code": 503})
+
+    app.dependency_overrides[assistant_ai_dep] = lambda: _FailingAI()
+    with TestClient(app) as client:
+        fail_res = client.post(
+            "/api/assistant/chat",
+            json={"question": "What is our headcount?", "page_context": "workforce_equity"},
+        )
+        assert fail_res.status_code == 502
+        assert fail_res.json()["error"]["code"] == "AI_PROVIDER_ERROR"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 from datetime import datetime, timezone
 import io
+from pathlib import Path
 import re
 from typing import Any, Literal
 import uuid
@@ -469,8 +470,13 @@ async def process_unified_interview_intake(
         )
 
     if audio is not None and (audio.filename or "").strip():
+        from app.services.evaluation_integrity.analyzer import _AUDIO_UPLOAD_DIR
+
         audio_bytes = await audio.read()
-        a_name = (audio.filename or "recording.mp3").strip()
+        a_name = Path((audio.filename or "recording.mp3").strip()).name
+        ext = Path(a_name).suffix.lower() or ".mp3"
+        _AUDIO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        (_AUDIO_UPLOAD_DIR / f"{iv.id}{ext}").write_bytes(audio_bytes)
         a_meta = upload_private_object(
             object_path=f"orgs/{org.id}/interviews/{iv.id}/{a_name}",
             data=audio_bytes,

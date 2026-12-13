@@ -37,11 +37,6 @@ const NAV_ITEMS: ReadonlyArray<NavItem> = [
     icon: ClipboardCheckIcon,
   },
   {
-    label: "Decision Records",
-    href: "/decision-records",
-    icon: FileTextIcon,
-  },
-  {
     label: "Workforce Equity",
     href: "/workforce-equity",
     icon: BarChart3Icon,

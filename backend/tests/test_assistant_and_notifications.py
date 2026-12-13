@@ -174,7 +174,7 @@ def test_assistant_chat_and_notifications(
             },
         )
         assert wf_chat.status_code == 200
-        assert "organization_workforce_summary" in fake.prompts[1]
+        assert "workforce_intelligence" in fake.prompts[1]
 
         # Off-topic math/chatter is blocked deterministically without calling LLM
         calls_before = len(fake.prompts)

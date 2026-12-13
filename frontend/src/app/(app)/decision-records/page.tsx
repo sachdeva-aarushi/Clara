@@ -1,5 +1,5 @@
-import { DecisionRecordsWorkspace } from "@/components/decision-record";
+import { redirect } from "next/navigation";
 
 export default function DecisionRecordsPage() {
-  return <DecisionRecordsWorkspace />;
+  redirect("/evaluation-integrity");
 }

@@ -14,7 +14,6 @@ import {
 import { ApiClientError, getOverview } from "@/lib/api/client";
 import type { HiringOperationsOverviewResponse } from "@/types/api";
 import { ActiveRecruitmentTable } from "./ActiveRecruitmentTable";
-import { OverviewChartsSection } from "./OverviewChartsSection";
 import { OverviewKpiGrid } from "./OverviewKpiGrid";
 
 export function HiringOperationsDashboard() {
@@ -274,8 +273,6 @@ export function HiringOperationsDashboard() {
               </div>
             </div>
           ) : null}
-
-          <OverviewChartsSection composition={data.aggregate_composition} />
 
           <ActiveRecruitmentTable items={filteredRecruitment} />
         </>

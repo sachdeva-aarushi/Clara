@@ -116,6 +116,8 @@ export function EvaluationIntegrityWorkspace() {
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
   const [roundFilter, setRoundFilter] = useState<string>("");
   const [interviewerFilter, setInterviewerFilter] = useState<string>("");
+  const [dateFilter, setDateFilter] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isIntakeOpen, setIsIntakeOpen] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
@@ -243,6 +245,15 @@ export function EvaluationIntegrityWorkspace() {
     if (selectedRoleId && item.role_id !== selectedRoleId) return false;
     if (roundFilter && item.interview_round !== roundFilter) return false;
     if (interviewerFilter && item.interviewer_name !== interviewerFilter) return false;
+    if (dateFilter) {
+      const ivDate = (item.scheduled_at || item.created_at || "").slice(0, 10);
+      if (ivDate !== dateFilter) return false;
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const hay = `${item.candidate.display_name} ${item.candidate.candidate_code} ${item.role_title} ${item.interviewer_name ?? ""} ${item.interview_round ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
@@ -395,6 +406,21 @@ export function EvaluationIntegrityWorkspace() {
                 </option>
               ))}
             </select>
+            <input
+              type="date"
+              aria-label="Filter by Interview Date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#141414] focus:border-[#141414] focus:outline-none"
+            />
+            <input
+              type="search"
+              aria-label="Search candidates or roles"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search candidate, ID, role..."
+              className="w-44 rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:outline-none"
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -584,6 +610,97 @@ export function EvaluationIntegrityWorkspace() {
               above to add a second candidate.
             </div>
           )}
+
+          {/* Searchable Interview Library */}
+          <section className="rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_8px_24px_rgba(20,20,20,0.04)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E7E7E7]">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
+                  Persisted Records
+                </p>
+                <h3 className="text-sm font-semibold text-[#141414]">
+                  Interview Library ({scopedInterviews.length})
+                </h3>
+              </div>
+            </div>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E7E7E7] text-[11px] uppercase tracking-wider text-[#7A7A7A]">
+                    <th className="py-2 pr-3 font-semibold">Candidate</th>
+                    <th className="py-2 pr-3 font-semibold">Role</th>
+                    <th className="py-2 pr-3 font-semibold">Round</th>
+                    <th className="py-2 pr-3 font-semibold">Interviewer</th>
+                    <th className="py-2 pr-3 font-semibold">Attachments</th>
+                    <th className="py-2 pr-3 font-semibold">Status</th>
+                    <th className="py-2 text-right font-semibold">Compare Slot</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E7E7E7]">
+                  {scopedInterviews.map((iv) => (
+                    <tr key={iv.id} className="hover:bg-[#F6F6F6]">
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-[#141414]">
+                          {iv.candidate.display_name}
+                        </div>
+                        <div className="font-mono text-[11px] text-[#7A7A7A]">
+                          {iv.candidate.candidate_code}
+                        </div>
+                      </td>
+                      <td className="py-2.5 pr-3 text-[#141414]">
+                        {iv.role_title} (v{iv.rubric_version})
+                      </td>
+                      <td className="py-2.5 pr-3 text-[#7A7A7A]">
+                        {iv.interview_round ?? "Round 1"}
+                      </td>
+                      <td className="py-2.5 pr-3 text-[#7A7A7A]">
+                        {iv.interviewer_name ?? "Unassigned"}
+                      </td>
+                      <td className="py-2.5 pr-3 text-[11px] text-[#7A7A7A]">
+                        {[
+                          iv.resume_filename ? `Resume: ${iv.resume_filename}` : null,
+                          iv.audio_filename
+                            ? `Audio: ${iv.audio_filename}`
+                            : iv.audio_url
+                              ? "Audio attached"
+                              : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Transcript / Remarks"}
+                      </td>
+                      <td className="py-2.5 pr-3 capitalize text-[#141414]">
+                        {iv.status}
+                      </td>
+                      <td className="py-2.5 text-right space-x-1.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPrimaryId(iv.id)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            primaryInterview?.id === iv.id
+                              ? "bg-[#141414] text-white"
+                              : "border border-[#E7E7E7] bg-white text-[#141414] hover:border-[#141414]"
+                          }`}
+                        >
+                          Candidate 1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSecondaryId(iv.id)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            secondaryInterview?.id === iv.id
+                              ? "bg-[#141414] text-white"
+                              : "border border-[#E7E7E7] bg-white text-[#141414] hover:border-[#141414]"
+                          }`}
+                        >
+                          Candidate 2
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
 

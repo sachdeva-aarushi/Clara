@@ -216,7 +216,11 @@ def _serialize_role_detail(session: Session, role: Role) -> RoleDetailResponse:
         extracted_data=RoleExtractionData.model_validate(role.extracted_data),
         competencies=[CompetencyMapping.model_validate(item) for item in role.competencies],
         rubric=RoleRubric.model_validate(role.rubric),
-        findings=[_serialize_finding(f) for f in role.findings],
+        findings=[
+            _serialize_finding(f)
+            for f in role.findings
+            if f.stage == "role_integrity"
+        ],
         audit_events=_load_role_audit_events(session, role),
     )
 

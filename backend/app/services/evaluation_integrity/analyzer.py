@@ -154,8 +154,18 @@ def _serialize_interview(interview: Interview) -> InterviewDetailResponse:
         rubric_version=interview.rubric_version,
         status=interview.status,  # type: ignore[arg-type]
         audio_url=interview.audio_url,
+        audio_filename=(
+            Path(interview.audio_storage_path).name
+            if getattr(interview, "audio_storage_path", None)
+            else (
+                Path(interview.audio_url).name
+                if interview.audio_url and not interview.audio_url.endswith("/audio-file")
+                else None
+            )
+        ),
         resume_filename=interview.resume_filename,
         resume_text=interview.resume_text,
+        feedback_report_filename=getattr(interview, "feedback_report_filename", None),
         interviewer_name=interview.interviewer_name,
         interviewer_designation=interview.interviewer_designation,
         department=interview.department,
@@ -1019,6 +1029,10 @@ async def upload_interview_audio(
     target_path = _AUDIO_UPLOAD_DIR / f"{interview.id}{ext}"
     target_path.write_bytes(raw_bytes)
 
+    safe_name = Path(file.filename or f"recording{ext}").name
+    interview.audio_storage_path = (
+        f"orgs/{interview.organization_id}/interviews/{interview.id}/{safe_name}"
+    )
     interview.audio_url = f"/api/interviews/{interview.id}/audio-file"
     interview.processing_stage = "uploaded"
     interview.processing_error = None

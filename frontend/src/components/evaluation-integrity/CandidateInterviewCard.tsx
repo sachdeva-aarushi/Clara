@@ -302,6 +302,7 @@ export function CandidateInterviewCard({
           {/* Audio Player */}
           <DemoAudioPlayer
             audioUrl={interview.audio_url}
+            audioFilename={interview.audio_filename}
             candidateName={interview.candidate.display_name}
           />
 

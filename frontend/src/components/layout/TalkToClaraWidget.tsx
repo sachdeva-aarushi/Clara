@@ -15,6 +15,8 @@ function resolvePageContext(pathname: string): PageContextType {
 export interface OpenClaraDetail {
   question?: string;
   autoSend?: boolean;
+  recordId?: string | null;
+  recordType?: "role" | "interview" | "decision_record" | "finding" | null;
 }
 
 export function openTalkToClara(detail?: OpenClaraDetail) {
@@ -41,6 +43,8 @@ export function TalkToClaraWidget() {
             question: custom.detail?.question ?? "",
             autoSend: Boolean(custom.detail?.autoSend),
             pageContext,
+            recordId: custom.detail?.recordId ?? null,
+            recordType: custom.detail?.recordType ?? null,
           })
         );
       }

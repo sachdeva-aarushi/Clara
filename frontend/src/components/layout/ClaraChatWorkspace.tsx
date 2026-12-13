@@ -37,9 +37,18 @@ export function ClaraChatWorkspace() {
   const [isSending, setIsSending] = useState(false);
   const [activeContext, setActiveContext] =
     useState<PageContextType>("workforce_equity");
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [activeRecordType, setActiveRecordType] = useState<
+    "role" | "interview" | "decision_record" | "finding" | null
+  >(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  async function askQuestion(promptText: string, ctx?: PageContextType) {
+  async function askQuestion(
+    promptText: string,
+    ctx?: PageContextType,
+    recId?: string | null,
+    recType?: "role" | "interview" | "decision_record" | "finding" | null
+  ) {
     const trimmed = promptText.trim();
     if (!trimmed || isSending) return;
 
@@ -56,6 +65,8 @@ export function ClaraChatWorkspace() {
       const response = await chatWithClara({
         question: trimmed,
         page_context: ctx ?? activeContext,
+        record_id: recId !== undefined ? recId : activeRecordId,
+        record_type: recType !== undefined ? recType : activeRecordType,
       });
       setMessages((prev) => [
         ...prev,
@@ -96,13 +107,26 @@ export function ClaraChatWorkspace() {
           question?: string;
           autoSend?: boolean;
           pageContext?: PageContextType;
+          recordId?: string | null;
+          recordType?: "role" | "interview" | "decision_record" | "finding" | null;
         };
         if (parsed.pageContext) {
           setActiveContext(parsed.pageContext);
         }
+        if (parsed.recordId) {
+          setActiveRecordId(parsed.recordId);
+        }
+        if (parsed.recordType) {
+          setActiveRecordType(parsed.recordType);
+        }
         if (parsed.question?.trim()) {
           if (parsed.autoSend) {
-            void askQuestion(parsed.question, parsed.pageContext);
+            void askQuestion(
+              parsed.question,
+              parsed.pageContext,
+              parsed.recordId ?? null,
+              parsed.recordType ?? null
+            );
           } else {
             setQuestion(parsed.question);
           }

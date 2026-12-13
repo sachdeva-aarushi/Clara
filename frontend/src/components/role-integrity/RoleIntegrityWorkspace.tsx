@@ -321,43 +321,19 @@ export function RoleIntegrityWorkspace() {
             </div>
           </section>
 
-          {/* ONE Card of Simple Text Explaining What Changed and Why (Highlighting Changes) */}
+          {/* Ask Clara to Modify Card */}
           <section className="rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-6 shadow-[0_8px_24px_rgba(20,20,20,0.04)]">
             <h3 className="text-sm font-semibold text-[#141414]">
-              Clara&apos;s Changes Summary
+              Refine Job Description
             </h3>
-            <div className="mt-3 space-y-3 text-sm leading-6 text-[#141414]">
-              {selectedRole.findings.length === 0 ? (
-                <p>
-                  No exclusionary or vague requirements were flagged in this job description. The updated PDF preserves the role requirements and structured competency rubric.
-                </p>
-              ) : (
-                selectedRole.findings.map((finding) => (
-                  <p key={finding.id}>
-                    Replaced{" "}
-                    <span className="rounded bg-[#141414] px-1.5 py-0.5 text-xs font-medium text-white">
-                      {finding.excerpt}
-                    </span>
-                    {finding.suggested_revision ? (
-                      <>
-                        {" "}
-                        with{" "}
-                        <span className="rounded border border-[#141414] bg-[#FFFFFF] px-1.5 py-0.5 text-xs font-semibold text-[#141414]">
-                          {finding.suggested_revision}
-                        </span>
-                      </>
-                    ) : null}{" "}
-                    because {finding.rationale.charAt(0).toLowerCase()}
-                    {finding.rationale.slice(1)}
-                  </p>
-                ))
-              )}
-            </div>
+            <p className="mt-1 text-xs text-[#7A7A7A]">
+              Ask Clara to refine wording, clarify essential vs. preferred requirements, or adjust seniority expectations using only this job description and approved company policies.
+            </p>
 
             {/* Ask Clara to modify it more */}
             <form
               onSubmit={handleModifyMore}
-              className="mt-6 flex flex-wrap items-center gap-2 border-t border-[#E7E7E7] pt-5"
+              className="mt-4 flex flex-wrap items-center gap-2"
             >
               <input
                 type="text"

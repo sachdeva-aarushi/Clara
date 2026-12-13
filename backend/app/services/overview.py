@@ -32,6 +32,7 @@ from app.models.workforce_import import WorkforceImport
 from app.schemas.workforce_equity import WorkforceAnalyticsRequest
 from app.seed.run import DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG
 from app.services.workforce_equity.analytics import compute_representation_analytics
+from app.services.workforce_equity.historical_intelligence import compute_full_workforce_intelligence
 
 _STAGE_LABELS: dict[str, str] = {
     "role_integrity": "Role Integrity",
@@ -456,14 +457,12 @@ def get_hiring_operations_overview(
             break
 
     # Aggregate funnel & demographic composition (strictly separated from individual evaluations)
-    rep = compute_representation_analytics(
-        session,
-        WorkforceAnalyticsRequest(
-            department=normalized_dept,
-            min_cohort_size=settings.min_cohort_size,
-        ),
-        settings,
+    wf_req = WorkforceAnalyticsRequest(
+        department=normalized_dept,
+        min_cohort_size=settings.min_cohort_size,
     )
+    rep = compute_representation_analytics(session, wf_req, settings)
+    full_intel = compute_full_workforce_intelligence(session, wf_req, settings)
     funnel_totals = {
         "applied": sum(row.applied_count for row in rep.hiring_funnel),
         "screen": sum(row.screen_count for row in rep.hiring_funnel),
@@ -541,8 +540,8 @@ def get_hiring_operations_overview(
         stages=stages,
         kpis=kpis,
         workforce_summary=WorkforceOverviewSummary(
-            workforce_headcount=rep.employee_coverage.total_records,
-            leadership_representation_pct=rep.leadership_summary.leadership_share_of_workforce_pct,
+            workforce_headcount=full_intel.kpis.total_workforce,
+            leadership_representation_pct=full_intel.kpis.leadership_representation_pct or 0.0,
             active_datasets_count=active_datasets_count,
         ),
         active_recruitment=active_recruitment,

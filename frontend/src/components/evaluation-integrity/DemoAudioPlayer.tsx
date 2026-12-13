@@ -7,6 +7,7 @@ import { frontendEnv } from "@/lib/env";
 
 interface DemoAudioPlayerProps {
   audioUrl: string | null;
+  audioFilename?: string | null;
   candidateName: string;
 }
 
@@ -19,6 +20,7 @@ function formatDuration(seconds: number): string {
 
 export function DemoAudioPlayer({
   audioUrl,
+  audioFilename,
   candidateName,
 }: DemoAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -76,7 +78,11 @@ export function DemoAudioPlayer({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#141414]">
           <Volume2Icon className="h-4 w-4 shrink-0 text-[#141414]" />
-          <span>Synthetic Recording — {candidateName}</span>
+          <span>
+            {audioFilename
+              ? `Recording — ${audioFilename}`
+              : `Recording — ${candidateName}`}
+          </span>
         </div>
         <StatusBadge variant="black" label="Audio Ready" showDot />
       </div>

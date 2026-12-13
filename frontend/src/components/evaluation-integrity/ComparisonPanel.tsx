@@ -699,6 +699,8 @@ export function ComparisonPanel({
                   openTalkToClara({
                     question: `Explain any subtle evaluation asymmetries detected between ${primaryName} and ${secondaryName}, distinguishing legitimate differences from unequal standards.`,
                     autoSend: true,
+                    recordId: primaryInterview.id,
+                    recordType: "interview",
                   })
                 }
                 className="shrink-0 rounded-full border border-white/25 bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#E7E7E7]"
@@ -706,6 +708,61 @@ export function ComparisonPanel({
                 Discuss with Clara
               </button>
             </div>
+
+            {fullResult.asymmetry_findings.length > 0 ? (
+              <div className="mt-5 space-y-3 border-t border-white/15 pt-5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/75">
+                  Hiring Evaluation Integrity Findings ({fullResult.asymmetry_findings.length})
+                </p>
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {fullResult.asymmetry_findings.map((item, idx) => (
+                    <div
+                      key={`${item.category}-${idx}`}
+                      className="rounded-2xl border border-white/15 bg-white/5 p-4 text-xs space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-white">{item.label}</span>
+                        <span className="rounded-full border border-white/25 px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
+                          {item.severity} · {item.status}
+                        </span>
+                      </div>
+                      {item.linked_requirement ? (
+                        <p className="text-[11px] text-[#D4D4D4]">
+                          <span className="font-semibold text-white">Dimension: </span>
+                          {item.linked_requirement}
+                        </p>
+                      ) : null}
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="rounded-xl border border-white/10 bg-black/30 p-2.5">
+                          <p className="text-[10px] font-semibold uppercase text-[#A3A3A3]">
+                            {primaryName} Remark
+                          </p>
+                          <p className="mt-1 text-white/90">&ldquo;{item.primary_excerpt}&rdquo;</p>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-black/30 p-2.5">
+                          <p className="text-[10px] font-semibold uppercase text-[#A3A3A3]">
+                            {secondaryName} Remark
+                          </p>
+                          <p className="mt-1 text-white/90">&ldquo;{item.secondary_excerpt}&rdquo;</p>
+                        </div>
+                      </div>
+                      <p className="text-white/90">
+                        <span className="font-semibold text-white">Observed Difference &amp; Why It Matters: </span>
+                        {item.explanation}
+                      </p>
+                      <p className="text-[#D4D4D4]">
+                        <span className="font-semibold text-white">Alternative Legitimate Explanations: </span>
+                        {item.performance_vs_standard_note}
+                      </p>
+                      <p className="text-[#D4D4D4]">
+                        <span className="font-semibold text-white">Recommended Human Review: </span>
+                        {item.recommended_investigation}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             {primaryFinding && primaryFinding.review_status === "open" ? (
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/15 pt-4">

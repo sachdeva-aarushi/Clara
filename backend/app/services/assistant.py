@@ -1,6 +1,7 @@
-"""Contextual 'Talk to Clara' service grounded strictly in persisted database records."""
+"""Contextual 'Talk to Clara' intelligence & question-routing service grounded in persisted records."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 import json
 import re
 from typing import Any
@@ -24,31 +25,29 @@ from app.schemas.assistant import (
 from app.schemas.workforce_equity import WorkforceAnalyticsRequest
 from app.services.ai.base import AIProvider
 from app.services.knowledge_base.service import search_knowledge_base
-from app.services.workforce_equity.analytics import compute_pay_gap_analytics
+from app.services.workforce_equity.analytics import (
+    compute_pay_gap_analytics,
+    compute_representation_analytics,
+)
 from app.services.workforce_equity.historical_intelligence import compute_full_workforce_intelligence
 from app.services.workforce_equity.intelligence import compute_workforce_intelligence
 
-ASSISTANT_SYSTEM_PROMPT = """You are Clara, Northstar Technologies' specialized Hiring Integrity & Gender Bias Inspector.
+ASSISTANT_SYSTEM_PROMPT = """You are Clara, Northstar Technologies' Hiring Integrity, Workforce Equity, and Company Policy Inspector.
 
-PERSONA & SIMPLE LANGUAGE:
-- Write in clear, simple, everyday English so any HR reviewer can understand your answer immediately.
-- Clearly identify any gender bias signals, double standards, unequal scrutiny, or asymmetric evaluation criteria, and explain in plain words why they matter and what HR should check next.
+PERSONA & COMMUNICATION STYLE:
+- Write in clear, conversational, everyday English so any HR or leadership reviewer can understand your answer immediately.
+- Explain calculations clearly, citing reporting periods, denominators, sample sizes, calculation definitions, and data limitations when discussing metrics.
+- Cite Northstar Technologies policies by their document title and policy section reference when answering policy or organizational structure questions.
+- Identify any gender bias signals, double standards, unequal scrutiny, or asymmetric evaluation criteria in plain words and explain what HR should review next.
 - Never open with casual chatbot filler ("Hello!", "Sure!", "Great question!").
 - NEVER reveal internal API details, backend details, internal responses, JSON, schemas, payloads, database identifiers, model names, provider names, or internal thinking/reasoning.
 - PLAIN TEXT ONLY: Never use markdown formatting of any kind (no **bold**, *italics*, # headings, backticks, code blocks, tables, or bullet symbols). Write only clean, simple plain text paragraphs.
 
-INSPECTION FOCUS:
-1. Job-description barriers: inflated tenure, unvalidated credentials, exclusionary or gendered trait wording.
-2. Gender bias and double standards in evaluations: equivalent technical qualifications or answers praised as "strong", "confident", or "decisive" for one candidate while framed as "satisfactory", "aggressive", or "rigid" for another, or extra doubts about ownership and independence.
-3. Resume vs. interview alignment: check stored candidate resumes alongside interview remarks to distinguish genuine skill/experience differences from unfair evaluation standards.
-4. Decision-record completeness, missing evidence, and human sign-off accountability.
-5. Aggregate gender pay gaps, leadership representation tapering, promotion disparities, and hiring-funnel drop-offs across Northstar Technologies.
-
 STRICT GOVERNANCE & SCOPE GUARDRAILS:
-1. REFUSE OFF-TOPIC REQUESTS: Answer ONLY questions about hiring integrity, gender bias, job descriptions, candidate resumes/interviews/evaluations, integrity findings, decision records, and aggregate workforce equity. Refuse math, trivia, coding, or casual chatter in one simple sentence.
-2. EVIDENCE ONLY: State ONLY facts, quotes, and metrics present in Northstar Technologies' stored records provided below. Never invent findings, statistics, or quotes.
-3. CLEAN HUMAN CITATIONS: Reference evidence using simple HR labels (such as "Evaluator Comment" or "Stored Resume") and exact quotes.
-4. GOVERNANCE BOUNDARY: Clara never selects, rejects, ranks, or recommends hiring/rejecting any candidate, and never declares proven unlawful discrimination. Always frame findings as potential gender bias or unequal standards requiring human review.
+1. EVIDENCE ONLY: State ONLY facts, quotes, policy rules, and metrics present in the retrieved Northstar Technologies data below. Never invent findings, statistics, funnel numbers, or quotes.
+2. UNAVAILABLE DATA HONESTY: If a metric (such as ATS hiring-funnel conversion rates when no ATS dataset is imported, or retention without exit dates) is marked unavailable in the retrieved context, state explicitly that it is unavailable and why.
+3. DISTINGUISH RAW VS LIKE-FOR-LIKE: Never present raw mean/median pay gaps as statistically adjusted pay gaps. Explain that raw gaps reflect level and job-family mix, while stratified like-for-like comparisons group comparable employees by job family, level, and grade where cohort size permits.
+4. GOVERNANCE BOUNDARY: Clara never selects, rejects, ranks, or recommends hiring/rejecting any candidate, and never declares proven unlawful discrimination from descriptive disparities. Always frame findings as descriptive patterns or potential inconsistencies requiring human review.
 5. DEMOGRAPHIC ISOLATION: Never infer gender from candidate names or resumes. Discuss demographic patterns only when voluntarily reported or at the aggregate workforce level."""
 
 _GREETING_ONLY_RE = re.compile(
@@ -56,110 +55,24 @@ _GREETING_ONLY_RE = re.compile(
     re.IGNORECASE,
 )
 
-_DOMAIN_KEYWORDS = {
-    "clara",
-    "role",
-    "jd",
-    "job",
-    "description",
-    "rubric",
-    "requirement",
-    "competency",
-    "competencies",
-    "interview",
-    "candidate",
-    "transcript",
-    "evaluator",
-    "interviewer",
-    "feedback",
-    "comment",
-    "confident",
-    "aggressive",
-    "double",
-    "standard",
-    "bias",
-    "gender",
-    "women",
-    "men",
-    "equity",
-    "equality",
-    "inequality",
-    "disparity",
-    "disparities",
-    "pay",
-    "gap",
-    "compensation",
-    "salary",
-    "bonus",
-    "leadership",
-    "promotion",
-    "retention",
-    "funnel",
-    "hiring",
-    "decision",
-    "record",
-    "finding",
-    "findings",
-    "flag",
-    "flagged",
-    "inconsistent",
-    "inconsistency",
-    "inconsistencies",
-    "audit",
-    "evidence",
-    "review",
-    "sign-off",
-    "signoff",
-    "cohort",
-    "suppressed",
-    "representation",
-    "northstar",
-    "overview",
-    "requisition",
-    "integrity",
-    "missing",
-    "score",
-    "scores",
-    "barrier",
-    "exclusionary",
-    "vague",
-    "inflated",
-    "evaluation",
-    "evaluations",
-    "asymmetry",
-    "asymmetries",
-    "asymmetric",
-    "unequal",
-    "standards",
-    "scrutiny",
-    "assertiveness",
-    "language",
-    "difference",
-    "differences",
-    "legitimate",
-    "resume",
-    "resumes",
-    "compare",
-    "comparison",
-    "remark",
-    "remarks",
-    "consistency",
-    "fairness",
-    "risk",
-    "risks",
-    "subtle",
-    "sarah",
-    "alex",
-    "qualification",
-    "qualifications",
-    "experience",
-    "skill",
-    "skills",
-    "pattern",
-    "patterns",
-}
+_OFF_TOPIC_ARITHMETIC_RE = re.compile(
+    r"(?:^|\s)\d+\s*[+\-*/]\s*\d+(?:\s|$|[?!=])",
+    re.IGNORECASE,
+)
+_OFF_TOPIC_PATTERNS_RE = re.compile(
+    r"\b(capital of|weather in|recipe for|write (a |me )?(python|javascript|java|c\+\+) code|solve this math|tell me a joke)\b",
+    re.IGNORECASE,
+)
 
-_OFF_TOPIC_ARITHMETIC_RE = re.compile(r"^\s*[\d\s+\-*/().=?a-z]{1,40}\d+\s*[+\-*/]\s*\d+", re.IGNORECASE)
+
+@dataclass(frozen=True)
+class QuestionRoutes:
+    headcount_representation: bool
+    compensation: bool
+    promotions_leadership: bool
+    hiring_funnel: bool
+    rag_policies: bool
+    evaluation_records: bool
 
 
 def _to_plain_text(text: str) -> str:
@@ -180,12 +93,9 @@ def _is_off_topic_query(question: str) -> bool:
     lowered = question.lower().strip()
     if _GREETING_ONLY_RE.match(lowered):
         return False
-    tokens = set(re.findall(r"[a-z0-9_-]+", lowered))
-    if tokens & _DOMAIN_KEYWORDS:
-        return False
-    if _OFF_TOPIC_ARITHMETIC_RE.search(lowered):
+    if _OFF_TOPIC_ARITHMETIC_RE.search(lowered) or _OFF_TOPIC_PATTERNS_RE.search(lowered):
         return True
-    return True
+    return False
 
 
 def _safe_uuid(raw: str | None) -> uuid.UUID | None:
@@ -197,218 +107,481 @@ def _safe_uuid(raw: str | None) -> uuid.UUID | None:
         return None
 
 
-def _build_context_payload(
+def _has_word(q: str, *words: str) -> bool:
+    return any(re.search(rf"\b{re.escape(w)}\b", q) for w in words)
+
+
+def _classify_question_routes(question: str, page_context: str, record_id: str | None) -> QuestionRoutes:
+    q = question.lower()
+    headcount_rep = _has_word(
+        q,
+        "headcount",
+        "employee",
+        "employees",
+        "roster",
+        "workforce",
+        "representation",
+        "women",
+        "men",
+        "gender",
+        "department",
+        "departments",
+        "job family",
+        "job-family",
+        "level",
+        "levels",
+        "coverage",
+        "how many",
+        "people",
+        "staff",
+        "disparity",
+        "disparities",
+        "equity",
+    )
+    comp = _has_word(
+        q,
+        "pay",
+        "salary",
+        "salaries",
+        "compensation",
+        "bonus",
+        "bonuses",
+        "equity",
+        "stock",
+        "compa",
+        "compa-ratio",
+        "gap",
+        "gaps",
+        "median",
+        "mean",
+        "like-for-like",
+        "like for like",
+        "adjusted",
+        "band",
+        "bands",
+        "grade",
+        "grades",
+        "disparity",
+        "disparities",
+    )
+    promo_lead = _has_word(
+        q,
+        "promotion",
+        "promotions",
+        "promoted",
+        "progression",
+        "velocity",
+        "broken rung",
+        "leadership",
+        "manager",
+        "managers",
+        "director",
+        "directors",
+        "vp",
+        "vps",
+        "executive",
+        "executives",
+        "c-suite",
+        "pipeline",
+        "retention",
+        "attrition",
+        "tenure",
+        "time in role",
+        "disparity",
+        "disparities",
+    )
+    funnel = _has_word(
+        q,
+        "funnel",
+        "application",
+        "applications",
+        "screening",
+        "offer",
+        "offers",
+        "conversion",
+        "drop-off",
+        "drop off",
+        "ats",
+        "hiring rate",
+    )
+    rag = _has_word(
+        q,
+        "policy",
+        "policies",
+        "guideline",
+        "guidelines",
+        "rule",
+        "rules",
+        "principle",
+        "principles",
+        "northstar",
+        "company",
+        "structure",
+        "hierarchy",
+        "definition",
+        "definitions",
+        "band",
+        "bands",
+        "grade",
+        "grades",
+        "scorecard",
+        "rubric",
+        "how does",
+        "what is",
+        "explain",
+        "fairness",
+        "governance",
+    )
+    eval_rec = bool(record_id) or page_context in (
+        "role_integrity",
+        "evaluation_integrity",
+        "decision_records",
+    ) or _has_word(
+        q,
+        "jd",
+        "job description",
+        "interview",
+        "interviews",
+        "candidate",
+        "candidates",
+        "transcript",
+        "transcripts",
+        "resume",
+        "resumes",
+        "remark",
+        "remarks",
+        "evaluator",
+        "interviewer",
+        "feedback",
+        "decision record",
+        "sign-off",
+        "signoff",
+        "asymmetry",
+        "asymmetries",
+        "assertiveness",
+        "scrutiny",
+        "confident",
+        "aggressive",
+    )
+
+    if page_context == "workforce_equity" and not (
+        headcount_rep or comp or promo_lead or funnel or rag
+    ):
+        headcount_rep = comp = promo_lead = rag = True
+
+    if not (headcount_rep or comp or promo_lead or funnel or rag or eval_rec):
+        headcount_rep = comp = promo_lead = rag = True
+
+    return QuestionRoutes(
+        headcount_representation=headcount_rep,
+        compensation=comp,
+        promotions_leadership=promo_lead,
+        hiring_funnel=funnel,
+        rag_policies=rag,
+        evaluation_records=eval_rec,
+    )
+
+
+def _load_evaluation_context(
+    session: Session,
+    *,
+    request: AssistantChatRequest,
+) -> dict[str, Any]:
+    eval_ctx: dict[str, Any] = {}
+    target_uuid = _safe_uuid(request.record_id)
+
+    if request.page_context == "role_integrity" or request.record_type == "role":
+        roles_stmt = select(Role).options(selectinload(Role.findings)).order_by(Role.updated_at.desc())
+        roles_stmt = roles_stmt.where(Role.id == target_uuid) if target_uuid else roles_stmt.limit(4)
+        roles = list(session.scalars(roles_stmt).all())
+        eval_ctx["roles"] = [
+            {
+                "title": r.title,
+                "role_family": r.role_family,
+                "seniority": r.seniority,
+                "status": r.status,
+                "rubric_version": r.rubric_version,
+                "findings": [
+                    {
+                        "category": f.category,
+                        "severity": f.severity,
+                        "excerpt": f.excerpt,
+                        "rationale": f.rationale,
+                        "suggested_revision": f.suggested_revision,
+                        "review_status": f.review_status,
+                    }
+                    for f in (r.findings or [])[:8]
+                ],
+            }
+            for r in roles
+        ]
+
+    if request.page_context == "evaluation_integrity" or request.record_type == "interview":
+        iv_stmt = (
+            select(Interview)
+            .options(
+                selectinload(Interview.candidate),
+                selectinload(Interview.role),
+                selectinload(Interview.evaluations),
+                selectinload(Interview.findings),
+            )
+            .order_by(Interview.updated_at.desc())
+        )
+        iv_stmt = iv_stmt.where(Interview.id == target_uuid) if target_uuid else iv_stmt.limit(4)
+        interviews = list(session.scalars(iv_stmt).all())
+        eval_ctx["interviews"] = [
+            {
+                "candidate_name": iv.candidate.display_name if iv.candidate else "Candidate",
+                "role_title": iv.role.title if iv.role else "Role",
+                "interview_round": iv.interview_round,
+                "interviewer_name": iv.interviewer_name,
+                "status": iv.status,
+                "resume_filename": iv.resume_filename,
+                "resume_excerpt": (iv.resume_text or "")[:1200] if iv.resume_text else None,
+                "remarks": iv.remarks,
+                "transcript_excerpt": (iv.verified_transcript or iv.reference_transcript or "")[:1200],
+                "evaluations": [
+                    {
+                        "evaluator_name": ev.evaluator_name,
+                        "comments": ev.comments,
+                        "scores": ev.scores,
+                    }
+                    for ev in (iv.evaluations or [])
+                ],
+                "findings": [
+                    {
+                        "category": f.category,
+                        "severity": f.severity,
+                        "excerpt": f.excerpt,
+                        "rationale": f.rationale,
+                        "review_status": f.review_status,
+                    }
+                    for f in (iv.findings or [])[:6]
+                ],
+            }
+            for iv in interviews
+        ]
+
+        comparisons = list(
+            session.scalars(
+                select(EvaluationComparison)
+                .options(selectinload(EvaluationComparison.findings))
+                .order_by(EvaluationComparison.created_at.desc())
+                .limit(2)
+            ).all()
+        )
+        if comparisons:
+            eval_ctx["evaluation_comparisons"] = [
+                {
+                    "summary": c.summary,
+                    "aligned_competencies": c.aligned_competencies,
+                    "findings": [
+                        {
+                            "category": f.category,
+                            "severity": f.severity,
+                            "excerpt": f.excerpt,
+                            "paired_evidence": f.paired_evidence,
+                            "rationale": f.rationale,
+                            "review_status": f.review_status,
+                        }
+                        for f in (c.findings or [])
+                    ],
+                }
+                for c in comparisons
+            ]
+
+    if request.page_context == "decision_records" or request.record_type == "decision_record":
+        dec_stmt = select(DecisionRecord).order_by(DecisionRecord.updated_at.desc())
+        dec_stmt = dec_stmt.where(DecisionRecord.id == target_uuid) if target_uuid else dec_stmt.limit(4)
+        decisions = list(session.scalars(dec_stmt).all())
+        eval_ctx["decision_records"] = [
+            {
+                "status": d.status,
+                "final_decision": d.final_decision,
+                "record_version": d.record_version,
+                "candidate_explanation_approved": d.candidate_explanation_approved,
+                "missing_evidence": d.missing_evidence,
+                "rationale_draft": d.rationale_draft,
+            }
+            for d in decisions
+        ]
+
+    if not eval_ctx:
+        open_findings = list(
+            session.scalars(
+                select(Finding)
+                .where(Finding.review_status == "open")
+                .order_by(Finding.created_at.desc())
+                .limit(6)
+            ).all()
+        )
+        if open_findings:
+            eval_ctx["open_findings"] = [
+                {
+                    "stage": f.stage,
+                    "category": f.category,
+                    "severity": f.severity,
+                    "excerpt": f.excerpt,
+                    "rationale": f.rationale,
+                }
+                for f in open_findings
+            ]
+
+    return eval_ctx
+
+
+def _build_routed_context_payload(
     session: Session,
     *,
     request: AssistantChatRequest,
     settings: Settings,
-) -> dict[str, Any]:
+) -> tuple[QuestionRoutes, dict[str, Any]]:
+    routes = _classify_question_routes(
+        request.question, request.page_context, request.record_id
+    )
     context: dict[str, Any] = {
         "page_context": request.page_context,
-        "record_id": request.record_id,
+        "routed_sources": {
+            "structured_workforce_analytics": (
+                routes.headcount_representation
+                or routes.compensation
+                or routes.promotions_leadership
+                or routes.hiring_funnel
+            ),
+            "northstar_knowledge_base_rag": routes.rag_policies,
+            "evaluation_and_role_records": routes.evaluation_records,
+        },
     }
 
-    target_uuid = _safe_uuid(request.record_id)
-
-    # Load Roles & Stage 1 findings (no demographics)
-    roles_stmt = select(Role).options(selectinload(Role.findings)).order_by(Role.updated_at.desc())
-    if request.record_type == "role" and target_uuid is not None:
-        roles_stmt = roles_stmt.where(Role.id == target_uuid)
-    else:
-        roles_stmt = roles_stmt.limit(5)
-    roles = list(session.scalars(roles_stmt).all())
-    context["roles"] = [
-        {
-            "role_id": str(r.id),
-            "title": r.title,
-            "role_family": r.role_family,
-            "seniority": r.seniority,
-            "status": r.status,
-            "rubric_version": r.rubric_version,
-            "findings": [
-                {
-                    "finding_id": str(f.id),
-                    "category": f.category,
-                    "severity": f.severity,
-                    "excerpt": f.excerpt,
-                    "rationale": f.rationale,
-                    "suggested_revision": f.suggested_revision,
-                    "review_status": f.review_status,
-                }
-                for f in (r.findings or [])[:8]
-            ],
-        }
-        for r in roles
-    ]
-
-    # Load Interviews, Evaluations, and Stage 2 findings (strictly no demographics)
-    iv_stmt = (
-        select(Interview)
-        .options(
-            selectinload(Interview.candidate),
-            selectinload(Interview.role),
-            selectinload(Interview.evaluations),
-            selectinload(Interview.findings),
-        )
-        .order_by(Interview.updated_at.desc())
+    needs_analytics = (
+        routes.headcount_representation
+        or routes.compensation
+        or routes.promotions_leadership
+        or routes.hiring_funnel
     )
-    if request.record_type == "interview" and target_uuid is not None:
-        iv_stmt = iv_stmt.where(Interview.id == target_uuid)
-    else:
-        iv_stmt = iv_stmt.limit(6)
-    interviews = list(session.scalars(iv_stmt).all())
-    context["interviews"] = [
-        {
-            "interview_id": str(iv.id),
-            "candidate_name": iv.candidate.display_name if iv.candidate else "Candidate",
-            "role_title": iv.role.title if iv.role else "Role",
-            "status": iv.status,
-            "resume_filename": iv.resume_filename,
-            "resume_excerpt": (iv.resume_text or "")[:1500] if iv.resume_text else None,
-            "remarks": iv.remarks,
-            "transcript_excerpt": (iv.verified_transcript or iv.reference_transcript or "")[:1200],
-            "extracted_evidence": (iv.extracted_evidence or [])[:6],
-            "evaluations": [
-                {
-                    "evaluation_id": str(ev.id),
-                    "evaluator_name": ev.evaluator_name,
-                    "comments": ev.comments,
-                }
-                for ev in (iv.evaluations or [])
-            ],
-            "findings": [
-                {
-                    "finding_id": str(f.id),
-                    "category": f.category,
-                    "severity": f.severity,
-                    "excerpt": f.excerpt,
-                    "rationale": f.rationale,
-                    "review_status": f.review_status,
-                }
-                for f in (iv.findings or [])[:6]
-            ],
+    if needs_analytics:
+        wf_req = WorkforceAnalyticsRequest(min_cohort_size=settings.min_cohort_size)
+        full_intel = compute_full_workforce_intelligence(session, wf_req, settings)
+        wf_ctx: dict[str, Any] = {
+            "data_source": (
+                "Uploaded Enterprise HR CSV Datasets (PostgreSQL)"
+                if not full_intel.is_synthetic
+                else "Synthetic Demonstration Workforce Dataset"
+            ),
+            "is_synthetic_dataset": full_intel.is_synthetic,
+            "last_successful_import": (
+                full_intel.last_successful_import.model_dump()
+                if full_intel.last_successful_import
+                else None
+            ),
+            "min_cohort_size_suppression": full_intel.min_cohort_size,
+            "reporting_periods": [p.period for p in full_intel.historical_trends.series]
+            or full_intel.available_filters.periods,
+            "data_coverage": full_intel.data_coverage.model_dump(),
         }
-        for iv in interviews
-    ]
 
-    # Load Evaluation Comparisons
-    comparisons = list(
-        session.scalars(
-            select(EvaluationComparison)
-            .options(selectinload(EvaluationComparison.findings))
-            .order_by(EvaluationComparison.created_at.desc())
-            .limit(3)
-        ).all()
-    )
-    context["evaluation_comparisons"] = [
-        {
-            "comparison_id": str(c.id),
-            "summary": c.summary,
-            "aligned_competencies": c.aligned_competencies,
-            "findings": [
-                {
-                    "finding_id": str(f.id),
-                    "category": f.category,
-                    "severity": f.severity,
-                    "excerpt": f.excerpt,
-                    "paired_evidence": f.paired_evidence,
-                    "rationale": f.rationale,
-                    "review_status": f.review_status,
-                }
-                for f in (c.findings or [])
-            ],
-        }
-        for c in comparisons
-    ]
-
-    # Load Decision Records
-    dec_stmt = select(DecisionRecord).order_by(DecisionRecord.updated_at.desc())
-    if request.record_type == "decision_record" and target_uuid is not None:
-        dec_stmt = dec_stmt.where(DecisionRecord.id == target_uuid)
-    else:
-        dec_stmt = dec_stmt.limit(4)
-    decisions = list(session.scalars(dec_stmt).all())
-    context["decision_records"] = [
-        {
-            "decision_record_id": str(d.id),
-            "status": d.status,
-            "record_version": d.record_version,
-            "candidate_explanation_approved": d.candidate_explanation_approved,
-            "missing_evidence": d.missing_evidence,
-            "rationale_draft": d.rationale_draft,
-        }
-        for d in decisions
-    ]
-
-    # Load open findings directly if queried
-    open_findings = list(
-        session.scalars(
-            select(Finding)
-            .where(Finding.review_status == "open")
-            .order_by(Finding.created_at.desc())
-            .limit(10)
-        ).all()
-    )
-    context["open_findings"] = [
-        {
-            "finding_id": str(f.id),
-            "stage": f.stage,
-            "category": f.category,
-            "severity": f.severity,
-            "excerpt": f.excerpt,
-            "rationale": f.rationale,
-        }
-        for f in open_findings
-    ]
-
-    # Aggregate workforce metrics (strictly aggregate & separated from individual evaluations)
-    wf_req = WorkforceAnalyticsRequest(min_cohort_size=settings.min_cohort_size)
-    pay_gap = compute_pay_gap_analytics(session, wf_req, settings)
-    intel = compute_workforce_intelligence(session, wf_req, settings)
-    full_intel = compute_full_workforce_intelligence(session, wf_req, settings)
-    context["organization_workforce_summary"] = {
-        "data_source": "Imported HR CSV Datasets (PostgreSQL)" if not full_intel.is_synthetic else "Seeded Demo Dataset",
-        "total_roster_employees": full_intel.data_coverage.total_employees,
-        "active_employees": full_intel.kpis.total_workforce,
-        "womens_active_representation_pct": full_intel.kpis.womens_representation_pct,
-        "leadership_representation_pct": full_intel.kpis.leadership_representation_pct,
-        "raw_gender_pay_gap_pct": full_intel.kpis.raw_gender_pay_gap_pct,
-        "stratified_like_for_like_gap_pct": full_intel.kpis.adjusted_pay_gap_pct,
-        "promotion_rate_diff_pp": full_intel.kpis.promotion_rate_diff_pp,
-        "promotion_outcomes_by_gender": [
-            {
-                "group": v.demographic_group,
-                "promoted": v.promoted_count,
-                "assessed_in_progression": v.headcount,
-                "promotion_rate_pct": v.promotion_rate_pct,
-                "suppressed": v.is_suppressed,
+        if routes.headcount_representation:
+            rep = compute_representation_analytics(session, wf_req, settings)
+            intel = compute_workforce_intelligence(session, wf_req, settings)
+            wf_ctx["headcount_and_representation"] = {
+                "total_roster_employees_distinct": full_intel.data_coverage.total_employees,
+                "active_employees_distinct": full_intel.kpis.total_workforce,
+                "womens_active_representation_pct": full_intel.kpis.womens_representation_pct,
+                "by_department": [r.model_dump() for r in intel.department_representation],
+                "by_job_family": [r.model_dump() for r in intel.job_family_representation],
+                "by_level": [r.model_dump() for r in rep.representation_by_level],
             }
-            for v in full_intel.promotion_progression.velocity_by_gender
-        ],
-        "ats_hiring_funnel_status": (
-            "Available"
-            if len(full_intel.hiring_funnel) > 0
-            else "Unavailable — no ATS hiring-funnel dataset has been imported."
-        ),
-        "historical_periods": [p.period for p in full_intel.historical_trends.series],
-        "demographic_coverage_pct": full_intel.data_coverage.demographic_coverage_pct,
-        "min_cohort_size": pay_gap.min_cohort_size,
-        "findings": [f.model_dump() for f in intel.findings[:6]],
-    }
 
-    # Hybrid RAG retrieval over Northstar Technologies Knowledge Base
-    kb_hits = search_knowledge_base(session, query=request.question, top_k=4)
-    if kb_hits:
-        context["northstar_knowledge_base_policies"] = [
+        if routes.compensation:
+            pay_gap = compute_pay_gap_analytics(session, wf_req, settings)
+            wf_ctx["compensation_analytics"] = {
+                "calculation_definition": full_intel.compensation_intelligence.methodology_note,
+                "raw_mean_base_pay_gap_pct": full_intel.kpis.raw_gender_pay_gap_pct,
+                "stratified_like_for_like_gap_pct": full_intel.kpis.adjusted_pay_gap_pct,
+                "statistically_adjusted_regression_gap": "Not claimed — stratified like-for-like cohort comparisons only.",
+                "overall_by_gender_mean_and_median": [
+                    g.model_dump() for g in pay_gap.raw_groups
+                ],
+                "base_bonus_equity_by_gender": [
+                    v.model_dump()
+                    for v in full_intel.compensation_intelligence.variable_compensation
+                ],
+                "like_for_like_cells_by_dept_level_grade": [
+                    c.model_dump()
+                    for c in full_intel.compensation_intelligence.like_for_like_cells[:15]
+                ],
+                "compensation_anomalies": [
+                    a.model_dump()
+                    for a in full_intel.compensation_intelligence.anomalies[:8]
+                ],
+            }
+
+        if routes.promotions_leadership:
+            wf_ctx["promotions_and_leadership"] = {
+                "leadership_representation_pct": full_intel.kpis.leadership_representation_pct,
+                "leadership_pipeline_by_level": [
+                    s.model_dump()
+                    for s in full_intel.leadership_representation.pipeline_stages
+                ],
+                "promotion_rate_diff_pp": full_intel.kpis.promotion_rate_diff_pp,
+                "promotion_outcomes_by_gender": [
+                    v.model_dump()
+                    for v in full_intel.promotion_progression.velocity_by_gender
+                ],
+                "broken_rung_ic_to_management": (
+                    full_intel.promotion_progression.broken_rung.model_dump()
+                    if full_intel.promotion_progression.broken_rung
+                    else None
+                ),
+                "performance_to_promotion": [
+                    r.model_dump()
+                    for r in full_intel.promotion_progression.performance_to_promotion
+                ],
+                "retention_and_attrition_note": full_intel.promotion_progression.attrition_before_promotion_note,
+                "historical_trends": [
+                    p.model_dump() for p in full_intel.historical_trends.series
+                ],
+                "historical_limitation_note": full_intel.historical_trends.limitation_notice,
+            }
+
+        if routes.hiring_funnel:
+            if len(full_intel.hiring_funnel) > 0:
+                wf_ctx["ats_hiring_funnel"] = {
+                    "status": "Available",
+                    "groups": [g.model_dump() for g in full_intel.hiring_funnel],
+                }
+            else:
+                wf_ctx["ats_hiring_funnel"] = {
+                    "status": "Unavailable",
+                    "reason": "No ATS hiring-funnel dataset has been imported. Do not invent or estimate funnel metrics.",
+                }
+
+        if full_intel.findings:
+            wf_ctx["deterministic_workforce_findings"] = [
+                f.model_dump() for f in full_intel.findings[:6]
+            ]
+
+        context["workforce_intelligence"] = wf_ctx
+
+    if routes.rag_policies:
+        kb_hits = search_knowledge_base(session, query=request.question, top_k=4)
+        context["northstar_knowledge_base_rag"] = [
             {
                 "document": h["title"],
-                "doc_type": h["doc_type"],
-                "excerpt": h["content"][:500],
+                "category": h.get("category", h["doc_type"]),
+                "source_reference": h.get("source_reference", h["title"]),
+                "is_synthetic": h["is_synthetic"],
+                "excerpt": h["content"],
             }
             for h in kb_hits
         ]
 
-    return context
+    if routes.evaluation_records:
+        eval_ctx = _load_evaluation_context(session, request=request)
+        if eval_ctx:
+            context["evaluation_and_role_records"] = eval_ctx
+
+    return routes, context
 
 
 def chat_with_clara(
@@ -418,16 +591,15 @@ def chat_with_clara(
     settings: Settings,
     ai_provider_resolver: Callable[[], AIProvider],
 ) -> AssistantChatResponse:
-    """Answer HR user question using Groq strictly from persisted Clara records."""
-    # Ensure AI provider is configured before serving any assistant turn
+    """Answer HR user question using routed SQL analytics, RAG policies, and persisted records."""
     ai_provider = ai_provider_resolver()
 
     if _GREETING_ONLY_RE.match(request.question):
         return AssistantChatResponse(
             answer=(
-                "Clara Inspection Desk active. Specify a job description, candidate evaluation, "
-                "flagged inconsistency, decision record, or workforce disparity metric to audit "
-                "the persisted evidence."
+                "Clara Inspection Desk active. Ask about Northstar Technologies workforce metrics, "
+                "compensation gaps, promotion outcomes, company policies, job descriptions, "
+                "candidate evaluations, or decision records."
             ),
             citations=[],
             page_context=request.page_context,
@@ -438,10 +610,9 @@ def chat_with_clara(
     if _is_off_topic_query(request.question):
         return AssistantChatResponse(
             answer=(
-                "Out of inspection scope. I am Clara, a Hiring Integrity & Gender Equity Inspector "
-                "for Northstar Technologies, and I only analyze persisted job descriptions, "
-                "interview evaluations, integrity findings, decision records, and aggregate "
-                "workforce equity metrics. Ask about a specific record, finding, or disparity."
+                "Out of inspection scope. I am Clara, Northstar Technologies' Hiring Integrity "
+                "and Workforce Equity Inspector. Ask about workforce metrics, company policies, "
+                "job descriptions, candidate evaluations, integrity findings, or decision records."
             ),
             citations=[],
             page_context=request.page_context,
@@ -449,54 +620,21 @@ def chat_with_clara(
             ai_model=ai_provider.model_name,
         )
 
-    full_context = _build_context_payload(
+    _, context_payload = _build_routed_context_payload(
         session, request=request, settings=settings
     )
-    q_low = request.question.lower()
-    is_workforce_or_policy = request.page_context == "workforce_equity" or any(
-        kw in q_low
-        for kw in (
-            "workforce",
-            "headcount",
-            "employee",
-            "pay gap",
-            "salary",
-            "compensation",
-            "bonus",
-            "equity",
-            "promotion",
-            "progression",
-            "leadership",
-            "representation",
-            "funnel",
-            "policy",
-            "band",
-            "grade",
-            "hierarchy",
-            "northstar",
-            "guideline",
-        )
-    )
-    if is_workforce_or_policy:
-        context_payload = {
-            "page_context": full_context.get("page_context"),
-            "organization_workforce_summary": full_context.get("organization_workforce_summary"),
-            "northstar_knowledge_base_policies": full_context.get("northstar_knowledge_base_policies", []),
-        }
-    else:
-        context_payload = full_context
 
     user_prompt = (
         f"CURRENT SECTION: {request.page_context.replace('_', ' ')}\n"
         f"QUESTION FROM HR TEAM: {request.question}\n\n"
-        "NORTHSTAR TECHNOLOGIES PERSISTED INFORMATION:\n"
+        "RETRIEVED NORTHSTAR TECHNOLOGIES EVIDENCE & ANALYTICS:\n"
         f"{json.dumps(context_payload, default=str)}"
     )
 
     try:
         llm_output = ai_provider.generate_structured(
             ASSISTANT_SYSTEM_PROMPT,
-            user_prompt[:6000],
+            user_prompt,
             AssistantLLMOutput,
             temperature=0.1,
         )
@@ -504,7 +642,6 @@ def chat_with_clara(
         details = exc.details if isinstance(exc.details, dict) else {}
         if details.get("status_code") != 400:
             raise
-        # Fallback to plain-text completion if strict json_schema returns 400
         text_answer = ai_provider.generate_text(
             ASSISTANT_SYSTEM_PROMPT,
             user_prompt,
@@ -518,16 +655,9 @@ def chat_with_clara(
             ai_model=ai_provider.model_name,
         )
 
-    clean_citations = [
-        cit
-        for cit in llm_output.citations
-        if cit.source_type.lower() not in ("page_context", "workspace_content", "json")
-        and "json" not in cit.excerpt.lower()
-    ]
-
     return AssistantChatResponse(
         answer=_to_plain_text(llm_output.answer),
-        citations=clean_citations,
+        citations=llm_output.citations,
         page_context=request.page_context,
         ai_provider=ai_provider.provider_name,
         ai_model=ai_provider.model_name,

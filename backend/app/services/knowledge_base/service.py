@@ -23,16 +23,32 @@ from app.seed.run import (
 
 EMBEDDING_DIM = 96
 
-NORTHSTAR_KB_DOCUMENTS: list[dict[str, str]] = [
+NORTHSTAR_KB_DOCUMENTS: list[dict[str, Any]] = [
     {
         "title": "Northstar Technologies — Company Profile & Organizational Structure",
         "doc_type": "company_profile",
+        "category": "organization",
+        "source_filename": "northstar-company-profile.md",
+        "source_reference": "Northstar Policy Manual §1.1 (Synthetic Demo)",
         "content": (
-            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies). "
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Northstar Technologies is a mid-sized enterprise technology company operating across "
             "Bengaluru, Delhi NCR, Hyderabad, and Pune. The organization is structured into four "
-            "primary divisions: Engineering (Software Engineering, Data Engineering, Platform & SRE), "
-            "Product & Design, People & Operations, and Commercial & Customer Operations. "
+            "primary divisions: Engineering, Product & Design, People & Operations, and Commercial "
+            "& Customer Operations."
+        ),
+    },
+    {
+        "title": "Northstar Technologies — Departments, Job Families & Job-Level Definitions",
+        "doc_type": "departments_and_levels",
+        "category": "organization",
+        "source_filename": "northstar-departments-and-levels.md",
+        "source_reference": "Northstar Policy Manual §1.2 (Synthetic Demo)",
+        "content": (
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
+            "Departments include Engineering (Software Engineering, Data Engineering, Platform & SRE), "
+            "Product & Design (Product Management, Product Design), People & Operations (Talent, HR, Finance), "
+            "and Commercial & Customer Operations (Enterprise Sales, Customer Success). "
             "Job levels span L1 (Entry / Associate), L2 (Associate / Junior IC), L3 (Mid-level IC), "
             "L4 (Senior IC), L5 (Lead / First-line Manager), L6 (Director / Senior Manager), and "
             "L7+ (VP & Executive Leadership). Manager and leadership roles begin at L5+."
@@ -41,8 +57,11 @@ NORTHSTAR_KB_DOCUMENTS: list[dict[str, str]] = [
     {
         "title": "Northstar Technologies — Leadership & Reporting Hierarchy",
         "doc_type": "hierarchy",
+        "category": "leadership",
+        "source_filename": "northstar-leadership-hierarchy.md",
+        "source_reference": "Northstar Policy Manual §1.3 (Synthetic Demo)",
         "content": (
-            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies). "
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Individual contributors (L1–L4) report to L5 Engineering/Functional Managers or Leads. "
             "L5 Managers report to L6 Directors, who oversee multi-team roadmaps, hiring calibrations, "
             "and compensation band reviews. L7 VPs report to the Executive Leadership Team (C-Suite). "
@@ -53,8 +72,11 @@ NORTHSTAR_KB_DOCUMENTS: list[dict[str, str]] = [
     {
         "title": "Northstar Technologies — Compensation & Salary-Band Policy",
         "doc_type": "compensation_band",
+        "category": "compensation",
+        "source_filename": "northstar-compensation-policy.md",
+        "source_reference": "Northstar Compensation Charter §2.1 (Synthetic Demo)",
         "content": (
-            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies). "
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Base compensation is anchored to structured salary grades (G1–G7+) and bands (B1–B7+). "
             "Compa-ratio measures an employee's base salary relative to the midpoint of their assigned "
             "salary band (target range 0.85 to 1.15). Variable compensation includes annual performance "
@@ -68,8 +90,11 @@ NORTHSTAR_KB_DOCUMENTS: list[dict[str, str]] = [
     {
         "title": "Northstar Technologies — Promotion & Career Progression Policy",
         "doc_type": "promotion_policy",
+        "category": "progression",
+        "source_filename": "northstar-promotion-policy.md",
+        "source_reference": "Northstar Career Progression Policy §3.1 (Synthetic Demo)",
         "content": (
-            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies). "
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Promotion cycles evaluate demonstrated impact against next-level rubric expectations, "
             "minimum time-in-role benchmarks (typically 1.5 to 2.5 years at L3–L5), and manager + "
             "cross-functional calibration. Promotion outcomes ('Promoted', 'Not Promoted', 'Declined', "
@@ -80,23 +105,42 @@ NORTHSTAR_KB_DOCUMENTS: list[dict[str, str]] = [
         ),
     },
     {
-        "title": "Northstar Technologies — Hiring, Interview & Scorecard Guidelines",
+        "title": "Northstar Technologies — Hiring & Interview Guidelines",
         "doc_type": "hiring_policy",
+        "category": "hiring",
+        "source_filename": "northstar-hiring-guidelines.md",
+        "source_reference": "Northstar Talent Acquisition Standard §4.1 (Synthetic Demo)",
         "content": (
-            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies). "
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Every open requisition must use an approved Job Description and a versioned Competency "
             "Rubric before candidate interviews begin. Job descriptions must separate essential "
             "qualifications from preferred qualifications and avoid exclusionary or vague trait language. "
+            "Structured interviews ask comparable questions across candidates for the same role and round."
+        ),
+    },
+    {
+        "title": "Northstar Technologies — Interviewer Scorecard Guidelines",
+        "doc_type": "scorecard_guidelines",
+        "category": "hiring",
+        "source_filename": "northstar-scorecard-guidelines.md",
+        "source_reference": "Northstar Evaluation Standard §4.2 (Synthetic Demo)",
+        "content": (
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Interviewers score candidates on observable behavioral and technical anchors (1 to 4 scale: "
             "1=Insufficient Evidence, 2=Developing, 3=Meets Bar, 4=Exceeds Bar) or mark a competency "
-            "'Not Assessed' if it was not covered. Scores must never be invented for unassessed criteria."
+            "'Not Assessed' if it was not covered. Scores must never be invented for unassessed criteria. "
+            "Evaluators must ground remarks in specific interview or resume evidence and avoid unsupported "
+            "personality labels or asymmetric scrutiny."
         ),
     },
     {
         "title": "Northstar Technologies — Inclusive Hiring & Fairness Governance Principles",
         "doc_type": "fairness_governance",
+        "category": "governance",
+        "source_filename": "northstar-fairness-governance.md",
+        "source_reference": "Northstar Governance Charter §5.1 (Synthetic Demo)",
         "content": (
-            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies). "
+            "SYNTHETIC COMPANY KNOWLEDGE BASE (Northstar Technologies — Demonstration Data). "
             "Clara serves strictly as an evidence-grounded hiring-integrity and workforce-equity "
             "review layer. Clara never ranks, selects, or rejects candidates, never infers gender "
             "from names, voices, or appearance, and never declares unlawful discrimination from "
@@ -252,6 +296,13 @@ def seed_northstar_knowledge_base(db: Session, organization_id: uuid.UUID | None
             title=item["title"],
             doc_type=item["doc_type"],
             content=item["content"],
+            source_filename=item.get("source_filename"),
+            metadata={
+                "category": item.get("category", item["doc_type"]),
+                "source_reference": item.get("source_reference", item["title"]),
+                "is_synthetic": True,
+                "organization": "Northstar Technologies",
+            },
             is_synthetic=True,
         )
         docs.append(doc)
@@ -335,6 +386,9 @@ def search_knowledge_base(
             "document_id": str(doc.id),
             "title": doc.title,
             "doc_type": doc.doc_type,
+            "category": (doc.metadata_json or {}).get("category", doc.doc_type),
+            "source_reference": (doc.metadata_json or {}).get("source_reference", doc.title),
+            "source_filename": doc.source_filename,
             "section_heading": chunk.section_heading,
             "content": chunk.content,
             "score": score,
