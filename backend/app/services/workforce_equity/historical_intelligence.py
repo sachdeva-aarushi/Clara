@@ -103,12 +103,33 @@ def _normalize_period_label(raw_date: str | None) -> str | None:
     return cleaned[:10]
 
 
-def _calc_raw_gap_pct(df: pd.DataFrame, min_cohort_size: int) -> float | None:
-    if df.empty:
+def _parse_sort_dt(raw: Any) -> datetime:
+    cleaned = str(raw or "").strip()
+    if not cleaned:
+        return datetime.min
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y", "%d-%m-%Y", "%Y-%m"):
+        try:
+            return datetime.strptime(cleaned[:10], fmt)
+        except ValueError:
+            continue
+    return datetime.min
+
+
+def _is_promoted_row(row: dict[str, Any]) -> bool:
+    promo_str = str(row.get("promotion_status") or row.get("promotion_application_outcome") or "").strip().lower()
+    if promo_str in {"not_promoted", "not promoted", "no", "false", "0", "none", "denied", "rejected", "waitlisted", "not_applied", "declined"} or promo_str.startswith("not "):
+        return False
+    return promo_str in {"promoted", "approved", "yes", "true", "1"} or (
+        any(k in promo_str for k in ("promoted", "approved")) and "not" not in promo_str
+    )
+
+
+def _calc_raw_gap_pct(df: pd.DataFrame, min_cohort_size: int, col: str = "total_compensation") -> float | None:
+    if df.empty or col not in df.columns:
         return None
-    rep = df[(df["demographic_reported"] == True) & df["total_compensation"].notna()]  # noqa: E712
-    men = rep[rep["demographic_group"] == "Men"]["total_compensation"].tolist()
-    women = rep[rep["demographic_group"] == "Women"]["total_compensation"].tolist()
+    rep = df[(df["demographic_reported"] == True) & df[col].notna()]  # noqa: E712
+    men = rep[rep["demographic_group"] == "Men"][col].tolist()
+    women = rep[rep["demographic_group"] == "Women"][col].tolist()
     if len(men) < min_cohort_size or len(women) < min_cohort_size:
         return None
     mean_m = sum(float(x) for x in men) / len(men)
@@ -265,24 +286,31 @@ def compute_full_workforce_intelligence(
             if eid:
                 roster_map[eid] = r
     if "compensation" in by_type:
-        for r in by_type["compensation"].parsed_rows or []:
+        sorted_comp = sorted(
+            enumerate(by_type["compensation"].parsed_rows or []),
+            key=lambda pair: (_parse_sort_dt(pair[1].get("effective_date")), pair[0]),
+        )
+        for _, r in sorted_comp:
             eid = str(r.get("employee_id") or "").strip()
             if eid:
                 comp_map[eid] = r
                 comp_history_rows.append(r)
     if "progression" in by_type:
-        for r in by_type["progression"].parsed_rows or []:
+        sorted_prog = sorted(
+            enumerate(by_type["progression"].parsed_rows or []),
+            key=lambda pair: (_parse_sort_dt(pair[1].get("event_date")), pair[0]),
+        )
+        for _, r in sorted_prog:
             eid = str(r.get("employee_id") or "").strip()
             if eid:
                 prog_map[eid] = r
                 prog_history_rows.append(r)
 
-    # Load persisted WorkforceEmployee rows (preserving employee_code for join)
-    emp_rows = list(
-        session.scalars(
-            select(WorkforceEmployee).where(WorkforceEmployee.organization_id == org.id)
-        ).all()
-    )
+    # Load persisted WorkforceEmployee rows (strictly excluding demo rows when uploaded CSVs are active)
+    emp_stmt = select(WorkforceEmployee).where(WorkforceEmployee.organization_id == org.id)
+    if has_uploaded:
+        emp_stmt = emp_stmt.where(WorkforceEmployee.is_demo.is_(False))
+    emp_rows = list(session.scalars(emp_stmt).all())
     records: list[dict[str, Any]] = []
     for e in emp_rows:
         code = (e.employee_code or "").strip()
@@ -296,6 +324,18 @@ def compute_full_workforce_intelligence(
         equity_val = _to_float(c_row.get("stock_or_equity_compensation"))
         if bonus_val is None and base_sal is not None and total_comp is not None:
             bonus_val = max(0.0, total_comp - base_sal - (equity_val or 0.0))
+
+        emp_status_str = str(r_row.get("employment_status") or p_row.get("employment_status") or "").strip().lower()
+        is_exited = bool(str(p_row.get("exit_date") or "").strip()) or emp_status_str in {
+            "terminated",
+            "exited",
+            "resigned",
+            "inactive",
+            "departed",
+            "separated",
+            "former",
+        }
+        retained_flag = False if is_exited else bool(e.retained_in_period)
 
         records.append(
             {
@@ -325,7 +365,7 @@ def compute_full_workforce_intelligence(
                 "current_job_level": str(p_row.get("current_job_level") or "").strip() or None,
                 "exit_date": str(p_row.get("exit_date") or "").strip() or None,
                 "promoted_in_period": e.promoted_in_period,
-                "retained_in_period": e.retained_in_period,
+                "retained_in_period": retained_flag,
                 "pipeline_stage": _classify_pipeline_stage(e.level, e.level_rank),
             }
         )
@@ -348,22 +388,27 @@ def compute_full_workforce_intelligence(
         filtered_df = filtered_df[filtered_df["location"] == payload.location]
 
     total_emp = int(len(full_df))
-    filt_emp = int(len(filtered_df))
-    rep_df = filtered_df[filtered_df["demographic_reported"] == True] if not filtered_df.empty else filtered_df  # noqa: E712
+    active_df = (
+        filtered_df[filtered_df["retained_in_period"] == True]  # noqa: E712
+        if not filtered_df.empty and "retained_in_period" in filtered_df.columns
+        else filtered_df
+    )
+    filt_emp = int(len(active_df))
+    rep_df = active_df[active_df["demographic_reported"] == True] if not active_df.empty else active_df  # noqa: E712
     rep_count = int(len(rep_df))
     demo_cov = round((rep_count / filt_emp) * 100.0, 2) if filt_emp > 0 else 0.0
-    comp_count = int(filtered_df["total_compensation"].notna().sum()) if not filtered_df.empty else 0
+    comp_count = int(active_df["total_compensation"].notna().sum()) if not active_df.empty else 0
     comp_cov = round((comp_count / filt_emp) * 100.0, 2) if filt_emp > 0 else 0.0
-    prog_count = int(filtered_df["promoted_in_period"].notna().sum()) if not filtered_df.empty else 0
-    prog_cov = round((prog_count / filt_emp) * 100.0, 2) if filt_emp > 0 else 0.0
+    prog_count = int(len(prog_history_rows)) if prog_history_rows else (int(active_df["promoted_in_period"].notna().sum()) if not active_df.empty else 0)
+    prog_cov = round((min(prog_count, filt_emp) / filt_emp) * 100.0, 2) if filt_emp > 0 else 0.0
 
     roster_codes = set(roster_map.keys()) if roster_map else {str(c) for c in (full_df["employee_code"].dropna().tolist() if not full_df.empty else [])}
     unmatched_comp = sorted(eid for eid in comp_map if eid not in roster_codes)
     unmatched_prog = sorted(eid for eid in prog_map if eid not in roster_codes)
 
-    # 1. Compensation Intelligence
-    raw_gap = _calc_raw_gap_pct(filtered_df, min_cohort)
-    stratified_gap = _calc_stratified_gap_pct(filtered_df, min_cohort)
+    # 1. Compensation Intelligence (active employees, latest compensation record per employee)
+    raw_gap = _calc_raw_gap_pct(active_df, min_cohort, col="base_salary") or _calc_raw_gap_pct(active_df, min_cohort, col="total_compensation")
+    stratified_gap = _calc_stratified_gap_pct(active_df, min_cohort)
 
     compa_avail = bool(not filtered_df.empty and filtered_df["compa_ratio"].notna().any())
     equity_avail = bool(not filtered_df.empty and filtered_df["equity"].notna().any())
@@ -442,7 +487,7 @@ def compute_full_workforce_intelligence(
     prev_stage_label: str | None = None
 
     for stage_key, stage_label in PIPELINE_ORDER:
-        sub = filtered_df[filtered_df["pipeline_stage"] == stage_key] if not filtered_df.empty else filtered_df
+        sub = active_df[active_df["pipeline_stage"] == stage_key] if not active_df.empty else active_df
         tot = int(len(sub))
         sub_rep = sub[sub["demographic_reported"] == True] if tot > 0 else sub  # noqa: E712
         rep_n = int(len(sub_rep))
@@ -487,12 +532,35 @@ def compute_full_workforce_intelligence(
                     )
 
     # 3. Promotion & Career Progression Intelligence
+    # When progression CSV rows exist, compute promotion outcomes strictly from progression rows joined to roster gender
+    prog_eval_df = rep_df
+    if prog_history_rows and not filtered_df.empty and "employee_code" in filtered_df.columns:
+        roster_by_code = filtered_df.set_index("employee_code").to_dict("index")
+        prog_joined_records: list[dict[str, Any]] = []
+        for pr in prog_history_rows:
+            eid = str(pr.get("employee_id") or "").strip()
+            r_info = roster_by_code.get(eid)
+            if not r_info or not r_info.get("demographic_reported"):
+                continue
+            prog_joined_records.append(
+                {
+                    "employee_code": eid,
+                    "demographic_group": r_info.get("demographic_group"),
+                    "promoted_in_period": _is_promoted_row(pr),
+                    "time_in_role_years": _to_float(pr.get("time_in_role")),
+                    "tenure_years": r_info.get("tenure_years"),
+                    "pipeline_stage": r_info.get("pipeline_stage"),
+                }
+            )
+        if prog_joined_records:
+            prog_eval_df = pd.DataFrame(prog_joined_records)
+
     velocity_by_gender: list[PromotionVelocityGroupMetric] = []
     women_promo_rate: float | None = None
     men_promo_rate: float | None = None
-    if not rep_df.empty:
-        for grp in sorted({str(v) for v in rep_df["demographic_group"].dropna().tolist()}):
-            sub = rep_df[rep_df["demographic_group"] == grp]
+    if not prog_eval_df.empty:
+        for grp in sorted({str(v) for v in prog_eval_df["demographic_group"].dropna().tolist()}):
+            sub = prog_eval_df[prog_eval_df["demographic_group"] == grp]
             valid_p = sub[sub["promoted_in_period"].notna()]
             hc = int(len(valid_p))
             suppressed = hc < min_cohort
@@ -655,7 +723,12 @@ def compute_full_workforce_intelligence(
             has_eff = any(str(r.get("effective_date") or "").strip() for r in comp_history_rows)
             if has_eff:
                 sources_used.append("compensation.effective_date")
-                for cr in comp_history_rows:
+                sorted_hist = sorted(
+                    enumerate(comp_history_rows),
+                    key=lambda pair: (_parse_sort_dt(pair[1].get("effective_date")), pair[0]),
+                )
+                period_emp_map: dict[str, dict[str, dict[str, Any]]] = {}
+                for _, cr in sorted_hist:
                     eid = str(cr.get("employee_id") or "").strip()
                     p_lbl = _normalize_period_label(cr.get("effective_date"))
                     base_info = roster_lookup.get(eid)
@@ -667,7 +740,9 @@ def compute_full_workforce_intelligence(
                         if b_val is not None:
                             rec_copy["base_salary"] = b_val
                             rec_copy["total_compensation"] = b_val + bon_val + eq_val
-                        period_buckets.setdefault(p_lbl, []).append(rec_copy)
+                        period_emp_map.setdefault(p_lbl, {})[eid] = rec_copy
+                for p_lbl, emp_dict in period_emp_map.items():
+                    period_buckets[p_lbl] = list(emp_dict.values())
 
         if prog_history_rows:
             has_ev = any(str(r.get("event_date") or "").strip() for r in prog_history_rows)

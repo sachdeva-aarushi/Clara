@@ -1,5 +1,6 @@
 """Stage 1 Role Integrity orchestration and persistence services."""
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -438,6 +439,42 @@ def approve_role(
     return _serialize_role_detail(session, refreshed)
 
 
+def _run_structured_audit_with_retry(
+    *,
+    ai_provider: AIProvider,
+    user_prompt: str,
+    normalized_source: str,
+) -> RoleAuditLLMOutput:
+    llm_output = ai_provider.generate_structured(
+        ROLE_AUDIT_SYSTEM_PROMPT,
+        user_prompt,
+        RoleAuditLLMOutput,
+        temperature=0.1,
+    )
+    try:
+        verify_llm_output_spans(normalized_source, llm_output)
+        return llm_output
+    except AIProviderError as first_err:
+        details = first_err.details if isinstance(first_err.details, dict) else {}
+        unmatched = details.get("unmatched_excerpt")
+        if not unmatched:
+            raise
+        retry_prompt = (
+            f"{user_prompt}\n\n"
+            "CORRECTION REQUIRED: Your previous response used an excerpt that does not appear "
+            f"verbatim in the job description: {unmatched!r}. "
+            "Copy every excerpt strictly verbatim from the Original Job Description."
+        )
+        llm_output = ai_provider.generate_structured(
+            ROLE_AUDIT_SYSTEM_PROMPT,
+            retry_prompt,
+            RoleAuditLLMOutput,
+            temperature=0.0,
+        )
+        verify_llm_output_spans(normalized_source, llm_output)
+        return llm_output
+
+
 def list_findings(
     session: Session,
     *,
@@ -809,6 +846,104 @@ def regenerate_role_audit(
                 "ai_provider": ai_provider.provider_name,
                 "ai_model": ai_provider.model_name,
                 "demo_mode": settings.demo_mode,
+            },
+        )
+    )
+    session.commit()
+
+    refreshed = session.scalar(
+        select(Role).options(selectinload(Role.findings)).where(Role.id == role.id)
+    )
+    assert refreshed is not None
+    return _serialize_role_detail(session, refreshed)
+
+
+def revise_role_in_place(
+    session: Session,
+    role_id: uuid.UUID,
+    *,
+    instruction: str,
+    revised_by: str,
+    include_interview_questions: bool,
+    settings: Settings,
+    ai_provider_resolver: Callable[[], AIProvider],
+) -> RoleDetailResponse:
+    """Revise an existing JD in place using ONLY the original JD, metadata, and approved policy."""
+    role = session.scalar(
+        select(Role).options(selectinload(Role.findings)).where(Role.id == role_id)
+    )
+    if role is None:
+        raise NotFoundError("Role not found.", details={"role_id": str(role_id)})
+
+    ai_provider = ai_provider_resolver()
+
+    # Load approved Northstar hiring policy ONLY (never interviews, transcripts, or remarks)
+    policy_context = None
+    try:
+        from app.services.knowledge_base.service import search_knowledge_base
+
+        hits = search_knowledge_base(
+            session,
+            query=f"job description rubric policy {role.title} {role.role_family}",
+            organization_id=role.organization_id,
+            top_k=2,
+            doc_type="hiring_policy",
+        )
+        if hits:
+            policy_context = "\n".join(h["content"][:400] for h in hits)
+    except Exception:
+        policy_context = None
+
+    user_prompt = (
+        build_role_audit_user_prompt(
+            title=role.title,
+            role_family=role.role_family,
+            seniority=role.seniority,
+            job_description=role.original_description,
+            policy_context=policy_context,
+        )
+        + f"\n\nCurrent Revised Draft:\n{(role.revised_description or role.original_description)[:4000]}\n"
+        + f"\nUser Modification Instruction (apply ONLY to JD clarity/requirements; ground all excerpts strictly in the Original Job Description): {instruction.strip()}"
+    )
+
+    llm_output = _run_structured_audit_with_retry(
+        ai_provider=ai_provider,
+        user_prompt=user_prompt,
+        normalized_source=role.original_description,
+    )
+
+    role.revised_description = llm_output.revised_description.strip()
+    role.rubric_version = role.rubric_version + 1
+    role.rubric = {
+        "version": role.rubric_version,
+        "summary": llm_output.rubric_summary.strip(),
+        "criteria": [
+            {
+                **c.model_dump(),
+                "question_prompt": c.question_prompt if include_interview_questions else None,
+            }
+            for c in llm_output.rubric_criteria
+        ],
+        "interview_questions": (
+            [c.question_prompt for c in llm_output.rubric_criteria if c.question_prompt]
+            if include_interview_questions
+            else []
+        ),
+    }
+    role.updated_at = _utc_now()
+
+    session.add(
+        AuditEvent(
+            organization_id=role.organization_id,
+            actor=revised_by,
+            entity_type="role",
+            entity_id=str(role.id),
+            action="revised",
+            details={
+                "instruction": instruction.strip(),
+                "rubric_version": role.rubric_version,
+                "ai_provider": ai_provider.provider_name,
+                "ai_model": ai_provider.model_name,
             },
         )
     )

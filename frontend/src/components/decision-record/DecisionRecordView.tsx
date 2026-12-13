@@ -10,6 +10,7 @@ import {
 } from "@/components/shared/icons";
 import type {
   DecisionRecordDetailResponse,
+  DecisionRecordDraftUpdateRequest,
   DecisionRecordSignOffRequest,
   FindingReviewRequest,
 } from "@/types/api";
@@ -24,6 +25,7 @@ interface DecisionRecordViewProps {
     findingId: string,
     payload: FindingReviewRequest
   ) => Promise<void>;
+  onSaveDraft?: (payload: DecisionRecordDraftUpdateRequest) => Promise<void>;
   onSignOff: (payload: DecisionRecordSignOffRequest) => Promise<void>;
 }
 
@@ -67,7 +69,9 @@ function buildMarkdownExport(record: DecisionRecordDetailResponse): string {
     ),
     "",
     "## Candidate-Facing Explanation",
-    record.candidate_facing_summary,
+    record.candidate_explanation_unlocked
+      ? record.candidate_facing_summary
+      : "[Locked until human reviewer approves this decision record and unlocks candidate explanation]",
   ];
   return lines.join("\n");
 }
@@ -77,11 +81,15 @@ export function DecisionRecordView({
   isSigningOff,
   signOffError,
   onReviewFinding,
+  onSaveDraft,
   onSignOff,
 }: DecisionRecordViewProps) {
   const snap = record.compiled_snapshot;
   const [showAssessments, setShowAssessments] = useState(false);
   const [showCompiledInputs, setShowCompiledInputs] = useState(false);
+  const workflowStateLabel = (record.workflow_state ?? record.status)
+    .replace(/_/g, " ")
+    .toUpperCase();
 
   return (
     <div className="space-y-6">
@@ -99,9 +107,14 @@ export function DecisionRecordView({
                         ? "critical"
                         : "orange"
                   }
-                  label={record.status.replace(/_/g, " ").toUpperCase()}
+                  label={workflowStateLabel}
                   showDot
                 />
+                {record.final_decision ? (
+                  <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white">
+                    {record.final_decision}
+                  </span>
+                ) : null}
                 <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white">
                   Record v{record.record_version}
                 </span>
@@ -153,7 +166,17 @@ export function DecisionRecordView({
                 onClick={() =>
                   downloadBlob(
                     `decision-record-${snap.candidate_code.toLowerCase()}.json`,
-                    JSON.stringify(record, null, 2),
+                    JSON.stringify(
+                      record.candidate_explanation_unlocked
+                        ? record
+                        : {
+                            ...record,
+                            candidate_facing_summary:
+                              "[Locked until human reviewer approves this decision record]",
+                          },
+                      null,
+                      2
+                    ),
                     "application/json;charset=utf-8"
                   )
                 }
@@ -513,6 +536,7 @@ export function DecisionRecordView({
         record={record}
         isSigningOff={isSigningOff}
         signOffError={signOffError}
+        onSaveDraft={onSaveDraft}
         onSignOff={onSignOff}
       />
     </div>

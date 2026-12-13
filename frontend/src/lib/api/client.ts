@@ -4,9 +4,12 @@ import type {
   ApiErrorEnvelope,
   AssistantChatRequest,
   AssistantChatResponse,
+  BulkScorecardImportResponse,
+  CandidateExplanationResponse,
   CompareEvaluationsRequest,
   DecisionRecordCreateRequest,
   DecisionRecordDetailResponse,
+  DecisionRecordDraftUpdateRequest,
   DecisionRecordListResponse,
   DecisionRecordSignOffRequest,
   DecisionRecordStatus,
@@ -27,26 +30,31 @@ import type {
   InterviewDetailResponse,
   InterviewListResponse,
   InterviewMetadataUpdateRequest,
+  NorthstarSeedResponse,
   NotificationListResponse,
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
   ResumeExtractResponse,
-  WorkforceAnalyzeImportsResponse,
-  WorkforceDatasetType,
-  WorkforceImportCommitRequest,
-  WorkforceImportListResponse,
-  WorkforceImportSummary,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
   RoleDraftSaveRequest,
   RoleListResponse,
+  RoleReviseRequest,
   RoleWorkspaceResponse,
+  SignedAssetUrlResponse,
+  SuggestedComparisonsResponse,
   TranscriptUpdateRequest,
+  UnifiedIntakeResponse,
   FullWorkforceIntelligenceResponse,
   WorkforceAnalyticsRequest,
   WorkforceExplainResponse,
   WorkforceIntelligenceResponse,
+  WorkforceAnalyzeImportsResponse,
+  WorkforceDatasetType,
+  WorkforceImportCommitRequest,
+  WorkforceImportListResponse,
+  WorkforceImportSummary,
 } from "@/types/api";
 
 export class ApiClientError extends Error {
@@ -771,6 +779,117 @@ export async function deleteRole(
     `/api/roles/${encodeURIComponent(roleId)}`,
     {
       method: "DELETE",
+    }
+  );
+}
+
+export async function reviseRole(
+  roleId: string,
+  payload: RoleReviseRequest
+): Promise<RoleDetailResponse> {
+  return apiRequest<RoleDetailResponse>(
+    `/api/roles/${encodeURIComponent(roleId)}/revise`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function saveDecisionReviewDraft(
+  recordId: string,
+  payload: DecisionRecordDraftUpdateRequest
+): Promise<DecisionRecordDetailResponse> {
+  return apiRequest<DecisionRecordDetailResponse>(
+    `/api/decision-records/${encodeURIComponent(recordId)}/review-draft`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function getGatedCandidateExplanation(
+  recordId: string,
+  signal?: AbortSignal
+): Promise<CandidateExplanationResponse> {
+  return apiRequest<CandidateExplanationResponse>(
+    `/api/decision-records/${encodeURIComponent(recordId)}/candidate-explanation`,
+    {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    }
+  );
+}
+
+export async function unifiedInterviewIntake(
+  formData: FormData
+): Promise<UnifiedIntakeResponse> {
+  return apiRequest<UnifiedIntakeResponse>("/api/interviews/intake", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function getScorecardTemplateUrl(
+  roleId: string,
+  format: "csv" | "xlsx" = "csv"
+): string {
+  return `${frontendEnv.apiBaseUrl}/api/interviews/intake/scorecard-template?role_id=${encodeURIComponent(roleId)}&format=${format}`;
+}
+
+export async function bulkScorecardImport(
+  formData: FormData
+): Promise<BulkScorecardImportResponse> {
+  return apiRequest<BulkScorecardImportResponse>(
+    "/api/interviews/intake/bulk-scorecard",
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+}
+
+export async function getSuggestedComparisons(
+  roleId?: string,
+  limit = 10,
+  signal?: AbortSignal
+): Promise<SuggestedComparisonsResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (roleId) params.set("role_id", roleId);
+  return apiRequest<SuggestedComparisonsResponse>(
+    `/api/evaluations/suggested-comparisons?${params.toString()}`,
+    {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    }
+  );
+}
+
+export async function seedNorthstarInterviews(
+  reset = false
+): Promise<NorthstarSeedResponse> {
+  return apiRequest<NorthstarSeedResponse>(
+    `/api/interviews/northstar-seed?reset=${reset ? "true" : "false"}`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function getSignedAssetUrl(
+  interviewId: string,
+  assetType: "audio" | "resume" | "feedback_report",
+  signal?: AbortSignal
+): Promise<SignedAssetUrlResponse> {
+  return apiRequest<SignedAssetUrlResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/attachments/${assetType}/signed-url`,
+    {
+      method: "GET",
+      cache: "no-store",
+      signal,
     }
   );
 }

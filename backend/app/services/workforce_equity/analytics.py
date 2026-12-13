@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.models.audit_event import AuditEvent
 from app.models.organization import Organization
 from app.models.workforce import HiringFunnelRecord, WorkforceEmployee
+from app.models.workforce_import import WorkforceImport
 from app.schemas.workforce_equity import (
     HiringFunnelGroupMetric,
     LeadershipRepresentationSummary,
@@ -67,15 +68,31 @@ def _load_org(session: Session) -> Organization | None:
     )
 
 
+def _has_active_workforce_imports(session: Session, organization_id: Any) -> bool:
+    return (
+        session.scalar(
+            select(WorkforceImport.id)
+            .where(
+                WorkforceImport.organization_id == organization_id,
+                WorkforceImport.is_active.is_(True),
+                WorkforceImport.status == "imported",
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def _employees_dataframe(
     session: Session,
     organization_id: Any,
 ) -> pd.DataFrame:
-    rows = session.scalars(
-        select(WorkforceEmployee).where(
-            WorkforceEmployee.organization_id == organization_id
-        )
-    ).all()
+    stmt = select(WorkforceEmployee).where(
+        WorkforceEmployee.organization_id == organization_id
+    )
+    if _has_active_workforce_imports(session, organization_id):
+        stmt = stmt.where(WorkforceEmployee.is_demo.is_(False))
+    rows = session.scalars(stmt).all()
     if not rows:
         return pd.DataFrame(
             columns=[
@@ -128,11 +145,12 @@ def _funnel_dataframe(
     session: Session,
     organization_id: Any,
 ) -> pd.DataFrame:
-    rows = session.scalars(
-        select(HiringFunnelRecord).where(
-            HiringFunnelRecord.organization_id == organization_id
-        )
-    ).all()
+    stmt = select(HiringFunnelRecord).where(
+        HiringFunnelRecord.organization_id == organization_id
+    )
+    if _has_active_workforce_imports(session, organization_id):
+        stmt = stmt.where(HiringFunnelRecord.is_demo.is_(False))
+    rows = session.scalars(stmt).all()
     if not rows:
         return pd.DataFrame(
             columns=[

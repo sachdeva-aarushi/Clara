@@ -88,6 +88,7 @@ class DecisionRecord(Base):
         server_default=text("'draft'"),
         index=True,
     )
+    final_decision: Mapped[str | None] = mapped_column(String(120), nullable=True)
     compiled_snapshot: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,

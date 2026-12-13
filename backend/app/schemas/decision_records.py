@@ -46,6 +46,12 @@ class DecisionRationaleLLMOutput(BaseModel):
 # ---------------------------------------------------------------------------
 
 DecisionRecordStatus = Literal["draft", "approved", "changes_requested"]
+DecisionWorkflowState = Literal[
+    "awaiting_evidence",
+    "ready_for_review",
+    "under_human_review",
+    "decision_recorded",
+]
 MissingEvidenceSource = Literal["role", "transcript", "evidence", "evaluation", "rubric"]
 AssessmentSourceType = Literal["interview_transcript", "evaluator_comment", "missing"]
 
@@ -164,6 +170,8 @@ class DecisionRecordSummary(BaseModel):
     rubric_version: int
     record_version: int
     status: DecisionRecordStatus
+    workflow_state: DecisionWorkflowState = "awaiting_evidence"
+    final_decision: str | None = None
     is_complete: bool
     missing_evidence_count: int
     unresolved_finding_count: int
@@ -173,6 +181,24 @@ class DecisionRecordSummary(BaseModel):
     reviewed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class DecisionRecordDraftUpdateRequest(BaseModel):
+    reviewer_name: str = Field(min_length=2, max_length=120)
+    review_notes: str | None = Field(default=None, max_length=2000)
+    final_decision: str | None = Field(default=None, max_length=120)
+    rationale_draft: DecisionRationaleUpdateInput | None = None
+    candidate_facing_summary: str | None = Field(default=None, max_length=5000)
+
+
+class CandidateExplanationResponse(BaseModel):
+    record_id: uuid.UUID
+    workflow_state: DecisionWorkflowState
+    unlocked: bool
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    summary: str | None = None
+    lock_reason: str | None = None
 
 
 class DecisionRecordDetailResponse(DecisionRecordSummary):

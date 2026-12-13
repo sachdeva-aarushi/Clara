@@ -479,7 +479,11 @@ def test_decision_record_blocks_approve_until_findings_resolved_and_allows_reque
         assert approved["reviewed_at"] is not None
         assert "Human-reviewed decision record" in approved["rationale_draft"]["executive_summary"]
         assert "published Senior Software Engineer rubric" in approved["candidate_facing_summary"]
-        assert [ev["action"] for ev in approved["audit_events"]] == [
+        assert [
+            ev["action"]
+            for ev in approved["audit_events"]
+            if ev["entity_type"] == "decision_record"
+        ] == [
             "created",
             "changes_requested",
             "approved",

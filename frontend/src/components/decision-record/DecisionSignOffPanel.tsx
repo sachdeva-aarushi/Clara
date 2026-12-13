@@ -6,6 +6,7 @@ import { CheckCircleIcon } from "@/components/shared/icons";
 import type {
   AuditEventResponse,
   DecisionRecordDetailResponse,
+  DecisionRecordDraftUpdateRequest,
   DecisionRecordSignOffRequest,
 } from "@/types/api";
 
@@ -13,6 +14,7 @@ interface DecisionSignOffPanelProps {
   record: DecisionRecordDetailResponse;
   isSigningOff: boolean;
   signOffError: { code?: string; message: string; detail?: string | null } | null;
+  onSaveDraft?: (payload: DecisionRecordDraftUpdateRequest) => Promise<void>;
   onSignOff: (payload: DecisionRecordSignOffRequest) => Promise<void>;
 }
 
@@ -20,12 +22,14 @@ export function DecisionSignOffPanel({
   record,
   isSigningOff,
   signOffError,
+  onSaveDraft,
   onSignOff,
 }: DecisionSignOffPanelProps) {
   const [reviewerName, setReviewerName] = useState(
     record.reviewed_by ?? "HR Lead"
   );
   const [reviewNotes, setReviewNotes] = useState(record.review_notes ?? "");
+  const [finalDecision, setFinalDecision] = useState(record.final_decision ?? "");
   const [executiveSummary, setExecutiveSummary] = useState(
     record.rationale_draft.executive_summary
   );
@@ -251,7 +255,46 @@ export function DecisionSignOffPanel({
           </span>
         </label>
 
+        <div>
+          <label
+            htmlFor="signoff-final-decision"
+            className="block text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]"
+          >
+            Human Decision Note (Optional)
+          </label>
+          <input
+            id="signoff-final-decision"
+            type="text"
+            value={finalDecision}
+            onChange={(e) => setFinalDecision(e.target.value)}
+            placeholder="e.g., Advance to Panel Review / Hold Pending Additional Evidence"
+            disabled={isSigningOff}
+            className="mt-1.5 w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-2 text-sm text-[#141414]"
+          />
+        </div>
+
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E7E7E7] pt-4">
+          {onSaveDraft ? (
+            <button
+              type="button"
+              disabled={isSigningOff || reviewerName.trim().length < 2}
+              onClick={() =>
+                void onSaveDraft({
+                  reviewer_name: reviewerName.trim(),
+                  review_notes: reviewNotes.trim() || null,
+                  final_decision: finalDecision.trim() || null,
+                  rationale_draft: {
+                    executive_summary: executiveSummary.trim() || null,
+                    evidence_gaps_note: evidenceGapsNote.trim() || null,
+                  },
+                  candidate_facing_summary: candidateSummary.trim() || null,
+                })
+              }
+              className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#141414] hover:border-[#141414] disabled:opacity-50"
+            >
+              Save Review Draft
+            </button>
+          ) : null}
           <button
             type="button"
             disabled={isSigningOff}

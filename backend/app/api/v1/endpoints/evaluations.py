@@ -1,6 +1,6 @@
 """Stage 2 cross-candidate Evaluation Comparison API routes."""
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -44,6 +44,23 @@ def compare_evaluations_endpoint(
     override = request.app.dependency_overrides.get(get_active_ai_provider)
     provider_resolver = override if override is not None else lambda: get_active_ai_provider(settings)
     return compare_evaluations(db, payload=payload, ai_provider_resolver=provider_resolver)
+
+
+@router.get(
+    "/suggested-comparisons",
+    status_code=status.HTTP_200_OK,
+    summary="List comparable candidate pairs based on role, rubric version, and round",
+)
+def suggested_comparisons_endpoint(
+    role_id: str | None = Query(default=None),
+    limit: int = Query(default=10, ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> dict:
+    import uuid
+    from app.services.evaluation_integrity.intake import get_suggested_comparisons
+
+    parsed_role_id = uuid.UUID(role_id) if role_id else None
+    return get_suggested_comparisons(db, role_id=parsed_role_id, limit=limit)
 
 
 @router.post(

@@ -17,15 +17,18 @@ from app.models.finding import Finding
 from app.models.interview import Interview
 from app.models.role import Role
 from app.schemas.decision_records import (
+    CandidateExplanationResponse,
     DecisionCompiledSnapshot,
     DecisionCompetencyAssessment,
     DecisionRationaleDraft,
     DecisionRationaleLLMOutput,
     DecisionRecordCreateRequest,
     DecisionRecordDetailResponse,
+    DecisionRecordDraftUpdateRequest,
     DecisionRecordListResponse,
     DecisionRecordSignOffRequest,
     DecisionRecordSummary,
+    DecisionWorkflowState,
     MissingEvidenceItem,
 )
 from app.schemas.evaluation_integrity import InterviewEvidenceItem, RubricScoreEntry
@@ -383,16 +386,44 @@ def _evaluate_live_record_state(
     return missing, unresolved, resolved, is_complete, blocking_reasons
 
 
+def _derive_workflow_state(
+    record: DecisionRecord,
+    *,
+    missing_count: int,
+) -> DecisionWorkflowState:
+    if record.status == "approved":
+        return "decision_recorded"
+    if missing_count > 0:
+        return "awaiting_evidence"
+    if record.status == "changes_requested" or record.reviewed_by is not None or bool(record.review_notes):
+        return "under_human_review"
+    return "ready_for_review"
+
+
 def _load_record_audit_events(
     session: Session,
     record: DecisionRecord,
 ) -> list[AuditEventResponse]:
+    linked_findings = _collect_linked_findings(
+        session,
+        role_id=record.role_id,
+        interview_id=record.interview_id,
+        evaluation_id=record.evaluation_id,
+        comparison_id=record.comparison_id,
+    )
+    finding_ids = [str(f.id) for f in linked_findings]
+    filters = [
+        (AuditEvent.entity_type == "decision_record") & (AuditEvent.entity_id == str(record.id)),
+    ]
+    if finding_ids:
+        filters.append(
+            (AuditEvent.entity_type == "finding") & (AuditEvent.entity_id.in_(finding_ids))
+        )
     events = session.scalars(
         select(AuditEvent)
         .where(
             AuditEvent.organization_id == record.organization_id,
-            AuditEvent.entity_type == "decision_record",
-            AuditEvent.entity_id == str(record.id),
+            or_(*filters),
         )
         .order_by(AuditEvent.created_at.asc())
     ).all()
@@ -418,6 +449,7 @@ def _serialize_summary(
         and bool(record.candidate_explanation_approved)
         and is_complete
     )
+    workflow_state = _derive_workflow_state(record, missing_count=len(missing))
     summary = DecisionRecordSummary(
         id=record.id,
         organization_id=record.organization_id,
@@ -432,6 +464,8 @@ def _serialize_summary(
         rubric_version=record.rubric_version,
         record_version=record.record_version,
         status=record.status,  # type: ignore[arg-type]
+        workflow_state=workflow_state,
+        final_decision=record.final_decision,
         is_complete=is_complete,
         missing_evidence_count=len(missing),
         unresolved_finding_count=len(unresolved),
@@ -739,3 +773,108 @@ def sign_off_decision_record(
     )
     assert refreshed is not None
     return _serialize_detail(session, refreshed)
+
+
+def save_decision_review_draft(
+    session: Session,
+    *,
+    record_id: uuid.UUID,
+    payload: DecisionRecordDraftUpdateRequest,
+) -> DecisionRecordDetailResponse:
+    """Save in-progress human review edits and transition into under_human_review."""
+    record = session.scalar(
+        select(DecisionRecord)
+        .options(selectinload(DecisionRecord.role), selectinload(DecisionRecord.candidate))
+        .where(DecisionRecord.id == record_id)
+    )
+    if record is None:
+        raise NotFoundError(f"Decision record {record_id} was not found.")
+
+    updated_rationale = dict(record.rationale_draft or {})
+    if payload.rationale_draft is not None:
+        if payload.rationale_draft.executive_summary is not None:
+            updated_rationale["executive_summary"] = payload.rationale_draft.executive_summary
+        if payload.rationale_draft.evidence_gaps_note is not None:
+            updated_rationale["evidence_gaps_note"] = payload.rationale_draft.evidence_gaps_note
+        record.rationale_draft = updated_rationale
+
+    if payload.candidate_facing_summary is not None:
+        record.candidate_facing_summary = payload.candidate_facing_summary.strip()
+
+    if payload.review_notes is not None:
+        record.review_notes = payload.review_notes.strip() or None
+
+    if payload.final_decision is not None:
+        record.final_decision = payload.final_decision.strip() or None
+
+    record.reviewed_by = payload.reviewer_name.strip()
+    record.reviewed_at = _utc_now()
+    if record.status == "approved":
+        record.status = "changes_requested"
+        record.candidate_explanation_approved = False
+    record.record_version += 1
+
+    session.add(
+        AuditEvent(
+            organization_id=record.organization_id,
+            actor=f"reviewer:{record.reviewed_by}",
+            entity_type="decision_record",
+            entity_id=str(record.id),
+            action="review_draft_saved",
+            details={
+                "record_version": record.record_version,
+                "final_decision": record.final_decision,
+                "review_notes": record.review_notes,
+            },
+        )
+    )
+    session.commit()
+
+    refreshed = session.scalar(
+        select(DecisionRecord)
+        .options(selectinload(DecisionRecord.role), selectinload(DecisionRecord.candidate))
+        .where(DecisionRecord.id == record.id)
+    )
+    assert refreshed is not None
+    return _serialize_detail(session, refreshed)
+
+
+def get_gated_candidate_explanation(
+    session: Session,
+    record_id: uuid.UUID,
+) -> CandidateExplanationResponse:
+    """Return candidate-facing explanation only when human sign-off & approval unlocked it."""
+    record = session.scalar(
+        select(DecisionRecord)
+        .options(selectinload(DecisionRecord.role), selectinload(DecisionRecord.candidate))
+        .where(DecisionRecord.id == record_id)
+    )
+    if record is None:
+        raise NotFoundError(f"Decision record {record_id} was not found.")
+
+    summary, _, _, _, blocking_reasons = _serialize_summary(session, record)
+    if summary.candidate_explanation_unlocked:
+        return CandidateExplanationResponse(
+            record_id=record.id,
+            workflow_state=summary.workflow_state,
+            unlocked=True,
+            approved_by=record.reviewed_by,
+            approved_at=record.reviewed_at,
+            summary=record.candidate_facing_summary,
+            lock_reason=None,
+        )
+
+    lock_reason = (
+        blocking_reasons[0]
+        if blocking_reasons
+        else "Candidate-facing explanation remains locked until a human reviewer approves the decision record and enables candidate explanation release."
+    )
+    return CandidateExplanationResponse(
+        record_id=record.id,
+        workflow_state=summary.workflow_state,
+        unlocked=False,
+        approved_by=None,
+        approved_at=None,
+        summary=None,
+        lock_reason=lock_reason,
+    )

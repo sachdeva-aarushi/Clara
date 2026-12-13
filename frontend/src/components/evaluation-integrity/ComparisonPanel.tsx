@@ -121,25 +121,29 @@ export function ComparisonPanel({
   );
 
   const scoreChartData = useMemo(() => {
-    if (fullResult && fullResult.rubric_breakdown.length > 0) {
-      return fullResult.rubric_breakdown.map((item) => ({
-        competency: item.competency.split("&")[0].trim(),
-        [primaryName]: item.primary_score,
-        [secondaryName]: item.secondary_score,
-      }));
+    if (fullResult) {
+      return fullResult.rubric_breakdown
+        .filter((item) => item.primary_score !== null || item.secondary_score !== null)
+        .map((item) => ({
+          competency: item.competency.split("&")[0].trim(),
+          [primaryName]: item.primary_score,
+          [secondaryName]: item.secondary_score,
+        }));
     }
     const baseScores = primaryInterview.evaluations[0]?.scores ?? [];
     const secScores = secondaryInterview.evaluations[0]?.scores ?? [];
-    return baseScores.map((entry) => {
-      const sec = secScores.find(
-        (s) => s.competency_key === entry.competency_key
-      );
-      return {
-        competency: entry.competency_name.split("&")[0].trim(),
-        [primaryName]: entry.score,
-        [secondaryName]: sec?.score ?? 0,
-      };
-    });
+    return baseScores
+      .filter((entry) => entry.score !== null && entry.score !== undefined)
+      .map((entry) => {
+        const sec = secScores.find(
+          (s) => s.competency_key === entry.competency_key
+        );
+        return {
+          competency: entry.competency_name.split("&")[0].trim(),
+          [primaryName]: entry.score,
+          [secondaryName]: sec?.score ?? null,
+        };
+      });
   }, [fullResult, primaryInterview, secondaryInterview, primaryName, secondaryName]);
 
   const resumeComparisonData = useMemo(
@@ -493,9 +497,12 @@ export function ComparisonPanel({
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="mt-6 text-xs text-[#7A7A7A]">
-                  No formal rubric scores recorded yet.
-                </p>
+                <div className="mt-4 rounded-xl border border-dashed border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#7A7A7A]">
+                  <p className="font-semibold text-[#141414]">Not Assessed — No Formal Rubric Scores Yet</p>
+                  <p className="mt-1">
+                    No numeric evaluator scores have been entered or imported for this pair. Import a scorecard CSV/XLSX or enter human rubric scores to populate this chart.
+                  </p>
+                </div>
               )}
             </div>
 

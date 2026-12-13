@@ -15,10 +15,12 @@ import {
   listDecisionRecords,
   listInterviews,
   reviewFinding,
+  saveDecisionReviewDraft,
   signOffDecisionRecord,
 } from "@/lib/api/client";
 import type {
   DecisionRecordDetailResponse,
+  DecisionRecordDraftUpdateRequest,
   DecisionRecordSignOffRequest,
   DecisionRecordSummary,
   FindingReviewRequest,
@@ -210,6 +212,26 @@ export function DecisionRecordsWorkspace() {
     setRecords(listRes.items);
   }
 
+  async function handleSaveDraft(payload: DecisionRecordDraftUpdateRequest) {
+    if (!activeRecord) {
+      return;
+    }
+    setSignOffError(null);
+    setIsSigningOff(true);
+    try {
+      const updated = await saveDecisionReviewDraft(activeRecord.id, payload);
+      setActiveRecord(updated);
+      const listRes = await listDecisionRecords();
+      setRecords(listRes.items);
+    } catch (err) {
+      setSignOffError(
+        formatApiError(err, "Unable to save decision review draft.")
+      );
+    } finally {
+      setIsSigningOff(false);
+    }
+  }
+
   async function handleSignOff(payload: DecisionRecordSignOffRequest) {
     if (!activeRecord) {
       return;
@@ -383,6 +405,7 @@ export function DecisionRecordsWorkspace() {
           isSigningOff={isSigningOff}
           signOffError={signOffError}
           onReviewFinding={handleReviewFinding}
+          onSaveDraft={handleSaveDraft}
           onSignOff={handleSignOff}
         />
       ) : (

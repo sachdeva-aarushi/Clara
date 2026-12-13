@@ -165,6 +165,21 @@ def _auto_map_columns(dataset_type: DatasetType, detected: list[str]) -> dict[st
     return mapping
 
 
+def _parse_sortable_date(val: Any) -> datetime:
+    cleaned = str(val or "").strip()
+    if not cleaned:
+        return datetime.min
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y", "%d-%m-%Y", "%Y-%m"):
+        try:
+            return datetime.strptime(cleaned[:10], fmt)
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(cleaned.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        return datetime.min
+
+
 def _parse_date_safe(val: str) -> bool:
     cleaned = val.strip()
     if not cleaned:
@@ -502,7 +517,11 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
     comp_by_emp: dict[str, dict[str, Any]] = {}
     unmatched_comp: list[str] = []
     if comp_imp:
-        for row in comp_imp.parsed_rows:
+        sorted_comp = sorted(
+            enumerate(comp_imp.parsed_rows or []),
+            key=lambda pair: (_parse_sortable_date(pair[1].get("effective_date")), pair[0]),
+        )
+        for _, row in sorted_comp:
             eid = str(row.get("employee_id") or "").strip()
             if eid:
                 comp_by_emp[eid] = row
@@ -510,7 +529,11 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
     prog_by_emp: dict[str, dict[str, Any]] = {}
     unmatched_prog: list[str] = []
     if prog_imp:
-        for row in prog_imp.parsed_rows:
+        sorted_prog = sorted(
+            enumerate(prog_imp.parsed_rows or []),
+            key=lambda pair: (_parse_sortable_date(pair[1].get("event_date")), pair[0]),
+        )
+        for _, row in sorted_prog:
             eid = str(row.get("employee_id") or "").strip()
             if eid:
                 prog_by_emp[eid] = row
@@ -534,7 +557,7 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
     joined_count = 0
     for r_row in roster_imp.parsed_rows:
         eid = str(r_row.get("employee_id") or "").strip()
-        if not eid:
+        if not eid or eid in roster_ids:
             continue
         roster_ids.add(eid)
         c_row = comp_by_emp.get(eid, {})
@@ -570,7 +593,7 @@ def analyze_workforce_imports(db: Session) -> WorkforceAnalyzeImportsResponse:
             )
         status_str = str(r_row.get("employment_status") or p_row.get("employment_status") or "active").lower()
         has_exit = bool(str(p_row.get("exit_date") or "").strip())
-        retained = not (has_exit or any(k in status_str for k in ("terminated", "exited", "resigned", "inactive")))
+        retained = not (has_exit or any(k in status_str for k in ("terminated", "exited", "resigned", "inactive", "former", "departed", "separated")))
 
         emp = WorkforceEmployee(
             organization_id=org_id,

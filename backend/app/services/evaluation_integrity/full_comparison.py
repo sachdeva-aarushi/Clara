@@ -176,8 +176,8 @@ class FullComparisonRequest(BaseModel):
 
 class RubricBreakdownItem(BaseModel):
     competency: str
-    primary_score: float = Field(ge=0, le=4)
-    secondary_score: float = Field(ge=0, le=4)
+    primary_score: float | None = Field(default=None, ge=0, le=4)
+    secondary_score: float | None = Field(default=None, ge=0, le=4)
 
 
 class ResumeMetricSummary(BaseModel):
@@ -358,47 +358,44 @@ def _build_rubric_breakdown(
     p_eval_scores: list[dict],
     s_eval_scores: list[dict],
 ) -> list[RubricBreakdownItem]:
-    """Build grounded rubric scores strictly from persisted evaluation scores when present."""
+    """Build grounded rubric scores strictly from persisted human/imported evaluation scores.
+
+    Never invents 0.0 scores when competencies were not assessed.
+    """
     if p_eval_scores or s_eval_scores:
         keys_order: list[tuple[str, str]] = []
         seen: set[str] = set()
         for entry in p_eval_scores + s_eval_scores:
-            key = str(entry.get("competency_key", entry.get("competency_name", "")))
-            name = str(entry.get("competency_name", key))
-            if key and key not in seen:
-                seen.add(key)
-                keys_order.append((key, name))
+            raw_key = str(entry.get("competency_key", entry.get("competency_name", ""))).strip()
+            norm_key = raw_key.lower()
+            name = str(entry.get("competency_name", raw_key)).strip()
+            if norm_key and norm_key not in seen:
+                seen.add(norm_key)
+                keys_order.append((norm_key, name))
 
-        p_map = {
-            str(e.get("competency_key", e.get("competency_name", ""))): float(e.get("score", 0))
-            for e in p_eval_scores
-        }
-        s_map = {
-            str(e.get("competency_key", e.get("competency_name", ""))): float(e.get("score", 0))
-            for e in s_eval_scores
-        }
+        p_map: dict[str, float] = {}
+        for e in p_eval_scores:
+            k = str(e.get("competency_key", e.get("competency_name", ""))).strip().lower()
+            val = e.get("score")
+            if k and val is not None and str(e.get("assessment_status", "assessed")) != "not_assessed":
+                p_map[k] = round(min(4.0, max(0.0, float(val))), 1)
+
+        s_map: dict[str, float] = {}
+        for e in s_eval_scores:
+            k = str(e.get("competency_key", e.get("competency_name", ""))).strip().lower()
+            val = e.get("score")
+            if k and val is not None and str(e.get("assessment_status", "assessed")) != "not_assessed":
+                s_map[k] = round(min(4.0, max(0.0, float(val))), 1)
+
         return [
             RubricBreakdownItem(
                 competency=name,
-                primary_score=round(min(4.0, max(0.0, p_map.get(key, 0.0))), 1),
-                secondary_score=round(min(4.0, max(0.0, s_map.get(key, 0.0))), 1),
+                primary_score=p_map.get(norm_key),
+                secondary_score=s_map.get(norm_key),
             )
-            for key, name in keys_order
+            for norm_key, name in keys_order
         ]
 
-    # When no formal rubric scores exist yet, list role rubric competencies with 0 (unscored)
-    rubric_criteria = []
-    if role and isinstance(role.rubric, dict):
-        rubric_criteria = role.rubric.get("criteria") or []
-    if rubric_criteria:
-        return [
-            RubricBreakdownItem(
-                competency=str(c.get("competency_name", "Competency")),
-                primary_score=0.0,
-                secondary_score=0.0,
-            )
-            for c in rubric_criteria[:6]
-        ]
     return []
 
 
@@ -544,9 +541,33 @@ def _deterministic_asymmetry_analysis(
     )
 
     # 5. Evaluation consistency (rubric score gaps vs resume/transcript evidence)
+    if not p_remarks.strip() and not s_remarks.strip() and not rubric_breakdown:
+        insufficient_finding = AsymmetryFinding(
+            category="evaluation_consistency",
+            label="Insufficient Comparative Evidence",
+            status="review",
+            severity="low",
+            primary_excerpt="No evaluator remarks or scorecard assessments recorded.",
+            secondary_excerpt="No evaluator remarks or scorecard assessments recorded.",
+            explanation="Insufficient comparative evidence is available: neither candidate has recorded evaluator remarks or persisted rubric scores.",
+            performance_vs_standard_note="Missing evaluation records cannot establish bias or evaluation consistency.",
+            recommended_investigation="Import or enter evaluator remarks and rubric scores before running comparative bias analysis.",
+        )
+        return [insufficient_finding], ClarasTake(
+            risk_level="low",
+            headline="Insufficient Comparative Evidence Available",
+            summary="Neither candidate has recorded evaluator remarks or persisted rubric scores. Import interviewer feedback or complete rubric scoring before interpreting comparative consistency.",
+            gender_pattern_note=None,
+            legitimate_differences_note="Missing evidence is kept separate from bias findings.",
+            recommended_action="Collect interviewer reports or scorecard ratings for both candidates.",
+            flagged_contrasts=[],
+        )
+
     max_score_gap = 0.0
     gap_comp = ""
     for item in rubric_breakdown:
+        if item.primary_score is None or item.secondary_score is None:
+            continue
         g = abs(item.primary_score - item.secondary_score)
         if g > max_score_gap:
             max_score_gap = g
@@ -660,9 +681,7 @@ def _find_best_excerpt(text: str, keywords: list[str]) -> tuple[str, Literal["st
         return best_sent[:240], "strong"
     if best_hits == 1:
         return best_sent[:240], "partial"
-    if sentences:
-        return sentences[0][:240], "partial"
-    return "No direct match found.", "missing"
+    return "No direct evidence found for this competency.", "missing"
 
 
 def _find_transcript_turn_excerpt(
@@ -750,13 +769,13 @@ def _build_rubric_evidence_mapping(
                 primary_transcript_timestamp=p_tr_ts,
                 primary_coverage=_combine_cov(p_res_cov, p_tr_cov),
                 primary_evaluator_score=float(p_sc_obj["score"]) if p_sc_obj and p_sc_obj.get("score") is not None else None,
-                primary_evaluator_remarks=str(p_sc_obj.get("evidence_note") or p_remarks[:180]) if p_sc_obj else (p_remarks[:180] or "No remarks recorded."),
+                primary_evaluator_remarks=str(p_sc_obj.get("notes") or p_sc_obj.get("evidence_note") or p_remarks[:180]) if p_sc_obj else (p_remarks[:180] or "Not Assessed — no remarks recorded."),
                 secondary_resume_excerpt=s_res_ex,
                 secondary_transcript_excerpt=s_tr_ex,
                 secondary_transcript_timestamp=s_tr_ts,
                 secondary_coverage=_combine_cov(s_res_cov, s_tr_cov),
                 secondary_evaluator_score=float(s_sc_obj["score"]) if s_sc_obj and s_sc_obj.get("score") is not None else None,
-                secondary_evaluator_remarks=str(s_sc_obj.get("evidence_note") or s_remarks[:180]) if s_sc_obj else (s_remarks[:180] or "No remarks recorded."),
+                secondary_evaluator_remarks=str(s_sc_obj.get("notes") or s_sc_obj.get("evidence_note") or s_remarks[:180]) if s_sc_obj else (s_remarks[:180] or "Not Assessed — no remarks recorded."),
             )
         )
     return mapped
@@ -902,7 +921,7 @@ def run_full_candidate_comparison(
             interview_conditions_note=conditions_note,
             role_title=role_title,
             rubric_version=rubric_version,
-            rubric_breakdown=base_rubric if base_rubric else ai_result.rubric_breakdown,
+            rubric_breakdown=base_rubric,
             rubric_evidence_mapping=rubric_mapping,
             primary_resume=p_resume_metrics,
             secondary_resume=s_resume_metrics,

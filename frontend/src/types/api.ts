@@ -93,7 +93,7 @@ export type FindingReviewStatus =
   | "accepted"
   | "dismissed"
   | "needs_more_evidence";
-export type RoleStatus = "draft_audited" | "approved";
+export type RoleStatus = "draft_audited" | "approved" | "archived";
 
 export interface ExtractedResponsibility {
   text: string;
@@ -336,6 +336,12 @@ export interface RoleApproveRequest {
   approval_notes?: string | null;
 }
 
+export interface RoleReviseRequest {
+  instruction: string;
+  revised_by?: string;
+  include_interview_questions?: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // Stage 2 — Evaluation Integrity Contracts
 // ---------------------------------------------------------------------------
@@ -537,6 +543,11 @@ export interface CompareEvaluationsRequest {
 // ---------------------------------------------------------------------------
 
 export type DecisionRecordStatus = "draft" | "approved" | "changes_requested";
+export type DecisionWorkflowState =
+  | "awaiting_evidence"
+  | "ready_for_review"
+  | "under_human_review"
+  | "decision_recorded";
 export type MissingEvidenceSource =
   | "role"
   | "transcript"
@@ -613,6 +624,8 @@ export interface DecisionRecordSummary {
   rubric_version: number;
   record_version: number;
   status: DecisionRecordStatus;
+  workflow_state?: DecisionWorkflowState;
+  final_decision?: string | null;
   is_complete: boolean;
   missing_evidence_count: number;
   unresolved_finding_count: number;
@@ -658,6 +671,24 @@ export interface DecisionRecordSignOffRequest {
   rationale_draft?: DecisionRationaleUpdateInput | null;
   candidate_facing_summary?: string | null;
   approve_candidate_explanation?: boolean;
+}
+
+export interface DecisionRecordDraftUpdateRequest {
+  reviewer_name: string;
+  review_notes?: string | null;
+  final_decision?: string | null;
+  rationale_draft?: DecisionRationaleUpdateInput | null;
+  candidate_facing_summary?: string | null;
+}
+
+export interface CandidateExplanationResponse {
+  record_id: string;
+  workflow_state: DecisionWorkflowState;
+  unlocked: boolean;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  summary?: string | null;
+  lock_reason?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1206,8 +1237,10 @@ export interface AsymmetryFinding {
 
 export interface RubricBreakdownItem {
   competency: string;
-  primary_score: number;
-  secondary_score: number;
+  primary_score: number | null;
+  secondary_score: number | null;
+  primary_assessed?: boolean;
+  secondary_assessed?: boolean;
 }
 
 export interface ResumeMetricSummary {
@@ -1509,4 +1542,73 @@ export interface FullWorkforceIntelligenceResponse {
   hiring_funnel: HiringFunnelGroupMetric[];
   findings: ExpandedWorkforceFinding[];
   clara_executive_summary: string;
+}
+
+// ---------------------------------------------------------------------------
+// Unified Interview Intake, Suggested Comparisons & Signed Attachments
+// ---------------------------------------------------------------------------
+
+export interface SignedAssetUrlResponse {
+  interview_id?: string;
+  asset_type?: string;
+  attached: boolean;
+  storage_path?: string | null;
+  signed_url: string | null;
+  source?: string;
+}
+
+export interface UnifiedIntakeResponse {
+  match_status: "matched" | "created" | "ambiguous";
+  candidate: CandidateSummary;
+  interview: InterviewDetailResponse;
+  attachments: Record<string, SignedAssetUrlResponse>;
+  extracted_evaluation?: {
+    evaluator_name?: string;
+    comments?: string;
+    scores_count?: number;
+  } | null;
+}
+
+export interface BulkScorecardErrorItem {
+  row_number: number;
+  candidate_code?: string | null;
+  display_name?: string | null;
+  field: string;
+  error: string;
+}
+
+export interface BulkScorecardImportResponse {
+  role_id: string;
+  dry_run: boolean;
+  created_count: number;
+  updated_count: number;
+  skipped_count: number;
+  errors: BulkScorecardErrorItem[];
+  interviews: InterviewDetailResponse[];
+}
+
+export interface SuggestedComparisonItem {
+  role_id: string;
+  role_title: string;
+  rubric_version: number;
+  primary_interview_id: string;
+  secondary_interview_id: string;
+  primary_candidate_name: string;
+  secondary_candidate_name: string;
+  pairing_reason: string;
+  comparability_score: number;
+  already_compared: boolean;
+}
+
+export interface SuggestedComparisonsResponse {
+  suggestions: SuggestedComparisonItem[];
+  total: number;
+}
+
+export interface NorthstarSeedResponse {
+  status: string;
+  role_id: string;
+  role_title: string;
+  candidates_seeded: number;
+  interviews_seeded: number;
 }

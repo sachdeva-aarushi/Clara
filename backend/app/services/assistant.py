@@ -23,7 +23,9 @@ from app.schemas.assistant import (
 )
 from app.schemas.workforce_equity import WorkforceAnalyticsRequest
 from app.services.ai.base import AIProvider
+from app.services.knowledge_base.service import search_knowledge_base
 from app.services.workforce_equity.analytics import compute_pay_gap_analytics
+from app.services.workforce_equity.historical_intelligence import compute_full_workforce_intelligence
 from app.services.workforce_equity.intelligence import compute_workforce_intelligence
 
 ASSISTANT_SYSTEM_PROMPT = """You are Clara, Northstar Technologies' specialized Hiring Integrity & Gender Bias Inspector.
@@ -363,12 +365,48 @@ def _build_context_payload(
     wf_req = WorkforceAnalyticsRequest(min_cohort_size=settings.min_cohort_size)
     pay_gap = compute_pay_gap_analytics(session, wf_req, settings)
     intel = compute_workforce_intelligence(session, wf_req, settings)
+    full_intel = compute_full_workforce_intelligence(session, wf_req, settings)
     context["organization_workforce_summary"] = {
-        "total_employees": pay_gap.data_coverage.total_records,
-        "demographic_coverage_pct": pay_gap.data_coverage.coverage_pct,
+        "data_source": "Imported HR CSV Datasets (PostgreSQL)" if not full_intel.is_synthetic else "Seeded Demo Dataset",
+        "total_roster_employees": full_intel.data_coverage.total_employees,
+        "active_employees": full_intel.kpis.total_workforce,
+        "womens_active_representation_pct": full_intel.kpis.womens_representation_pct,
+        "leadership_representation_pct": full_intel.kpis.leadership_representation_pct,
+        "raw_gender_pay_gap_pct": full_intel.kpis.raw_gender_pay_gap_pct,
+        "stratified_like_for_like_gap_pct": full_intel.kpis.adjusted_pay_gap_pct,
+        "promotion_rate_diff_pp": full_intel.kpis.promotion_rate_diff_pp,
+        "promotion_outcomes_by_gender": [
+            {
+                "group": v.demographic_group,
+                "promoted": v.promoted_count,
+                "assessed_in_progression": v.headcount,
+                "promotion_rate_pct": v.promotion_rate_pct,
+                "suppressed": v.is_suppressed,
+            }
+            for v in full_intel.promotion_progression.velocity_by_gender
+        ],
+        "ats_hiring_funnel_status": (
+            "Available"
+            if len(full_intel.hiring_funnel) > 0
+            else "Unavailable — no ATS hiring-funnel dataset has been imported."
+        ),
+        "historical_periods": [p.period for p in full_intel.historical_trends.series],
+        "demographic_coverage_pct": full_intel.data_coverage.demographic_coverage_pct,
         "min_cohort_size": pay_gap.min_cohort_size,
         "findings": [f.model_dump() for f in intel.findings[:6]],
     }
+
+    # Hybrid RAG retrieval over Northstar Technologies Knowledge Base
+    kb_hits = search_knowledge_base(session, query=request.question, top_k=4)
+    if kb_hits:
+        context["northstar_knowledge_base_policies"] = [
+            {
+                "document": h["title"],
+                "doc_type": h["doc_type"],
+                "excerpt": h["content"][:500],
+            }
+            for h in kb_hits
+        ]
 
     return context
 
@@ -411,9 +449,42 @@ def chat_with_clara(
             ai_model=ai_provider.model_name,
         )
 
-    context_payload = _build_context_payload(
+    full_context = _build_context_payload(
         session, request=request, settings=settings
     )
+    q_low = request.question.lower()
+    is_workforce_or_policy = request.page_context == "workforce_equity" or any(
+        kw in q_low
+        for kw in (
+            "workforce",
+            "headcount",
+            "employee",
+            "pay gap",
+            "salary",
+            "compensation",
+            "bonus",
+            "equity",
+            "promotion",
+            "progression",
+            "leadership",
+            "representation",
+            "funnel",
+            "policy",
+            "band",
+            "grade",
+            "hierarchy",
+            "northstar",
+            "guideline",
+        )
+    )
+    if is_workforce_or_policy:
+        context_payload = {
+            "page_context": full_context.get("page_context"),
+            "organization_workforce_summary": full_context.get("organization_workforce_summary"),
+            "northstar_knowledge_base_policies": full_context.get("northstar_knowledge_base_policies", []),
+        }
+    else:
+        context_payload = full_context
 
     user_prompt = (
         f"CURRENT SECTION: {request.page_context.replace('_', ' ')}\n"
@@ -428,7 +499,6 @@ def chat_with_clara(
             user_prompt[:6000],
             AssistantLLMOutput,
             temperature=0.1,
-            max_tokens=1500,
         )
     except AIProviderError as exc:
         details = exc.details if isinstance(exc.details, dict) else {}

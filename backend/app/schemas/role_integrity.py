@@ -162,7 +162,7 @@ class ScoringAnchors(BaseModel):
 class RubricCriterion(BaseModel):
     competency_key: str
     competency_name: str
-    question_prompt: str
+    question_prompt: str | None = None
     linked_requirements: list[str]
     scoring_anchors: ScoringAnchors
 
@@ -171,6 +171,7 @@ class RoleRubric(BaseModel):
     version: int = Field(ge=1)
     summary: str
     criteria: list[RubricCriterion]
+    interview_questions: list[str] = Field(default_factory=list)
 
 
 FindingCategory = Literal[
@@ -185,7 +186,13 @@ FindingCategory = Literal[
 ]
 FindingSeverity = Literal["low", "medium", "high"]
 FindingReviewStatus = Literal["open", "accepted", "dismissed", "needs_more_evidence"]
-RoleStatus = Literal["draft_audited", "approved"]
+RoleStatus = Literal["draft_audited", "approved", "archived"]
+
+
+class RoleReviseRequest(BaseModel):
+    instruction: str = Field(min_length=3, max_length=2000)
+    revised_by: str = Field(default="HR Reviewer", min_length=1, max_length=120)
+    include_interview_questions: bool = True
 
 
 class PairedEvidenceReference(BaseModel):

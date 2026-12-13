@@ -17,6 +17,7 @@ from app.schemas.role_integrity import (
     RoleDetailResponse,
     RoleDraftSaveRequest,
     RoleListResponse,
+    RoleReviseRequest,
     RoleWorkspaceResponse,
 )
 from app.services.ai.base import AIProvider
@@ -29,6 +30,7 @@ from app.services.role_integrity.auditor import (
     get_role_workspace,
     list_roles,
     regenerate_role_audit,
+    revise_role_in_place,
     save_role_draft,
 )
 
@@ -351,6 +353,34 @@ def export_role_endpoint(
         )
 
     raise ValidationError("Export format must be 'pdf' or 'docx'.")
+
+
+@router.post(
+    "/{role_id}/revise",
+    response_model=RoleDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Revise a job description in place without polluting original_description",
+)
+def revise_role_endpoint(
+    role_id: uuid.UUID,
+    payload: RoleReviseRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RoleDetailResponse:
+    override = request.app.dependency_overrides.get(get_active_ai_provider)
+    provider_resolver = (
+        override if override is not None else lambda: get_active_ai_provider(settings)
+    )
+    return revise_role_in_place(
+        db,
+        role_id=role_id,
+        instruction=payload.instruction,
+        revised_by=payload.revised_by,
+        include_interview_questions=payload.include_interview_questions,
+        settings=settings,
+        ai_provider_resolver=provider_resolver,
+    )
 
 
 @router.post(

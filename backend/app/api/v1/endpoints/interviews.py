@@ -2,8 +2,8 @@
 
 import uuid
 
-from fastapi import APIRouter, Body, Depends, File, Query, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -262,8 +262,154 @@ async def upload_interview_resume_endpoint(
     content = await file.read()
     extracted = extract_resume_text_from_bytes(file.filename or "resume.txt", content)
     interview = _load_interview(db, interview_id)
+    from app.core.config import get_settings
+    from app.services.storage.supabase_storage import upload_private_object
+
+    settings = get_settings()
+    stored = upload_private_object(
+        object_path=f"orgs/{interview.organization_id}/interviews/{interview.id}/resume_{extracted.filename}",
+        data=content,
+        content_type=file.content_type or "application/pdf",
+        settings=settings,
+    )
     interview.resume_filename = extracted.filename
+    interview.resume_storage_path = stored["storage_path"]
     interview.resume_text = extracted.text
     db.commit()
     db.refresh(interview)
     return _serialize_interview(interview)
+
+
+@router.post(
+    "/intake",
+    status_code=status.HTTP_201_CREATED,
+    summary="Unified interview intake supporting candidate matching, resume, audio, and PDF/DOCX feedback reports",
+)
+async def unified_interview_intake_endpoint(
+    role_id: uuid.UUID = Form(...),
+    candidate_id: uuid.UUID | None = Form(default=None),
+    candidate_code: str | None = Form(default=None),
+    display_name: str | None = Form(default=None),
+    qualifications_summary: str | None = Form(default=None),
+    match_strategy: str = Form(default="auto"),
+    interviewer_name: str | None = Form(default=None),
+    interviewer_designation: str | None = Form(default=None),
+    department: str | None = Form(default=None),
+    interview_round: str | None = Form(default=None),
+    remarks: str | None = Form(default=None),
+    transcript_text: str | None = Form(default=None),
+    feedback_report: UploadFile | None = File(default=None),
+    resume: UploadFile | None = File(default=None),
+    audio: UploadFile | None = File(default=None),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    from app.services.evaluation_integrity.intake import process_unified_interview_intake
+
+    strategy = match_strategy if match_strategy in ("auto", "create_new", "require_existing") else "auto"
+    return await process_unified_interview_intake(
+        db,
+        settings=settings,
+        role_id=role_id,
+        candidate_id=candidate_id,
+        candidate_code=candidate_code,
+        display_name=display_name,
+        qualifications_summary=qualifications_summary,
+        match_strategy=strategy,  # type: ignore[arg-type]
+        interviewer_name=interviewer_name,
+        interviewer_designation=interviewer_designation,
+        department=department,
+        interview_round=interview_round,
+        remarks=remarks,
+        transcript_text=transcript_text,
+        feedback_report=feedback_report,
+        resume=resume,
+        audio=audio,
+    )
+
+
+@router.get(
+    "/intake/scorecard-template",
+    status_code=status.HTTP_200_OK,
+    summary="Download role-rubric-aligned CSV or XLSX scorecard template",
+)
+def download_scorecard_template_endpoint(
+    role_id: uuid.UUID = Query(...),
+    format: str = Query(default="csv"),
+    db: Session = Depends(get_db),
+) -> Response:
+    from app.services.evaluation_integrity.intake import generate_scorecard_template
+
+    fmt = "xlsx" if format.strip().lower() == "xlsx" else "csv"
+    data, media_type, fname = generate_scorecard_template(db, role_id=role_id, fmt=fmt)
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@router.post(
+    "/intake/bulk-scorecard",
+    status_code=status.HTTP_200_OK,
+    summary="Bulk import CSV/XLSX interview scorecards with candidate matching",
+)
+async def bulk_scorecard_import_endpoint(
+    role_id: uuid.UUID = Form(...),
+    match_strategy: str = Form(default="auto"),
+    dry_run: bool = Form(default=False),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.services.evaluation_integrity.intake import process_bulk_scorecard_import
+
+    strategy = match_strategy if match_strategy in ("auto", "create_new", "require_existing") else "auto"
+    content = await file.read()
+    return process_bulk_scorecard_import(
+        db,
+        role_id=role_id,
+        filename=file.filename or "scorecards.csv",
+        content=content,
+        match_strategy=strategy,  # type: ignore[arg-type]
+        dry_run=dry_run,
+    )
+
+
+@router.get(
+    "/{interview_id}/attachments/{asset_type}/signed-url",
+    status_code=status.HTTP_200_OK,
+    summary="Get signed URL and attachment verification for audio, resume, or feedback report",
+)
+def get_signed_attachment_url_endpoint(
+    interview_id: uuid.UUID,
+    asset_type: str,
+    expires_in: int = Query(default=3600, ge=60, le=86400),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    from app.core.exceptions import ValidationError
+    from app.services.evaluation_integrity.intake import get_signed_asset_url
+
+    if asset_type not in ("audio", "resume", "feedback_report"):
+        raise ValidationError("asset_type must be audio, resume, or feedback_report.")
+    return get_signed_asset_url(
+        db,
+        interview_id=interview_id,
+        asset_type=asset_type,  # type: ignore[arg-type]
+        settings=settings,
+        expires_in=expires_in,
+    )
+
+
+@router.post(
+    "/northstar-seed",
+    status_code=status.HTTP_200_OK,
+    summary="Idempotently seed 6 synthetic Northstar candidates across comparable pairs",
+)
+def seed_northstar_interviews_endpoint(
+    reset: bool = Query(default=False),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.services.evaluation_integrity.intake import seed_northstar_interviews
+
+    return seed_northstar_interviews(db, reset=reset)

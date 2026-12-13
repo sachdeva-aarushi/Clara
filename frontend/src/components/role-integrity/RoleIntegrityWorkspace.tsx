@@ -10,6 +10,7 @@ import {
   getRoleExportUrl,
   getRoleWorkspace,
   regenerateRoleAudit,
+  reviseRole,
 } from "@/lib/api/client";
 import type {
   RoleAuditRequest,
@@ -176,15 +177,9 @@ export function RoleIntegrityWorkspace() {
       await runWithStages(() => regenerateRoleAudit(selectedRole.id));
       return;
     }
-    const baseText =
-      selectedRole.revised_description?.trim() ||
-      selectedRole.original_description;
     await runWithStages(() =>
-      auditRole({
-        title: selectedRole.title,
-        seniority: selectedRole.seniority,
-        role_family: selectedRole.role_family,
-        job_description: `${baseText}\n\nAdditional Modification Request: ${instruction}`,
+      reviseRole(selectedRole.id, {
+        instruction,
       })
     );
   }

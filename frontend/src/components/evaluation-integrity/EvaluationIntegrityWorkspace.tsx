@@ -14,9 +14,11 @@ import {
 import {
   ApiClientError,
   compareEvaluations,
+  getSuggestedComparisons,
   listInterviews,
   listRoles,
   reviewFinding,
+  seedNorthstarInterviews,
   transcribeInterview,
   uploadInterviewAudio,
 } from "@/lib/api/client";
@@ -25,6 +27,7 @@ import type {
   FindingReviewRequest,
   InterviewDetailResponse,
   RoleSummary,
+  SuggestedComparisonItem,
 } from "@/types/api";
 import { AddInterviewModal } from "./AddInterviewModal";
 import {
@@ -32,6 +35,7 @@ import {
   type CandidateResumeData,
 } from "./CandidateInterviewCard";
 import { ComparisonPanel } from "./ComparisonPanel";
+import { UnifiedIntakeModal } from "./UnifiedIntakeModal";
 
 interface WorkspaceErrorState {
   code?: string;
@@ -108,8 +112,13 @@ export function EvaluationIntegrityWorkspace() {
     }
   }
   const [roles, setRoles] = useState<RoleSummary[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestedComparisonItem[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("");
+  const [roundFilter, setRoundFilter] = useState<string>("");
+  const [interviewerFilter, setInterviewerFilter] = useState<string>("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isIntakeOpen, setIsIntakeOpen] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
   const [editingInterview, setEditingInterview] =
     useState<InterviewDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -118,13 +127,18 @@ export function EvaluationIntegrityWorkspace() {
 
   const fetchWorkspace = useCallback(
     async (_includeArchived: boolean, signal?: AbortSignal) => {
-      const [res, rolesRes] = await Promise.all([
+      const [res, rolesRes, sugRes] = await Promise.all([
         listInterviews({ include_archived: false }, signal),
         listRoles(signal),
+        getSuggestedComparisons(undefined, 8, signal).catch(() => ({
+          suggestions: [],
+          total: 0,
+        })),
       ]);
       setInterviews(res.items);
       setComparisons(res.comparisons);
       setRoles(rolesRes.items);
+      setSuggestions(sugRes.suggestions);
     },
     []
   );
@@ -136,12 +150,17 @@ export function EvaluationIntegrityWorkspace() {
     Promise.all([
       listInterviews({ include_archived: false }, controller.signal),
       listRoles(controller.signal),
+      getSuggestedComparisons(undefined, 8, controller.signal).catch(() => ({
+        suggestions: [],
+        total: 0,
+      })),
     ])
-      .then(([res, rolesRes]) => {
+      .then(([res, rolesRes, sugRes]) => {
         if (!active) return;
         setInterviews(res.items);
         setComparisons(res.comparisons);
         setRoles(rolesRes.items);
+        setSuggestions(sugRes.suggestions);
         setWorkspaceError(null);
       })
       .catch((err) => {
@@ -213,9 +232,34 @@ export function EvaluationIntegrityWorkspace() {
     replaceInterview(updated);
   }
 
-  const scopedInterviews = selectedRoleId
-    ? interviews.filter((item) => item.role_id === selectedRoleId)
-    : interviews;
+  const availableRounds = Array.from(
+    new Set(interviews.map((i) => i.interview_round).filter(Boolean))
+  ) as string[];
+  const availableInterviewers = Array.from(
+    new Set(interviews.map((i) => i.interviewer_name).filter(Boolean))
+  ) as string[];
+
+  const scopedInterviews = interviews.filter((item) => {
+    if (selectedRoleId && item.role_id !== selectedRoleId) return false;
+    if (roundFilter && item.interview_round !== roundFilter) return false;
+    if (interviewerFilter && item.interviewer_name !== interviewerFilter) return false;
+    return true;
+  });
+
+  async function handleSeedNorthstar() {
+    setIsSeeding(true);
+    setWorkspaceError(null);
+    try {
+      await seedNorthstarInterviews(false);
+      await fetchWorkspace(false);
+    } catch (err) {
+      setWorkspaceError(
+        toWorkspaceError(err, "Unable to seed Northstar example interviews.")
+      );
+    } finally {
+      setIsSeeding(false);
+    }
+  }
 
   const [defaultPrimary, defaultSecondary] = selectCandidatePair(scopedInterviews);
   const primaryInterview =
@@ -297,57 +341,164 @@ export function EvaluationIntegrityWorkspace() {
   return (
     <div className="space-y-6">
       {/* Create Candidate Comparison Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] px-5 py-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)]">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
-              Create Candidate Comparison
-            </p>
-            <h2 className="text-sm font-semibold text-[#141414]">
-              Select Approved Role &amp; Candidate Pair
-            </h2>
+      <section className="space-y-4 rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] px-5 py-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A7A7A]">
+                Create Candidate Comparison
+              </p>
+              <h2 className="text-sm font-semibold text-[#141414]">
+                Select Approved Role &amp; Candidate Pair
+              </h2>
+            </div>
+            <select
+              aria-label="Filter by Approved Role and Rubric"
+              value={selectedRoleId}
+              onChange={(e) => {
+                setSelectedRoleId(e.target.value);
+                setSelectedPrimaryId(null);
+                setSelectedSecondaryId(null);
+              }}
+              className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] focus:border-[#141414] focus:outline-none"
+            >
+              <option value="">All Published / Approved Roles</option>
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.title} ({r.seniority} · Rubric v{r.rubric_version})
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by Interview Round"
+              value={roundFilter}
+              onChange={(e) => setRoundFilter(e.target.value)}
+              className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] focus:border-[#141414] focus:outline-none"
+            >
+              <option value="">All Rounds</option>
+              {availableRounds.map((rnd) => (
+                <option key={rnd} value={rnd}>
+                  {rnd}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by Interviewer"
+              value={interviewerFilter}
+              onChange={(e) => setInterviewerFilter(e.target.value)}
+              className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] focus:border-[#141414] focus:outline-none"
+            >
+              <option value="">All Interviewers</option>
+              {availableInterviewers.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
           </div>
-          <select
-            aria-label="Filter by Approved Role and Rubric"
-            value={selectedRoleId}
-            onChange={(e) => {
-              setSelectedRoleId(e.target.value);
-              setSelectedPrimaryId(null);
-              setSelectedSecondaryId(null);
-            }}
-            className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] focus:border-[#141414] focus:outline-none"
-          >
-            <option value="">All Published / Approved Roles</option>
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.title} ({r.seniority} · Rubric v{r.rubric_version})
-              </option>
-            ))}
-          </select>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsIntakeOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#2A2A2A]"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Import Interview Data</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingInterview(null);
+                setIsModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414]"
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Add Candidate</span>
+            </button>
+            <button
+              type="button"
+              disabled={isSeeding}
+              onClick={() => void handleSeedNorthstar()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
+            >
+              <span>{isSeeding ? "Seeding..." : "Load Northstar Examples"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => void refreshWorkspace()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
+            >
+              <RefreshCwIcon className="h-3.5 w-3.5" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingInterview(null);
-              setIsModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#2A2A2A]"
-          >
-            <PlusIcon className="h-3.5 w-3.5" />
-            <span>Add Candidate / Interview</span>
-          </button>
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => void refreshWorkspace()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
-          >
-            <RefreshCwIcon className="h-3.5 w-3.5" />
-            <span>Refresh</span>
-          </button>
-        </div>
+        {/* Suggested Comparisons & Explicit Slot Selectors */}
+        {scopedInterviews.length >= 2 || suggestions.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E7E7] pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                Candidate Slots:
+              </span>
+              <select
+                aria-label="Select Candidate 1"
+                value={primaryInterview?.id ?? ""}
+                onChange={(e) => setSelectedPrimaryId(e.target.value || null)}
+                className="rounded-lg border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#141414]"
+              >
+                {scopedInterviews.map((iv) => (
+                  <option key={iv.id} value={iv.id}>
+                    Candidate 1: {iv.candidate.display_name} ({iv.interview_round ?? "Round 1"})
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-[#7A7A7A]">vs.</span>
+              <select
+                aria-label="Select Candidate 2"
+                value={secondaryInterview?.id ?? ""}
+                onChange={(e) => setSelectedSecondaryId(e.target.value || null)}
+                className="rounded-lg border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#141414]"
+              >
+                {scopedInterviews
+                  .filter((iv) => iv.id !== primaryInterview?.id)
+                  .map((iv) => (
+                    <option key={iv.id} value={iv.id}>
+                      Candidate 2: {iv.candidate.display_name} ({iv.interview_round ?? "Round 1"})
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {suggestions.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                  Suggested Pairs:
+                </span>
+                {suggestions.slice(0, 3).map((sug) => (
+                  <button
+                    key={`${sug.primary_interview_id}-${sug.secondary_interview_id}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedRoleId(sug.role_id);
+                      setRoundFilter("");
+                      setInterviewerFilter("");
+                      setSelectedPrimaryId(sug.primary_interview_id);
+                      setSelectedSecondaryId(sug.secondary_interview_id);
+                    }}
+                    title={sug.pairing_reason}
+                    className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1 text-[11px] font-medium text-[#141414] transition-colors hover:border-[#141414] hover:bg-[#141414] hover:text-[#FFFFFF]"
+                  >
+                    {sug.primary_candidate_name} vs. {sug.secondary_candidate_name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       {workspaceError ? (
@@ -435,6 +586,25 @@ export function EvaluationIntegrityWorkspace() {
           )}
         </>
       )}
+
+      {isIntakeOpen ? (
+        <UnifiedIntakeModal
+          isOpen={isIntakeOpen}
+          roles={roles}
+          defaultRoleId={selectedRoleId || roles[0]?.id}
+          onClose={() => setIsIntakeOpen(false)}
+          onCompleted={async (interviewId) => {
+            if (interviewId) {
+              if (!selectedPrimaryId) {
+                setSelectedPrimaryId(interviewId);
+              } else if (selectedPrimaryId !== interviewId) {
+                setSelectedSecondaryId(interviewId);
+              }
+            }
+            await fetchWorkspace(false);
+          }}
+        />
+      ) : null}
 
       {isModalOpen ? (
         <AddInterviewModal

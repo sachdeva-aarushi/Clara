@@ -502,7 +502,11 @@ def test_full_seeded_demo_path_e2e(
         assert signed_dr["status"] == "approved"
         assert signed_dr["record_version"] == 2
         assert signed_dr["candidate_explanation_unlocked"] is True
-        assert [ev["action"] for ev in signed_dr["audit_events"]] == ["created", "approved"]
+        assert [
+            ev["action"]
+            for ev in signed_dr["audit_events"]
+            if ev["entity_type"] == "decision_record"
+        ] == ["created", "approved"]
 
         # 6. Workforce Equity Intelligence: pay-gap, representation, and explain
         pay_gap_resp = client.post("/api/workforce/pay-gap", json={})

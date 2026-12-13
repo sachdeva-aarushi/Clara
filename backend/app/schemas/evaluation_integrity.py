@@ -143,7 +143,8 @@ class InterviewEvidenceItem(BaseModel):
 class RubricScoreEntry(BaseModel):
     competency_key: str = Field(min_length=1, max_length=80)
     competency_name: str = Field(min_length=1, max_length=160)
-    score: int = Field(ge=1, le=4)
+    score: int | None = Field(default=None, ge=1, le=4)
+    assessment_status: Literal["assessed", "not_assessed"] | None = None
     notes: str | None = Field(default=None, max_length=1000)
 
     @field_validator("competency_key", "competency_name")

@@ -8,6 +8,7 @@ from app.models.evaluation import Evaluation
 from app.models.evaluation_comparison import EvaluationComparison
 from app.models.finding import Finding
 from app.models.interview import Interview
+from app.models.knowledge_base import KnowledgeChunk, KnowledgeDocument
 from app.models.organization import Organization
 from app.models.role import Role
 from app.models.workforce import HiringFunnelRecord, WorkforceEmployee
@@ -23,6 +24,8 @@ __all__ = [
     "Finding",
     "HiringFunnelRecord",
     "Interview",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
     "Organization",
     "Role",
     "WorkforceEmployee",

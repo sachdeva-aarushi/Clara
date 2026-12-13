@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.schemas.decision_records import (
+    CandidateExplanationResponse,
     DecisionRecordCreateRequest,
     DecisionRecordDetailResponse,
+    DecisionRecordDraftUpdateRequest,
     DecisionRecordListResponse,
     DecisionRecordSignOffRequest,
 )
@@ -18,7 +20,9 @@ from app.services.ai.factory import get_ai_provider
 from app.services.decision_records.compiler import (
     compile_decision_record,
     get_decision_record_detail,
+    get_gated_candidate_explanation,
     list_decision_records,
+    save_decision_review_draft,
     sign_off_decision_record,
 )
 
@@ -102,3 +106,30 @@ def sign_off_decision_record_endpoint(
 ) -> DecisionRecordDetailResponse:
     """Record final human sign-off or request changes, appending an AuditEvent."""
     return sign_off_decision_record(db, record_id=record_id, payload=payload)
+
+
+@router.post(
+    "/{record_id}/review-draft",
+    response_model=DecisionRecordDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Save in-progress human review edits (Under Human Review state)",
+)
+def save_decision_review_draft_endpoint(
+    record_id: uuid.UUID,
+    payload: DecisionRecordDraftUpdateRequest,
+    db: Session = Depends(get_db),
+) -> DecisionRecordDetailResponse:
+    return save_decision_review_draft(db, record_id=record_id, payload=payload)
+
+
+@router.get(
+    "/{record_id}/candidate-explanation",
+    response_model=CandidateExplanationResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve gated candidate-facing explanation (locked until human approval)",
+)
+def get_candidate_explanation_endpoint(
+    record_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> CandidateExplanationResponse:
+    return get_gated_candidate_explanation(db, record_id)
