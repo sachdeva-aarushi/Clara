@@ -85,7 +85,6 @@ export function ComparisonPanel({
   const [showVoluntaryDemo, setShowVoluntaryDemo] = useState(false);
   const [primaryDemographic, setPrimaryDemographic] = useState("");
   const [secondaryDemographic, setSecondaryDemographic] = useState("");
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
   const [isComparing, setIsComparing] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -203,10 +202,6 @@ export function ComparisonPanel({
         secondary_voluntary_demographic: secondaryDemographic.trim() || null,
       });
       setFullResult(result);
-      const firstFlagged = result.asymmetry_findings.find(
-        (f) => f.status === "flagged" || f.status === "review"
-      );
-      setExpandedCategory(firstFlagged?.category ?? null);
     } catch (err) {
       setCompareError(
         err instanceof ApiClientError
@@ -276,7 +271,7 @@ export function ComparisonPanel({
           <button
             type="button"
             onClick={() => setShowVoluntaryDemo((prev) => !prev)}
-            className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3.5 py-2 text-xs font-medium text-[#141414] hover:border-[#141414]"
+            className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#141414] hover:border-[#141414]"
           >
             {showVoluntaryDemo ? "Hide Voluntary Demographics" : "Voluntary Demographics (Optional)"}
           </button>
@@ -300,20 +295,20 @@ export function ComparisonPanel({
           value={primaryRemarksInput}
           onChange={(e) => setPrimaryRemarksInput(e.target.value)}
           placeholder={`Evaluator remarks for ${primaryName}...`}
-          className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
+          className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
         />
         <input
           type="text"
           value={secondaryRemarksInput}
           onChange={(e) => setSecondaryRemarksInput(e.target.value)}
           placeholder={`Evaluator remarks for ${secondaryName}...`}
-          className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
+          className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
         />
       </div>
 
       {/* Optional Separately Supplied Voluntary Demographics */}
       {showVoluntaryDemo ? (
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4 md:grid-cols-2">
           <div>
             <label className="block text-[11px] font-semibold text-[#141414]">
               {primaryName} — Voluntarily Reported (Optional)
@@ -359,310 +354,308 @@ export function ComparisonPanel({
         />
       ) : null}
 
-      {/* Evidence-Grounded Charts Only (No unsupported confidence/tone %) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* 1. Grounded Rubric Score Breakdown */}
-        <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
-              Persisted Rubric Scores (0–4)
-            </h3>
-            <div className="flex items-center gap-3 text-[11px] font-semibold">
-              <span className="inline-flex items-center gap-1 text-[#141414]">
-                <span className="h-2 w-2 rounded-full bg-[#141414]" />
-                {primaryName}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#141414]">
-                <span className="h-2 w-2 rounded-full bg-[#141414]" />
-                {secondaryName}
-              </span>
-            </div>
-          </div>
-          {scoreChartData.length > 0 ? (
-            <div className="mt-3 h-52 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={scoreChartData}
-                  margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
-                  <XAxis
-                    dataKey="competency"
-                    tick={{ fontSize: 10, fill: "#7A7A7A" }}
-                    axisLine={{ stroke: "#E7E7E7" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={[0, 4]}
-                    ticks={[0, 1, 2, 3, 4]}
-                    tick={{ fontSize: 10, fill: "#7A7A7A" }}
-                    axisLine={{ stroke: "#E7E7E7" }}
-                    tickLine={false}
-                  />
-                  <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
-                  <Bar dataKey={primaryName} fill="#141414" radius={[4, 4, 0, 0]} />
-                  <Bar
-                    dataKey={secondaryName}
-                    fill="#525252"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <p className="mt-6 text-xs text-[#7A7A7A]">
-              No formal rubric scores recorded yet. Asymmetry checks below analyze remarks, transcripts, and resumes directly.
-            </p>
-          )}
-        </div>
-
-        {/* 2. Resume & Experience Comparison */}
-        <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
-              Resume &amp; Experience Evidence
-            </h3>
-            <span className="text-[11px] text-[#7A7A7A]">
-              {primarySkills.length} vs {secondarySkills.length} skills matched
-            </span>
-          </div>
-          <div className="mt-3 h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={resumeComparisonData}
-                layout="vertical"
-                margin={{ top: 0, right: 12, left: 10, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
-                <XAxis type="number" hide />
-                <YAxis
-                  type="category"
-                  dataKey="metric"
-                  width={120}
-                  tick={{ fontSize: 10, fill: "#141414" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
-                <Bar dataKey={primaryName} fill="#141414" radius={[0, 4, 4, 0]} />
-                <Bar
-                  dataKey={secondaryName}
-                  fill="#525252"
-                  radius={[0, 4, 4, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* 5-Dimension Subtle Bias & Asymmetry Check Cards */}
-      {findings.length > 0 ? (
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
-            5-Dimension Subtle Bias &amp; Evaluation Consistency Checks
-          </h3>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {findings.map((finding) => {
-              const isExpanded = expandedCategory === finding.category;
-              return (
-                <div
-                  key={finding.category}
-                  className={`rounded-2xl border p-4 transition-all ${
-                    finding.status === "flagged"
-                      ? "border-[#141414]/50 bg-[#F6F6F6]"
-                      : finding.status === "review"
-                        ? "border-[#141414]/40 bg-[#F6F6F6]"
-                        : "border-[#E7E7E7] bg-[#FFFFFF]"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-bold text-[#141414]">
-                      {finding.label}
-                    </span>
-                    <StatusBadge
-                      variant={
-                        finding.status === "flagged"
-                          ? "orange"
-                          : finding.status === "review"
-                            ? "black"
-                            : "neutral"
-                      }
-                      label={finding.status.toUpperCase()}
-                    />
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-[#141414]">
-                    {finding.explanation}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedCategory(isExpanded ? null : finding.category)
-                    }
-                    className="mt-2.5 text-[11px] font-semibold text-[#141414] underline underline-offset-2"
-                  >
-                    {isExpanded ? "Hide paired excerpts" : "Inspect paired excerpts"}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Expanded Detail Drawer for Selected Asymmetry Check */}
-          {expandedCategory ? (() => {
-            const active = findings.find((f) => f.category === expandedCategory);
-            if (!active) return null;
-            return (
-              <div className="space-y-3 rounded-2xl border border-[#141414] bg-[#FFFFFF] p-5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] pb-2">
-                  <span className="font-bold text-[#141414]">
-                    {active.label} — Evidence &amp; Standard Review
+      {/* 4 Visualizations (Charts & Graphs) + ONE Clara Insight — shown after Compare */}
+      {fullResult ? (
+        <>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* 1. Grounded Rubric Score Breakdown */}
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
+                  Persisted Rubric Scores (0–4)
+                </h3>
+                <div className="flex items-center gap-3 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-[#141414]">
+                    <span className="h-2 w-2 rounded-full bg-[#141414]" />
+                    {primaryName}
                   </span>
-                  <span className="text-[11px] font-semibold uppercase text-[#7A7A7A]">
-                    Severity: {active.severity}
+                  <span className="inline-flex items-center gap-1 text-[#EF6131]">
+                    <span className="h-2 w-2 rounded-full bg-[#EF6131]" />
+                    {secondaryName}
                   </span>
                 </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3">
-                    <p className="text-[10px] font-semibold uppercase text-[#7A7A7A]">
-                      {primaryName} Excerpt
-                    </p>
-                    <p className="mt-1 italic text-[#141414]">
-                      &ldquo;{active.primary_excerpt}&rdquo;
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3">
-                    <p className="text-[10px] font-semibold uppercase text-[#7A7A7A]">
-                      {secondaryName} Excerpt
-                    </p>
-                    <p className="mt-1 italic text-[#141414]">
-                      &ldquo;{active.secondary_excerpt}&rdquo;
-                    </p>
-                  </div>
-                </div>
-                <p className="leading-5 text-[#141414]">
-                  <span className="font-semibold">Legitimate Difference vs. Standard: </span>
-                  {active.performance_vs_standard_note}
-                </p>
-                <p className="leading-5 text-[#141414]">
-                  <span className="font-semibold text-[#141414]">Recommended Investigation: </span>
-                  {active.recommended_investigation}
-                </p>
               </div>
-            );
-          })() : null}
-        </div>
-      ) : null}
-
-      {/* ONE Card Containing Clara's Take */}
-      <section
-        aria-label="Clara's Evaluation Standard and Risk Assessment"
-        className="rounded-[20px] border border-[#141414] bg-[#141414] p-6 text-white shadow-[0_18px_40px_-14px_rgba(20,20,20,0.45)]"
-      >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-2.5 lg:max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
-                Clara&apos;s Evaluation Integrity Take
-              </span>
-              {take ? (
-                <StatusBadge
-                  variant={take.risk_level === "high" ? "orange" : "neutral"}
-                  label={`${take.risk_level.toUpperCase()} RISK`}
-                  showDot
-                />
-              ) : null}
+              {scoreChartData.length > 0 ? (
+                <div className="mt-3 h-52 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={scoreChartData}
+                      margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
+                      <XAxis
+                        dataKey="competency"
+                        tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                        axisLine={{ stroke: "#E7E7E7" }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        domain={[0, 4]}
+                        ticks={[0, 1, 2, 3, 4]}
+                        tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                        axisLine={{ stroke: "#E7E7E7" }}
+                        tickLine={false}
+                      />
+                      <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
+                      <Bar dataKey={primaryName} fill="#141414" radius={[4, 4, 0, 0]} />
+                      <Bar
+                        dataKey={secondaryName}
+                        fill="#EF6131"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="mt-6 text-xs text-[#7A7A7A]">
+                  No formal rubric scores recorded yet.
+                </p>
+              )}
             </div>
 
-            <h3 className="text-base font-bold text-white">
-              {take?.headline ??
-                `Ready to compare ${primaryName} & ${secondaryName}`}
-            </h3>
-
-            <p className="text-sm leading-6 text-white/90">
-              {take?.summary ??
-                `Click "Compare ${primaryName} & ${secondaryName}" to check language asymmetry, assertiveness bias, unequal scrutiny, evidence asymmetry, and rubric consistency against the shared role.`}
-            </p>
-
-            {take?.legitimate_differences_note ? (
-              <p className="text-xs text-[#D4D4D4]">
-                <span className="font-semibold text-white">
-                  Performance vs. Standard:{" "}
+            {/* 2. Resume & Experience Comparison */}
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
+                  Resume &amp; Experience Evidence
+                </h3>
+                <span className="text-[11px] text-[#7A7A7A]">
+                  {primarySkills.length} vs {secondarySkills.length} skills
                 </span>
-                {take.legitimate_differences_note}
-              </p>
-            ) : null}
+              </div>
+              <div className="mt-3 h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={resumeComparisonData}
+                    layout="vertical"
+                    margin={{ top: 0, right: 12, left: 10, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
+                    <XAxis type="number" hide />
+                    <YAxis
+                      type="category"
+                      dataKey="metric"
+                      width={120}
+                      tick={{ fontSize: 10, fill: "#141414" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
+                    <Bar dataKey={primaryName} fill="#141414" radius={[0, 4, 4, 0]} />
+                    <Bar
+                      dataKey={secondaryName}
+                      fill="#EF6131"
+                      radius={[0, 4, 4, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
 
-            {take?.gender_pattern_note ? (
-              <p className="rounded-xl border border-[#141414]/50 bg-[#141414]/15 px-3 py-2 text-xs text-white">
-                {take.gender_pattern_note}
-              </p>
-            ) : null}
-
-            {take?.recommended_action ? (
-              <p className="text-xs text-[#D4D4D4]">
-                <span className="font-semibold text-[#141414]">
-                  Recommended Review:{" "}
+            {/* 3. Transcript & Remarks Evidence Depth */}
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
+                  Transcript &amp; Remarks Coverage
+                </h3>
+                <span className="text-[11px] text-[#7A7A7A]">
+                  Words &amp; turns
                 </span>
-                {take.recommended_action}
-              </p>
-            ) : null}
+              </div>
+              <div className="mt-3 h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={[
+                      {
+                        metric: "Transcript Words",
+                        [primaryName]: (primaryInterview.verified_transcript ?? "").split(/\s+/).filter(Boolean).length,
+                        [secondaryName]: (secondaryInterview.verified_transcript ?? "").split(/\s+/).filter(Boolean).length,
+                      },
+                      {
+                        metric: "Remarks Words",
+                        [primaryName]: primaryRemarksInput.split(/\s+/).filter(Boolean).length,
+                        [secondaryName]: secondaryRemarksInput.split(/\s+/).filter(Boolean).length,
+                      },
+                      {
+                        metric: "Turns",
+                        [primaryName]: (primaryInterview.transcript_turns ?? []).length,
+                        [secondaryName]: (secondaryInterview.transcript_turns ?? []).length,
+                      },
+                    ]}
+                    margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
+                    <XAxis
+                      dataKey="metric"
+                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      axisLine={{ stroke: "#E7E7E7" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      axisLine={{ stroke: "#E7E7E7" }}
+                      tickLine={false}
+                    />
+                    <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
+                    <Bar dataKey={primaryName} fill="#141414" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey={secondaryName} fill="#EF6131" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* 4. Evaluation Consistency Signals */}
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[#141414]">
+                  Evaluation Consistency Signals
+                </h3>
+                <span className="text-[11px] text-[#7A7A7A]">
+                  {findings.filter((f) => f.status === "flagged").length} flagged
+                </span>
+              </div>
+              <div className="mt-3 h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={findings.map((f) => ({
+                      dimension: f.label.split(" ").slice(0, 2).join(" "),
+                      Flagged: f.status === "flagged" ? 1 : 0,
+                      Aligned: f.status === "aligned" ? 1 : 0,
+                    }))}
+                    margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E7E7E7" />
+                    <XAxis
+                      dataKey="dimension"
+                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      axisLine={{ stroke: "#E7E7E7" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={[0, 1]}
+                      ticks={[0, 1]}
+                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      axisLine={{ stroke: "#E7E7E7" }}
+                      tickLine={false}
+                    />
+                    <Tooltip contentStyle={{ fontSize: 11, borderRadius: 10 }} />
+                    <Bar dataKey="Flagged" fill="#EF6131" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Aligned" fill="#141414" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              openTalkToClara({
-                question: `Explain any subtle evaluation asymmetries detected between ${primaryName} and ${secondaryName}, distinguishing legitimate differences from unequal standards.`,
-                autoSend: true,
-              })
-            }
-            className="shrink-0 rounded-full bg-[#141414] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#141414]"
+          {/* ONE Card Containing Clara's Bias Insight */}
+          <section
+            aria-label="Clara's Evaluation Standard and Risk Assessment"
+            className="rounded-[20px] border border-[#141414] bg-[#141414] p-6 text-white shadow-[0_18px_40px_-14px_rgba(20,20,20,0.45)]"
           >
-            Discuss with Clara
-          </button>
-        </div>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="space-y-2.5 lg:max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+                    Clara&apos;s Bias &amp; Integrity Insight
+                  </span>
+                  {take ? (
+                    <StatusBadge
+                      variant={take.risk_level === "high" ? "orange" : "neutral"}
+                      label={`${take.risk_level.toUpperCase()} RISK`}
+                      showDot
+                    />
+                  ) : null}
+                </div>
 
-        {primaryFinding && primaryFinding.review_status === "open" ? (
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/15 pt-4">
-            <input
-              type="text"
-              value={reviewerName}
-              onChange={(e) => setReviewerName(e.target.value)}
-              placeholder="Reviewer"
-              className="w-32 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 focus:outline-none"
-            />
-            <input
-              type="text"
-              value={reviewRationale}
-              onChange={(e) => setReviewRationale(e.target.value)}
-              placeholder="Human review rationale..."
-              className="min-w-[220px] flex-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 focus:outline-none"
-            />
-            <button
-              type="button"
-              disabled={submittingId === primaryFinding.id}
-              onClick={() => void submitDecision(primaryFinding.id, "accepted")}
-              className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141414] hover:bg-[#141414] hover:text-white disabled:opacity-50"
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              disabled={submittingId === primaryFinding.id}
-              onClick={() =>
-                void submitDecision(primaryFinding.id, "dismissed")
-              }
-              className="rounded-full border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white hover:border-white disabled:opacity-50"
-            >
-              Dismiss
-            </button>
-            {reviewError ? (
-              <span className="text-xs text-[#141414]">{reviewError}</span>
+                <h3 className="text-base font-bold text-white">
+                  {take?.headline ?? `Comparison Complete (${primaryName} & ${secondaryName})`}
+                </h3>
+
+                <p className="text-sm leading-6 text-white/90">
+                  {take?.summary ?? ""}
+                </p>
+
+                {take?.legitimate_differences_note ? (
+                  <p className="text-xs text-[#D4D4D4]">
+                    <span className="font-semibold text-white">
+                      Performance vs. Standard:{" "}
+                    </span>
+                    {take.legitimate_differences_note}
+                  </p>
+                ) : null}
+
+                {take?.gender_pattern_note ? (
+                  <p className="rounded-xl border border-[#EF6131]/40 bg-[#EF6131]/15 px-3 py-2 text-xs text-white">
+                    {take.gender_pattern_note}
+                  </p>
+                ) : null}
+
+                {take?.recommended_action ? (
+                  <p className="text-xs text-[#D4D4D4]">
+                    <span className="font-semibold text-[#EF6131]">
+                      Recommended Review:{" "}
+                    </span>
+                    {take.recommended_action}
+                  </p>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  openTalkToClara({
+                    question: `Explain any subtle evaluation asymmetries detected between ${primaryName} and ${secondaryName}, distinguishing legitimate differences from unequal standards.`,
+                    autoSend: true,
+                  })
+                }
+                className="shrink-0 rounded-full bg-[#EF6131] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white hover:text-[#141414]"
+              >
+                Discuss with Clara
+              </button>
+            </div>
+
+            {primaryFinding && primaryFinding.review_status === "open" ? (
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/15 pt-4">
+                <input
+                  type="text"
+                  value={reviewerName}
+                  onChange={(e) => setReviewerName(e.target.value)}
+                  placeholder="Reviewer"
+                  className="w-32 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={reviewRationale}
+                  onChange={(e) => setReviewRationale(e.target.value)}
+                  placeholder="Human review rationale..."
+                  className="min-w-[220px] flex-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={submittingId === primaryFinding.id}
+                  onClick={() => void submitDecision(primaryFinding.id, "accepted")}
+                  className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141414] hover:bg-[#EF6131] hover:text-white disabled:opacity-50"
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  disabled={submittingId === primaryFinding.id}
+                  onClick={() =>
+                    void submitDecision(primaryFinding.id, "dismissed")
+                  }
+                  className="rounded-full border border-white/25 px-3.5 py-1.5 text-xs font-semibold text-white hover:border-white disabled:opacity-50"
+                >
+                  Dismiss
+                </button>
+                {reviewError ? (
+                  <span className="text-xs text-[#EF6131]">{reviewError}</span>
+                ) : null}
+              </div>
             ) : null}
-          </div>
-        ) : null}
-      </section>
+          </section>
+        </>
+      ) : null}
     </section>
   );
 }

@@ -62,9 +62,13 @@ export function SidebarNav() {
       className="no-print w-full shrink-0 border-b border-[#E7E7E7] bg-[#FFFFFF] lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-b-0 print:hidden"
     >
       <div className="flex items-center gap-3 border-b border-[#E7E7E7] px-5 py-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#141414] text-white shadow-[0_6px_16px_-4px_rgba(20,20,20,0.25)]">
-          <ShieldCheckIcon className="h-5 w-5" />
-        </div>
+        <Link href="/overview" className="shrink-0">
+          <img
+            src="/clara-logo.png"
+            alt="Clara logo"
+            className="h-10 w-10 object-contain"
+          />
+        </Link>
         <div className="min-w-0">
           <Link
             href="/overview"

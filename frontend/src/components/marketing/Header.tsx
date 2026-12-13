@@ -41,9 +41,14 @@ export function Header() {
         <a
           href="#top"
           aria-label="Clara, back to top"
-          className="display text-[1.35rem] tracking-[0.34em]"
+          className="inline-flex items-center gap-2.5"
         >
-          CLARA
+          <img
+            src="/clara-logo.png"
+            alt="Clara logo"
+            className="h-7 w-7 object-contain"
+          />
+          <span className="display text-[1.35rem] tracking-[0.34em]">CLARA</span>
         </a>
 
         <nav aria-label="Primary" className="hidden lg:block">

@@ -8,6 +8,11 @@ export function TopBar() {
     <header className="no-print border-b border-[#E7E7E7] bg-[#FFFFFF] px-4 py-3 sm:px-6 lg:px-8 print:hidden">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <img
+            src="/clara-logo.png"
+            alt="Clara"
+            className="h-5 w-5 object-contain lg:hidden"
+          />
           <span className="font-medium text-[#7A7A7A]">Workspace</span>
           <span aria-hidden="true" className="text-[#E7E7E7]">
             /

@@ -20,6 +20,7 @@ interface CandidateInterviewCardProps {
   accentTheme?: "black" | "orange";
   highlightedExcerpts?: ReadonlyArray<string>;
   resumeData?: CandidateResumeData | null;
+  onUploadAudio?: (interviewId: string, file: File) => Promise<void>;
   onUploadResume: (
     interviewId: string,
     resume: CandidateResumeData,
@@ -104,6 +105,7 @@ export function CandidateInterviewCard({
   accentTheme = "black",
   highlightedExcerpts = [],
   resumeData,
+  onUploadAudio,
   onUploadResume,
   onTranscribe,
 }: CandidateInterviewCardProps) {
@@ -111,6 +113,8 @@ export function CandidateInterviewCard({
   const [isLoadingTranscript, setIsLoadingTranscript] = useState(false);
   const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   const isOrangeTheme = accentTheme === "orange";
   const hasTranscript = Boolean(interview.verified_transcript?.trim());
@@ -134,6 +138,23 @@ export function CandidateInterviewCard({
       );
     } finally {
       setIsLoadingTranscript(false);
+    }
+  }
+
+  async function handleAudioFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !onUploadAudio) return;
+    setAudioError(null);
+    setIsUploadingAudio(true);
+    try {
+      await onUploadAudio(interview.id, file);
+    } catch (err) {
+      setAudioError(
+        err instanceof Error ? err.message : "Unable to upload audio file."
+      );
+    } finally {
+      setIsUploadingAudio(false);
     }
   }
 
@@ -209,8 +230,44 @@ export function CandidateInterviewCard({
             candidateName={interview.candidate.display_name}
           />
 
-          {/* Action Row: View Transcription + Upload Resume */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3">
+          {/* Action Row: Edit/Upload Audio + Edit/Upload Resume + View Transcription */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {onUploadAudio ? (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#141414] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#141414] hover:text-white">
+                  <UploadIcon className="h-3.5 w-3.5" />
+                  <span>
+                    {isUploadingAudio
+                      ? "Uploading Audio..."
+                      : interview.audio_url
+                        ? "Edit Audio"
+                        : "Upload Audio"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".mp3,.wav,.m4a,audio/*"
+                    onChange={handleAudioFileChange}
+                    className="sr-only"
+                  />
+                </label>
+              ) : null}
+
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#141414] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#141414] hover:text-white">
+                <UploadIcon className="h-3.5 w-3.5" />
+                <span>
+                  {resumeData?.fileName || interview.resume_filename
+                    ? `Edit Resume (${resumeData?.fileName ?? interview.resume_filename})`
+                    : "Upload Resume"}
+                </span>
+                <input
+                  type="file"
+                  accept=".txt,.md,.pdf,.doc,.docx"
+                  onChange={handleResumeFileChange}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
             <button
               type="button"
               disabled={isLoadingTranscript}
@@ -221,22 +278,11 @@ export function CandidateInterviewCard({
                 ? "Loading Transcription..."
                 : "View Transcription"}
             </button>
-
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#141414] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#141414] hover:text-white">
-              <UploadIcon className="h-3.5 w-3.5" />
-              <span>
-                {resumeData?.fileName || interview.resume_filename
-                  ? `Resume: ${resumeData?.fileName ?? interview.resume_filename}`
-                  : "Upload Resume"}
-              </span>
-              <input
-                type="file"
-                accept=".txt,.md,.pdf,.doc,.docx"
-                onChange={handleResumeFileChange}
-                className="sr-only"
-              />
-            </label>
           </div>
+
+          {audioError ? (
+            <p className="text-xs font-medium text-[#EF6131]">{audioError}</p>
+          ) : null}
 
           {transcriptError ? (
             <ErrorBanner
@@ -266,7 +312,7 @@ export function CandidateInterviewCard({
                 {evaluation.scores.map((s) => (
                   <div
                     key={s.competency_key}
-                    className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-2.5 py-2"
+                    className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-2"
                   >
                     <div className="flex items-center justify-between text-[11px] font-semibold text-[#141414]">
                       <span className="truncate pr-1">{s.competency_name}</span>
@@ -290,7 +336,7 @@ export function CandidateInterviewCard({
                 ))}
               </div>
 
-              <p className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs leading-5 text-[#141414]">
+              <p className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] p-3 text-xs leading-5 text-[#141414]">
                 {renderHighlightedComment(
                   evaluation.comments,
                   highlightedExcerpts
@@ -298,7 +344,7 @@ export function CandidateInterviewCard({
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3.5 text-xs text-[#7A7A7A]">
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-3.5 text-xs text-[#7A7A7A]">
               No evaluator remarks recorded yet.
             </div>
           )}

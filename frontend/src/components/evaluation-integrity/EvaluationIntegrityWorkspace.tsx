@@ -35,8 +35,6 @@ import {
   type CandidateResumeData,
 } from "./CandidateInterviewCard";
 import { ComparisonPanel } from "./ComparisonPanel";
-import { EvaluationOverviewCards } from "./EvaluationOverviewCards";
-import { InterviewManagementTable } from "./InterviewManagementTable";
 
 interface WorkspaceErrorState {
   code?: string;
@@ -475,82 +473,6 @@ export function EvaluationIntegrityWorkspace() {
         />
       ) : (
         <>
-          <EvaluationOverviewCards
-            interviews={interviews}
-            comparisons={comparisons}
-          />
-
-          <InterviewManagementTable
-            interviews={interviews}
-            selectedInterviewIds={[
-              ...(primaryInterview ? [primaryInterview.id] : []),
-              ...(secondaryInterview ? [secondaryInterview.id] : []),
-            ]}
-            showArchived={showArchived}
-            busyInterviewId={busyInterviewId}
-            onToggleArchived={setShowArchived}
-            onAddInterview={() => {
-              setEditingInterview(null);
-              setIsModalOpen(true);
-            }}
-            onEditInterview={(iv) => {
-              setEditingInterview(iv);
-              setIsModalOpen(true);
-            }}
-            onSelectInterview={handleSelectFromLibrary}
-            onUploadAudio={handleUploadAudio}
-            onTranscribeAudio={handleTranscribeAudio}
-            onAnalyzeInterview={async (id) => {
-              await handleAnalyze(id);
-            }}
-            onArchiveInterview={handleArchiveInterview}
-            onDeleteInterview={handleDeleteInterview}
-          />
-
-          {interviews.length > 1 ? (
-            <section
-              aria-label="Interview Pair Selector"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3 text-xs"
-            >
-              <span className="font-semibold text-[#141414]">
-                Active Inspection &amp; Comparison Pair
-              </span>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2">
-                  <span className="font-medium text-[#7A7A7A]">Primary:</span>
-                  <select
-                    value={primaryInterview?.id ?? ""}
-                    onChange={(e) => setSelectedPrimaryId(e.target.value)}
-                    className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-semibold text-[#141414] focus:border-[#141414] focus:outline-none"
-                  >
-                    {interviews.map((iv) => (
-                      <option key={iv.id} value={iv.id}>
-                        {iv.candidate.display_name} ({iv.role_title})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex items-center gap-2">
-                  <span className="font-medium text-[#7A7A7A]">Secondary:</span>
-                  <select
-                    value={secondaryInterview?.id ?? ""}
-                    onChange={(e) => setSelectedSecondaryId(e.target.value)}
-                    className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-xs font-semibold text-[#141414] focus:border-[#141414] focus:outline-none"
-                  >
-                    <option value="">None (Single View)</option>
-                    {interviews
-                      .filter((iv) => iv.id !== primaryInterview?.id)
-                      .map((iv) => (
-                        <option key={iv.id} value={iv.id}>
-                          {iv.candidate.display_name} ({iv.role_title})
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-            </section>
-          ) : null}
-
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             {primaryInterview ? (
               <CandidateInterviewCard
@@ -561,6 +483,7 @@ export function EvaluationIntegrityWorkspace() {
                   primaryInterview.id
                 )}
                 resumeData={resumesByInterview[primaryInterview.id] ?? null}
+                onUploadAudio={handleUploadAudio}
                 onUploadResume={handleUploadResume}
                 onTranscribe={handleTranscribe}
               />
@@ -575,6 +498,7 @@ export function EvaluationIntegrityWorkspace() {
                   secondaryInterview.id
                 )}
                 resumeData={resumesByInterview[secondaryInterview.id] ?? null}
+                onUploadAudio={handleUploadAudio}
                 onUploadResume={handleUploadResume}
                 onTranscribe={handleTranscribe}
               />
