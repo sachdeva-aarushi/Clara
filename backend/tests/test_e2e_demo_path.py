@@ -85,6 +85,8 @@ class E2EFakeAIProvider(AIProvider):
             self.calls_by_stage["role_audit"] += 1
             return response_model.model_validate(
                 {
+                    "updated_role_title": "Senior Software Engineer",
+                    "updated_seniority": "Senior (L5)",
                     "responsibilities": [
                         {
                             "text": "Design and maintain Python and PostgreSQL backend services.",

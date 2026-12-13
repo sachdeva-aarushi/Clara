@@ -48,6 +48,8 @@ class _RefactorFakeAIProvider(AIProvider):
     ) -> Any:
         if schema.__name__ == "RoleAuditLLMOutput":
             return RoleAuditLLMOutput(
+                updated_role_title="Senior Backend Engineer",
+                updated_seniority="Senior",
                 responsibilities=[
                     {
                         "text": "Design reliable Python backend services.",

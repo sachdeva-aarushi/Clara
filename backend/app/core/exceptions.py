@@ -1,5 +1,6 @@
 """Structured application exceptions and FastAPI error envelope handlers."""
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -7,6 +8,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
 
 
 class ClaraError(Exception):
@@ -98,12 +101,39 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ClaraError)
     async def handle_clara_error(_request: Request, exc: ClaraError) -> JSONResponse:
+        message = exc.message
+        details = exc.details
+        status_code = exc.status_code
+
+        if isinstance(exc, AIProviderError):
+            logger.error(
+                "Clara AI request failed.",
+                exc_info=(type(exc), exc, exc.__traceback__),
+            )
+            provider_details = exc.details if isinstance(exc.details, dict) else {}
+            rate_limited = (
+                exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+                or provider_details.get("status_code") == status.HTTP_429_TOO_MANY_REQUESTS
+                or provider_details.get("code") == "rate_limit_exceeded"
+            )
+            if rate_limited:
+                status_code = status.HTTP_429_TOO_MANY_REQUESTS
+                message = "Clara is temporarily busy. Please try again shortly."
+            else:
+                status_code = status.HTTP_502_BAD_GATEWAY
+                message = "Clara couldn't complete that request. Please try again."
+            details = None
+        elif isinstance(exc, ConfigurationError):
+            logger.error("Clara configuration error: %s", exc.message)
+            message = "Clara is not configured for this operation. Please contact your administrator."
+            details = None
+
         return JSONResponse(
-            status_code=exc.status_code,
+            status_code=status_code,
             content=error_envelope(
                 code=exc.code,
-                message=exc.message,
-                details=jsonable_encoder(exc.details),
+                message=message,
+                details=jsonable_encoder(details),
             ),
         )
 

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.assistant import get_active_ai_provider
 from app.core.config import get_settings
+from app.core.exceptions import AIProviderError, ConfigurationError
 from app.schemas.assistant import AssistantCitation, AssistantLLMOutput
 from app.seed.run import seed_foundation
 from app.services.ai.base import AIProvider
@@ -62,6 +63,40 @@ class AssistantFakeProvider(AIProvider):
                 )
             ],
         )  # type: ignore[return-value]
+
+
+class StructuredOutputFallbackProvider(AssistantFakeProvider):
+    def __init__(self, *, structured_output_unsupported: bool) -> None:
+        super().__init__()
+        self.structured_output_unsupported = structured_output_unsupported
+        self.structured_calls = 0
+        self.text_calls = 0
+
+    def generate_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> str:
+        self.text_calls += 1
+        return "Clara fallback answer."
+
+    def generate_structured(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_model: type[ModelT],
+        *,
+        temperature: float = 0.0,
+        max_tokens: int | None = None,
+    ) -> ModelT:
+        self.structured_calls += 1
+        details: dict[str, Any] = {"status_code": 400}
+        if self.structured_output_unsupported:
+            details["structured_output_unsupported"] = True
+        raise AIProviderError("Internal provider bad request.", details=details)
 
 
 def test_interview_audio_upload_validation_and_stream(
@@ -134,6 +169,15 @@ def test_assistant_chat_and_notifications(
         )
         assert err_resp.status_code == 503
         assert err_resp.json()["error"]["code"] == "CONFIGURATION_ERROR"
+        assert "Clara" in err_resp.json()["error"]["message"]
+        assert "GROQ" not in str(err_resp.json())
+
+        malformed_resp = no_key_client.post(
+            "/api/assistant/chat",
+            json={"question": "x", "page_context": "invalid"},
+        )
+        assert malformed_resp.status_code == 422
+        assert malformed_resp.json()["error"]["message"] == "Request validation failed."
 
         # Notifications work deterministically even without Groq key
         notif_resp = no_key_client.get("/api/notifications")
@@ -162,7 +206,8 @@ def test_assistant_chat_and_notifications(
         )
         assert chat_resp.status_code == 200
         body = chat_resp.json()
-        assert body["ai_provider"] == "groq"
+        assert "ai_provider" not in body
+        assert "ai_model" not in body
         assert len(body["citations"]) == 1
         assert "demographic_group" not in fake.prompts[0]
 
@@ -199,3 +244,108 @@ def test_assistant_chat_and_notifications(
         assert greeting.status_code == 200
         assert "Clara Inspection Desk active" in greeting.json()["answer"]
         assert len(fake.prompts) == calls_before
+
+
+def test_assistant_fallback_only_for_unsupported_structured_output(
+    make_test_app: Callable[..., FastAPI],
+    db_session: Session,
+) -> None:
+    seed_foundation(db_session)
+    seed_hero_demo(db_session)
+    seed_workforce_equity(db_session)
+    db_session.commit()
+
+    for unsupported, expected_status in ((True, 200), (False, 502)):
+        provider = StructuredOutputFallbackProvider(
+            structured_output_unsupported=unsupported
+        )
+        application = make_test_app(
+            build_test_settings(groq_api_key="gsk_test_fixture_key")
+        )
+        application.dependency_overrides[get_active_ai_provider] = lambda: provider
+
+        with TestClient(application) as test_client:
+            response = test_client.post(
+                "/api/assistant/chat",
+                json={
+                    "question": "Which interview evidence needs review?",
+                    "page_context": "evaluation_integrity",
+                },
+            )
+
+        assert response.status_code == expected_status
+        if unsupported:
+            assert response.json()["answer"] == "Clara fallback answer."
+            assert provider.text_calls == 1
+        else:
+            assert response.json()["error"]["message"] == (
+                "Clara couldn't complete that request. Please try again."
+            )
+            assert provider.text_calls == 0
+
+
+def test_five_scripted_workforce_questions_fall_back_without_provider(
+    make_test_app: Callable[..., FastAPI],
+    db_session: Session,
+) -> None:
+    seed_foundation(db_session)
+    seed_workforce_equity(db_session)
+    db_session.commit()
+
+    provider = StructuredOutputFallbackProvider(
+        structured_output_unsupported=False
+    )
+    application = make_test_app(
+        build_test_settings(groq_api_key="gsk_test_fixture_key")
+    )
+    application.dependency_overrides[get_active_ai_provider] = lambda: provider
+    questions = [
+        "How is gender representation distributed across our engineering department, and are there any noticeable gaps between junior and senior positions?",
+        "Are there any significant salary differences between male and female employees working at comparable levels and in similar roles? Highlight any patterns that need investigation.",
+        "Over the last six months, have we observed any differences in hiring outcomes between male and female candidates? Are there stages in the recruitment process where these differences become more apparent?",
+        "What percentage of leadership positions in our organization are held by women? How does this compare with overall workforce representation?",
+        "Based on our hiring, compensation, and promotion data, what are the three biggest potential gender-equity concerns our organization should investigate?",
+    ]
+
+    with TestClient(application) as test_client:
+        responses = [
+            test_client.post(
+                "/api/assistant/chat",
+                json={
+                    "question": question,
+                    "page_context": "workforce_equity",
+                },
+            )
+            for question in questions
+        ]
+
+    assert all(response.status_code == 200 for response in responses)
+    answers = [response.json()["answer"] for response in responses]
+    assert "Engineering" in answers[0]
+    assert "like-for-like" in answers[1]
+    assert "six-month window" in answers[2]
+    assert "leadership positions" in answers[3]
+    assert "deterministic checks" in answers[4]
+    assert provider.structured_calls == 0
+    assert provider.text_calls == 0
+
+    unavailable_application = make_test_app(
+        build_test_settings(groq_api_key="")
+    )
+
+    def missing_provider() -> AIProvider:
+        raise ConfigurationError("AI provider is not configured.")
+
+    unavailable_application.dependency_overrides[get_active_ai_provider] = (
+        missing_provider
+    )
+    with TestClient(unavailable_application) as test_client:
+        response = test_client.post(
+            "/api/assistant/chat",
+            json={
+                "question": questions[0],
+                "page_context": "workforce_equity",
+            },
+        )
+    assert response.status_code == 200
+    assert "Engineering" in response.json()["answer"]

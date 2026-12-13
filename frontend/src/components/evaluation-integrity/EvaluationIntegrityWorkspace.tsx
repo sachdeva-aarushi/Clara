@@ -73,7 +73,10 @@ function selectCandidatePair(
   for (let i = 0; i < interviews.length; i += 1) {
     const first = interviews[i];
     const match = interviews.find(
-      (second, idx) => idx !== i && second.role_id === first.role_id
+      (second, idx) =>
+        idx !== i &&
+        second.role_id === first.role_id &&
+        second.rubric_version === first.rubric_version
     );
     if (match) {
       return [first, match];
@@ -272,17 +275,23 @@ export function EvaluationIntegrityWorkspace() {
     }
   }
 
-  const [defaultPrimary, defaultSecondary] = selectCandidatePair(scopedInterviews);
+  const [defaultPrimary] = selectCandidatePair(scopedInterviews);
   const primaryInterview =
     scopedInterviews.find((item) => item.id === selectedPrimaryId) ?? defaultPrimary;
+  const compatibleInterviews = primaryInterview
+    ? scopedInterviews.filter(
+        (item) =>
+          item.role_id === primaryInterview.role_id &&
+          item.rubric_version === primaryInterview.rubric_version
+      )
+    : [];
+  const defaultSecondary =
+    compatibleInterviews.find((item) => item.id !== primaryInterview?.id) ?? null;
   const secondaryInterview =
-    scopedInterviews.find(
+    compatibleInterviews.find(
       (item) =>
         item.id === selectedSecondaryId && item.id !== primaryInterview?.id
-    ) ??
-    (defaultSecondary && defaultSecondary.id !== primaryInterview?.id
-      ? defaultSecondary
-      : null);
+    ) ?? defaultSecondary;
 
   const activeComparison =
     (primaryInterview &&
@@ -294,7 +303,6 @@ export function EvaluationIntegrityWorkspace() {
           (cmp.primary_interview_id === secondaryInterview.id &&
             cmp.secondary_interview_id === primaryInterview.id)
       )) ??
-    comparisons[0] ??
     null;
 
   async function handleCompareEvaluations() {
@@ -489,7 +497,7 @@ export function EvaluationIntegrityWorkspace() {
                 onChange={(e) => setSelectedSecondaryId(e.target.value || null)}
                 className="rounded-lg border border-[#E7E7E7] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#141414]"
               >
-                {scopedInterviews
+                {compatibleInterviews
                   .filter((iv) => iv.id !== primaryInterview?.id)
                   .map((iv) => (
                     <option key={iv.id} value={iv.id}>
@@ -593,6 +601,7 @@ export function EvaluationIntegrityWorkspace() {
             <ComparisonPanel
               primaryInterview={primaryInterview}
               secondaryInterview={secondaryInterview}
+              key={`${primaryInterview.id}:${secondaryInterview.id}`}
               comparison={activeComparison}
               primaryResume={resumesByInterview[primaryInterview.id] ?? null}
               secondaryResume={resumesByInterview[secondaryInterview.id] ?? null}

@@ -124,7 +124,7 @@ export function InterviewManagementTable({
     try {
       await onUploadAudio(interviewId, file);
       setActionSuccess(
-        `Uploaded ${file.name}. Ready for automatic Groq speech-to-text transcription.`
+        `Uploaded ${file.name}. Clara is ready to transcribe the recording.`
       );
     } catch (err) {
       setActionError(
@@ -150,7 +150,7 @@ export function InterviewManagementTable({
             Interview Management, Audio &amp; Processing Pipeline
           </h2>
           <p className="mt-0.5 text-xs text-[#7A7A7A]">
-            Create unlimited interviews, upload MP3/WAV/M4A recordings (max 15 MB), transcribe via Groq Whisper, and run rubric evidence analysis.
+            Create unlimited interviews, upload MP3/WAV/M4A recordings (max 15 MB), transcribe recordings, and run rubric evidence analysis with Clara.
           </p>
         </div>
 
@@ -431,7 +431,7 @@ export function InterviewManagementTable({
                             type="button"
                             disabled={isBusy}
                             onClick={() => onTranscribeAudio(iv.id)}
-                            title="Transcribe uploaded audio with Groq Speech-to-Text"
+                            title="Transcribe uploaded audio with Clara"
                             className="inline-flex items-center gap-1 rounded-full border border-[#141414] bg-[#F6F6F6] px-2.5 py-1 text-[11px] font-semibold text-[#141414] transition-colors hover:bg-[#141414] hover:text-[#FFFFFF] disabled:opacity-50"
                           >
                             {isBusy ? (

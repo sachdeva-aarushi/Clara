@@ -294,20 +294,34 @@ export function ComparisonPanel({
 
       {/* Inline Interview Remarks Inputs */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <input
-          type="text"
-          value={primaryRemarksInput}
-          onChange={(e) => setPrimaryRemarksInput(e.target.value)}
-          placeholder={`Evaluator remarks for ${primaryName}...`}
-          className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
-        />
-        <input
-          type="text"
-          value={secondaryRemarksInput}
-          onChange={(e) => setSecondaryRemarksInput(e.target.value)}
-          placeholder={`Evaluator remarks for ${secondaryName}...`}
-          className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
-        />
+        <div className="space-y-1">
+          <input
+            type="text"
+            value={primaryRemarksInput}
+            onChange={(e) => setPrimaryRemarksInput(e.target.value)}
+            placeholder={`Evaluator remarks for ${primaryName}...`}
+            className="w-full rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
+          />
+          {!primaryRemarksInput.trim() ? (
+            <p className="text-[11px] text-[#7A7A7A]">
+              No interviewer remarks available for {primaryName}.
+            </p>
+          ) : null}
+        </div>
+        <div className="space-y-1">
+          <input
+            type="text"
+            value={secondaryRemarksInput}
+            onChange={(e) => setSecondaryRemarksInput(e.target.value)}
+            placeholder={`Evaluator remarks for ${secondaryName}...`}
+            className="w-full rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
+          />
+          {!secondaryRemarksInput.trim() ? (
+            <p className="text-[11px] text-[#7A7A7A]">
+              No interviewer remarks available for {secondaryName}.
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {/* Optional Separately Supplied Voluntary Demographics */}
@@ -412,7 +426,9 @@ export function ComparisonPanel({
                           {item.primary_transcript_excerpt}
                         </p>
                         <p className="text-[11px] text-[#7A7A7A]">
-                          <strong>Remarks:</strong> {item.primary_evaluator_remarks}
+                          <strong>Remarks:</strong>{" "}
+                          {item.primary_evaluator_remarks ||
+                            `No interviewer remarks available for ${primaryName}.`}
                         </p>
                       </td>
                       <td className="px-4 py-3 space-y-1 text-[#141414]">
@@ -437,7 +453,9 @@ export function ComparisonPanel({
                           {item.secondary_transcript_excerpt}
                         </p>
                         <p className="text-[11px] text-[#7A7A7A]">
-                          <strong>Remarks:</strong> {item.secondary_evaluator_remarks}
+                          <strong>Remarks:</strong>{" "}
+                          {item.secondary_evaluator_remarks ||
+                            `No interviewer remarks available for ${secondaryName}.`}
                         </p>
                       </td>
                     </tr>

@@ -102,7 +102,7 @@ export function CandidateInterviewIntakeSection({
       if (audioFile) {
         setStatusMessage(`Uploading recording ${audioFile.name}...`);
         saved = await uploadInterviewAudio(saved.id, audioFile);
-        setStatusMessage("Transcribing audio via Groq Speech-to-Text...");
+        setStatusMessage("Clara is transcribing the audio...");
         saved = await transcribeInterviewAudio(saved.id);
       }
 

@@ -225,12 +225,11 @@ export function WorkforceFindingsTab({
         )}
       </section>
 
-      {/* Groq Plain-Language Explanation */}
       <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-sans text-lg font-normal text-[#141414]">
-              Executive Narrative Summary (Groq)
+              Executive Narrative Summary
             </h2>
             <p className="mt-0.5 text-xs text-[#7A7A7A]">
               Generates a plain-language explanation strictly from already-computed aggregate metrics and data-quality notes

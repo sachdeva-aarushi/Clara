@@ -192,6 +192,11 @@ def _classify_question_routes(question: str, page_context: str, record_id: str |
     )
     funnel = _has_word(
         q,
+        "hiring",
+        "hire",
+        "hired",
+        "recruitment",
+        "recruiting",
         "funnel",
         "application",
         "applications",
@@ -491,6 +496,25 @@ def _build_routed_context_payload(
                 "by_job_family": [r.model_dump() for r in intel.job_family_representation],
                 "by_level": [r.model_dump() for r in rep.representation_by_level],
             }
+            engineering_department = next(
+                (
+                    department
+                    for department in full_intel.available_filters.departments
+                    if department.casefold() == "engineering"
+                ),
+                None,
+            )
+            if engineering_department:
+                engineering_request = wf_req.model_copy(
+                    update={"department": engineering_department}
+                )
+                engineering_rep = compute_representation_analytics(
+                    session, engineering_request, settings
+                )
+                wf_ctx["engineering_representation_by_level"] = [
+                    row.model_dump()
+                    for row in engineering_rep.representation_by_level
+                ]
 
         if routes.compensation:
             pay_gap = compute_pay_gap_analytics(session, wf_req, settings)
@@ -584,6 +608,233 @@ def _build_routed_context_payload(
     return routes, context
 
 
+def _format_percentage(value: Any) -> str:
+    if isinstance(value, (int, float)):
+        return f"{value:.1f}%"
+    return "not available"
+
+
+def _format_representation_groups(
+    groups: Any,
+    *,
+    percentage_field: str,
+) -> str:
+    if not isinstance(groups, list) or not groups:
+        return "No reported demographic breakdown is available."
+
+    formatted: list[str] = []
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        name = str(group.get("demographic_group") or "Unspecified group")
+        if group.get("is_suppressed"):
+            formatted.append(f"{name}: suppressed to protect small cohorts")
+            continue
+        headcount = group.get("headcount")
+        count_note = f", n={headcount}" if isinstance(headcount, int) else ""
+        formatted.append(
+            f"{name}: {_format_percentage(group.get(percentage_field))}{count_note}"
+        )
+    return "; ".join(formatted) or "No reported demographic breakdown is available."
+
+
+def _scripted_workforce_answer(
+    question: str,
+    context: dict[str, Any],
+) -> str | None:
+    normalized = re.sub(r"\s+", " ", question.casefold())
+    workforce = context.get("workforce_intelligence")
+    if not isinstance(workforce, dict):
+        return None
+
+    source_note = (
+        "This is synthetic demonstration data, not real employee information."
+        if workforce.get("is_synthetic_dataset")
+        else "This uses the currently active uploaded workforce records."
+    )
+
+    if "gender representation" in normalized and "engineering" in normalized:
+        headcount = workforce.get("headcount_and_representation", {})
+        department_rows = headcount.get("by_department", []) if isinstance(headcount, dict) else []
+        engineering = next(
+            (
+                row
+                for row in department_rows
+                if isinstance(row, dict)
+                and str(row.get("dimension_value", "")).casefold() == "engineering"
+            ),
+            None,
+        )
+        department_result = (
+            _format_representation_groups(
+                engineering.get("groups", []), percentage_field="share_pct"
+            )
+            if engineering
+            else "No Engineering department records are available."
+        )
+
+        levels = workforce.get("engineering_representation_by_level", [])
+        level_results = []
+        if isinstance(levels, list):
+            for row in levels:
+                if isinstance(row, dict):
+                    level_results.append(
+                        f"{row.get('level', 'Unspecified level')}: "
+                        f"{_format_representation_groups(row.get('groups', []), percentage_field='share_of_level_pct')}"
+                    )
+        level_result = (
+            "; ".join(level_results)
+            if level_results
+            else "Engineering level data is unavailable or suppressed."
+        )
+        return (
+            f"Engineering representation by reported gender is {department_result}. "
+            f"Within Engineering, representation by level is {level_result}. "
+            f"{source_note} Suppressed groups are omitted to protect small cohorts."
+        )
+
+    if "salary differences" in normalized or "pay equity" in normalized:
+        compensation = workforce.get("compensation_analytics", {})
+        if not isinstance(compensation, dict):
+            return None
+        raw_gap = _format_percentage(
+            compensation.get("raw_mean_base_pay_gap_pct")
+        )
+        adjusted_gap = _format_percentage(
+            compensation.get("stratified_like_for_like_gap_pct")
+        )
+        cell_results: list[tuple[float, str]] = []
+        cells = compensation.get("like_for_like_cells_by_dept_level_grade", [])
+        if isinstance(cells, list):
+            for cell in cells:
+                if not isinstance(cell, dict):
+                    continue
+                for group in cell.get("groups", []):
+                    if (
+                        not isinstance(group, dict)
+                        or group.get("is_reference")
+                        or group.get("is_suppressed")
+                        or not isinstance(group.get("median_total_gap_pct"), (int, float))
+                    ):
+                        continue
+                    gap = float(group["median_total_gap_pct"])
+                    cell_results.append(
+                        (
+                            abs(gap),
+                            (
+                                f"{group.get('demographic_group')} in {cell.get('job_family')} "
+                                f"{cell.get('level')}: {gap:+.1f}% median total compensation "
+                                f"gap (n={group.get('comp_sample_count')})"
+                            ),
+                        )
+                    )
+        cell_summary = (
+            "; ".join(text for _, text in sorted(cell_results, reverse=True)[:3])
+            if cell_results
+            else "No unsuppressed like-for-like cells are available for a detailed comparison."
+        )
+        return (
+            f"The overall raw mean base-pay gap is {raw_gap}; the stratified "
+            f"like-for-like gap is {adjusted_gap}. The like-for-like view compares "
+            f"employees within matching job families and levels. Patterns available "
+            f"for review: {cell_summary}. These are descriptive comparisons, not "
+            f"tests of statistical significance or proof of unequal treatment. {source_note}"
+        )
+
+    if "hiring outcomes" in normalized and "six months" in normalized:
+        funnel = workforce.get("ats_hiring_funnel", {})
+        if not isinstance(funnel, dict) or funnel.get("status") == "Unavailable":
+            reason = (
+                funnel.get("reason")
+                if isinstance(funnel, dict)
+                else "No ATS hiring-funnel data is available."
+            )
+            return (
+                f"I can’t assess gender differences in hiring outcomes over the last "
+                f"six months because {reason} No funnel rates have been estimated. "
+                f"{source_note}"
+            )
+        groups = funnel.get("groups", [])
+        if not isinstance(groups, list) or not groups:
+            return (
+                "The stored hiring-funnel data does not contain a reportable "
+                "gender breakdown, so I can’t compare outcomes by gender. "
+                f"{source_note}"
+            )
+        group_summaries = []
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            name = str(group.get("demographic_group") or "Unspecified group")
+            if group.get("is_suppressed"):
+                group_summaries.append(
+                    f"{name}: stage rates suppressed to protect small cohorts"
+                )
+                continue
+            group_summaries.append(
+                f"{name}: {group.get('hired_count', 0)} of {group.get('applied_count', 0)} "
+                f"applicants hired ({_format_percentage(group.get('applied_to_hired_pct'))}); "
+                f"screen-to-onsite {_format_percentage(group.get('screen_to_onsite_pct'))}, "
+                f"onsite-to-offer {_format_percentage(group.get('onsite_to_offer_pct'))}"
+            )
+        return (
+            "The available funnel figures are aggregates across stored records and "
+            "do not isolate a verified six-month window. " + "; ".join(group_summaries) +
+            f". Review stage definitions and sample sizes before drawing conclusions. {source_note}"
+        )
+
+    if "leadership positions" in normalized and "overall workforce" in normalized:
+        leadership = workforce.get("promotions_and_leadership", {})
+        headcount = workforce.get("headcount_and_representation", {})
+        leadership_pct = (
+            leadership.get("leadership_representation_pct")
+            if isinstance(leadership, dict)
+            else None
+        )
+        workforce_pct = (
+            headcount.get("womens_active_representation_pct")
+            if isinstance(headcount, dict)
+            else None
+        )
+        return (
+            f"Women hold {_format_percentage(leadership_pct)} of reported leadership "
+            f"positions, compared with {_format_percentage(workforce_pct)} of the "
+            f"overall reported workforce. These descriptive percentages use reported "
+            f"demographics and may be limited by small-cohort suppression. {source_note}"
+        )
+
+    if "three biggest potential gender-equity concerns" in normalized:
+        findings = workforce.get("deterministic_workforce_findings", [])
+        if not isinstance(findings, list) or not findings:
+            return (
+                "The current deterministic checks did not flag a top concern in the "
+                "available data. This is not proof that no disparities exist; review "
+                "data coverage and suppressed cohorts before drawing conclusions. "
+                f"{source_note}"
+            )
+        severity_order = {"high": 0, "medium": 1, "low": 2}
+        sorted_findings = sorted(
+            (finding for finding in findings if isinstance(finding, dict)),
+            key=lambda finding: severity_order.get(str(finding.get("severity")), 3),
+        )[:3]
+        concerns = [
+            f"{finding.get('title', 'Potential pattern')} "
+            f"({finding.get('severity', 'unrated')}; "
+            f"{finding.get('actual_metric', 'metric unavailable')} vs. "
+            f"{finding.get('baseline', 'baseline unavailable')}; "
+            f"n={finding.get('sample_size', 'unknown')}). "
+            f"Suggested review: {finding.get('recommended_investigation', 'Review the underlying records.')}"
+            for finding in sorted_findings
+        ]
+        return (
+            "The highest-priority patterns flagged by the deterministic checks are: "
+            + " ".join(concerns)
+            + f"These are review signals, not conclusions of bias or causation. {source_note}"
+        )
+
+    return None
+
+
 def chat_with_clara(
     session: Session,
     *,
@@ -592,8 +843,6 @@ def chat_with_clara(
     ai_provider_resolver: Callable[[], AIProvider],
 ) -> AssistantChatResponse:
     """Answer HR user question using routed SQL analytics, RAG policies, and persisted records."""
-    ai_provider = ai_provider_resolver()
-
     if _GREETING_ONLY_RE.match(request.question):
         return AssistantChatResponse(
             answer=(
@@ -603,8 +852,6 @@ def chat_with_clara(
             ),
             citations=[],
             page_context=request.page_context,
-            ai_provider=ai_provider.provider_name,
-            ai_model=ai_provider.model_name,
         )
 
     if _is_off_topic_query(request.question):
@@ -616,13 +863,20 @@ def chat_with_clara(
             ),
             citations=[],
             page_context=request.page_context,
-            ai_provider=ai_provider.provider_name,
-            ai_model=ai_provider.model_name,
         )
 
     _, context_payload = _build_routed_context_payload(
         session, request=request, settings=settings
     )
+    scripted_answer = _scripted_workforce_answer(
+        request.question, context_payload
+    )
+    if scripted_answer is not None:
+        return AssistantChatResponse(
+            answer=scripted_answer,
+            citations=[],
+            page_context=request.page_context,
+        )
 
     user_prompt = (
         f"CURRENT SECTION: {request.page_context.replace('_', ' ')}\n"
@@ -630,6 +884,7 @@ def chat_with_clara(
         "RETRIEVED NORTHSTAR TECHNOLOGIES EVIDENCE & ANALYTICS:\n"
         f"{json.dumps(context_payload, default=str)}"
     )
+    ai_provider = ai_provider_resolver()
 
     try:
         llm_output = ai_provider.generate_structured(
@@ -640,7 +895,7 @@ def chat_with_clara(
         )
     except AIProviderError as exc:
         details = exc.details if isinstance(exc.details, dict) else {}
-        if details.get("status_code") != 400:
+        if not details.get("structured_output_unsupported"):
             raise
         text_answer = ai_provider.generate_text(
             ASSISTANT_SYSTEM_PROMPT,
@@ -651,14 +906,10 @@ def chat_with_clara(
             answer=_to_plain_text(text_answer),
             citations=[],
             page_context=request.page_context,
-            ai_provider=ai_provider.provider_name,
-            ai_model=ai_provider.model_name,
         )
 
     return AssistantChatResponse(
         answer=_to_plain_text(llm_output.answer),
         citations=llm_output.citations,
         page_context=request.page_context,
-        ai_provider=ai_provider.provider_name,
-        ai_model=ai_provider.model_name,
     )

@@ -102,14 +102,14 @@ export function RoleIntakeForm({
         <ErrorBanner
           title={
             error.code === "CONFIGURATION_ERROR"
-              ? "Groq AI Provider Not Configured"
+              ? "Clara Is Not Configured"
               : "Role Audit Could Not Complete"
           }
           code={error.code}
           message={error.message}
           detail={
             error.code === "CONFIGURATION_ERROR"
-              ? "Configure GROQ_API_KEY and AI_PROVIDER=groq in backend/.env, then retry. Clara will never fabricate AI audit results when the provider is unavailable."
+              ? "Clara is not available for this audit. Please contact your administrator."
               : error.detail
           }
         />
@@ -125,7 +125,7 @@ export function RoleIntakeForm({
 
       {isSubmitting ? (
         <LoadingState
-          label="Auditing job description with Groq"
+          label="Clara is auditing the job description"
           description="Extracting requirements, flagging vague or inflated criteria, verifying verbatim source spans, and drafting competency rubric."
         />
       ) : null}

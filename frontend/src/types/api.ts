@@ -1147,8 +1147,6 @@ export interface AssistantChatResponse {
   answer: string;
   citations: AssistantCitation[];
   page_context: PageContextType;
-  ai_provider: string;
-  ai_model: string;
 }
 
 export interface NotificationItem {

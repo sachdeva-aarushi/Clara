@@ -61,6 +61,49 @@ def _is_valid_api_key(api_key: str | None) -> bool:
     return not any(marker in lowered for marker in _GROQ_PLACEHOLDER_MARKERS)
 
 
+def _token_limit_parameter(model_name: str) -> str:
+    return (
+        "max_completion_tokens"
+        if "gpt-oss" in model_name.lower()
+        else "max_tokens"
+    )
+
+
+def _set_token_limit(
+    kwargs: dict[str, Any], model_name: str, token_limit: int
+) -> None:
+    parameter = _token_limit_parameter(model_name)
+    if parameter == "max_completion_tokens":
+        extra_body = dict(kwargs.get("extra_body") or {})
+        extra_body[parameter] = token_limit
+        kwargs["extra_body"] = extra_body
+    else:
+        kwargs[parameter] = token_limit
+
+
+def _get_token_limit(kwargs: dict[str, Any], model_name: str) -> int:
+    parameter = _token_limit_parameter(model_name)
+    if parameter == "max_completion_tokens":
+        return int((kwargs.get("extra_body") or {}).get(parameter) or 0)
+    return int(kwargs.get(parameter) or 0)
+
+
+def _is_structured_output_unsupported(exc: GroqError) -> bool:
+    body = getattr(exc, "body", None)
+    if not isinstance(body, dict):
+        return False
+    error = body.get("error")
+    if not isinstance(error, dict):
+        error = body
+    code = str(error.get("code") or "").lower()
+    param = str(error.get("param") or "").lower()
+    message = str(error.get("message") or "").lower()
+    return code == "response_format_not_supported" or (
+        param == "response_format"
+        and ("unsupported" in message or "not support" in message)
+    )
+
+
 def _enforce_strict_object_schema(schema: Any, *, inside_properties_map: bool = False) -> Any:
     """Normalize JSON schema for Groq strict structured outputs.
 
@@ -172,14 +215,19 @@ class GroqAIProvider(AIProvider):
             "temperature": temperature,
         }
         if max_tokens is not None:
-            kwargs["max_tokens"] = max_tokens
+            _set_token_limit(kwargs, self.model_name, max_tokens)
 
         try:
             response = self._call_with_fallback(lambda c: c.chat.completions.create(**kwargs))
         except GroqError as exc:
+            status_code = getattr(exc, "status_code", None)
             raise AIProviderError(
                 f"Groq request failed: {exc.__class__.__name__}.",
-                details={"provider": self.provider_name, "model": self.model_name},
+                details={
+                    "provider": self.provider_name,
+                    "model": self.model_name,
+                    "status_code": status_code,
+                },
             ) from exc
 
         content = response.choices[0].message.content if response.choices else None
@@ -209,7 +257,6 @@ class GroqAIProvider(AIProvider):
                 {"role": "user", "content": user_prompt},
             ],
             "temperature": temperature,
-            "max_tokens": max_tokens if max_tokens is not None else DEFAULT_STRUCTURED_MAX_TOKENS,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
@@ -222,14 +269,19 @@ class GroqAIProvider(AIProvider):
 
         if "gpt-oss" in self.model_name.lower():
             kwargs["extra_body"] = {"reasoning_effort": "low"}
+        _set_token_limit(
+            kwargs,
+            self.model_name,
+            max_tokens if max_tokens is not None else DEFAULT_STRUCTURED_MAX_TOKENS,
+        )
 
         try:
             response = self._call_with_fallback(lambda c: c.chat.completions.create(**kwargs))
         except GroqError as exc:
             status_code = getattr(exc, "status_code", None)
-            if status_code == 413 and int(kwargs.get("max_tokens") or 0) > 1200:
+            if status_code == 413 and _get_token_limit(kwargs, self.model_name) > 1200:
                 compact_kwargs = dict(kwargs)
-                compact_kwargs["max_tokens"] = 1200
+                _set_token_limit(compact_kwargs, self.model_name, 1200)
                 try:
                     response = self._call_with_fallback(
                         lambda c: c.chat.completions.create(**compact_kwargs)
@@ -244,13 +296,16 @@ class GroqAIProvider(AIProvider):
                     message = "Groq token or rate limit reached; please wait a moment and retry."
                 else:
                     message = f"Groq structured request failed: {exc.__class__.__name__}."
+                error_details = {
+                    "provider": self.provider_name,
+                    "model": self.model_name,
+                    "status_code": status_code,
+                }
+                if _is_structured_output_unsupported(exc):
+                    error_details["structured_output_unsupported"] = True
                 raise AIProviderError(
                     message,
-                    details={
-                        "provider": self.provider_name,
-                        "model": self.model_name,
-                        "status_code": status_code,
-                    },
+                    details=error_details,
                 ) from exc
 
         raw_content = response.choices[0].message.content if response.choices else None

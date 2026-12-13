@@ -48,6 +48,8 @@ def _build_valid_llm_output(
     requirement_excerpt: str = "10+ years of production Kubernetes and distributed systems architecture experience.",
 ) -> RoleAuditLLMOutput:
     return RoleAuditLLMOutput(
+        updated_role_title="Senior Software Engineer",
+        updated_seniority="Senior (L5)",
         responsibilities=[
             LLMExtractedResponsibility(
                 text="Design and maintain Python and PostgreSQL backend services.",
@@ -247,9 +249,9 @@ def test_audit_role_json_persists_verified_spans_and_supports_listing_and_detail
         response = test_client.post(
             "/api/roles/audit",
             json={
-                "title": "Senior Software Engineer",
+                "title": "Engineering Generalist",
                 "role_family": "Engineering",
-                "seniority": "Senior (L5)",
+                "seniority": "Principal (L7)",
                 "job_description": SAMPLE_JD,
             },
         )
@@ -258,6 +260,8 @@ def test_audit_role_json_persists_verified_spans_and_supports_listing_and_detail
 
         payload = response.json()
         role_id = payload["id"]
+        assert payload["title"] == "Senior Software Engineer"
+        assert payload["seniority"] == "Senior (L5)"
         assert payload["status"] == "draft_audited"
         assert payload["rubric_version"] == 1
         assert payload["ai_provider"] == "groq"
@@ -286,6 +290,8 @@ def test_audit_role_json_persists_verified_spans_and_supports_listing_and_detail
         detail_resp = test_client.get(f"/api/roles/{role_id}")
         assert detail_resp.status_code == 200
         assert detail_resp.json()["id"] == role_id
+        assert detail_resp.json()["title"] == "Senior Software Engineer"
+        assert detail_resp.json()["seniority"] == "Senior (L5)"
         assert len(detail_resp.json()["audit_events"]) == 1
         assert detail_resp.json()["audit_events"][0]["action"] == "audited"
 
@@ -473,7 +479,9 @@ def test_audit_returns_configuration_error_when_groq_key_missing_and_502_on_prov
         )
         assert resp.status_code == 503
         assert resp.json()["error"]["code"] == "CONFIGURATION_ERROR"
-        assert "GROQ_API_KEY" in resp.json()["error"]["message"]
+        assert resp.json()["error"]["message"] == (
+            "Clara is not configured for this operation. Please contact your administrator."
+        )
 
     failing_fake = FakeAIProvider(error=AIProviderError("Groq request failed: APITimeoutError."))
     for test_client in _make_role_client(make_test_app, failing_fake):

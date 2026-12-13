@@ -18,16 +18,35 @@ interface ChatMessage {
 }
 
 const SUGGESTED_PROMPTS = [
-  "Why was this job description flagged?",
-  "Explain any evaluation asymmetries",
-  "What workforce disparity requires attention?",
-  "Summarize decision record readiness",
+  {
+    label: "Gender Representation",
+    question:
+      "How is gender representation distributed across our engineering department, and are there any noticeable gaps between junior and senior positions?",
+  },
+  {
+    label: "Pay Equity",
+    question:
+      "Are there any significant salary differences between male and female employees working at comparable levels and in similar roles? Highlight any patterns that need investigation.",
+  },
+  {
+    label: "Hiring Trends",
+    question:
+      "Over the last six months, have we observed any differences in hiring outcomes between male and female candidates? Are there stages in the recruitment process where these differences become more apparent?",
+  },
+  {
+    label: "Leadership Representation",
+    question:
+      "What percentage of leadership positions in our organization are held by women? How does this compare with overall workforce representation?",
+  },
+  {
+    label: "Top Equity Concerns",
+    question:
+      "Based on our hiring, compensation, and promotion data, what are the three biggest potential gender-equity concerns our organization should investigate?",
+  },
 ];
 
-let msgCounter = 0;
 function nextMsgId(prefix: string): string {
-  msgCounter += 1;
-  return `${prefix}-${msgCounter}`;
+  return `${prefix}-${globalThis.crypto.randomUUID()}`;
 }
 
 export function ClaraChatWorkspace() {
@@ -175,16 +194,17 @@ export function ClaraChatWorkspace() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {SUGGESTED_PROMPTS.map((prompt) => (
+              <div className="mx-auto grid max-h-[34vh] w-full max-w-3xl grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {SUGGESTED_PROMPTS.map(({ label, question: prompt }) => (
                   <button
-                    key={prompt}
+                    key={label}
                     type="button"
                     disabled={isSending}
                     onClick={() => void askQuestion(prompt)}
-                    className="rounded-full border border-white/20 bg-[#141414]/85 px-4 py-2 text-xs font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-[#141414] disabled:opacity-50"
+                    className="rounded-xl border border-white/20 bg-[#141414]/85 px-4 py-3 text-left text-xs text-white transition-colors hover:border-white hover:bg-white hover:text-[#141414] disabled:opacity-50 sm:last:col-span-2"
                   >
-                    {prompt}
+                    <span className="block font-semibold">{label}</span>
+                    <span className="mt-1 block opacity-75">{prompt}</span>
                   </button>
                 ))}
               </div>
@@ -233,6 +253,25 @@ export function ClaraChatWorkspace() {
               {isSending ? (
                 <div className="mr-6 rounded-2xl border border-white/15 bg-[#1C1C1C] p-4 text-xs text-white/70">
                   Inspecting persisted records...
+                </div>
+              ) : null}
+              {messages.some((message) => message.isError) && !isSending ? (
+                <div className="rounded-xl border border-white/15 bg-[#141414]/70 p-3">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-white/60">
+                    Try a suggested question
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {SUGGESTED_PROMPTS.map(({ label, question: prompt }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => void askQuestion(prompt)}
+                        className="rounded-full border border-white/20 px-3 py-1.5 text-[11px] text-white hover:border-white hover:bg-white hover:text-[#141414]"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : null}
               <div ref={bottomRef} />

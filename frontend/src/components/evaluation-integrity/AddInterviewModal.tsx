@@ -190,7 +190,7 @@ export function AddInterviewModal({
 
           if (autoTranscribe) {
             setStageMessage(
-              "Transcribing audio via Groq Speech-to-Text (whisper-large-v3-turbo)..."
+              "Clara is transcribing the audio..."
             );
             saved = await transcribeInterviewAudio(saved.id);
           }
@@ -460,7 +460,7 @@ export function AddInterviewModal({
                     Audio Recording &amp; Automatic Transcription
                   </p>
                   <p className="text-[11px] text-[#7A7A7A]">
-                    Optional MP3, WAV, or M4A (max 15 MB) — transcribed via Groq Whisper
+                    Optional MP3, WAV, or M4A (max 15 MB) — Clara transcribes recordings automatically
                   </p>
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#141414] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#141414] hover:text-[#FFFFFF]">

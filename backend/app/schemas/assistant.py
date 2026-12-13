@@ -45,5 +45,3 @@ class AssistantChatResponse(BaseModel):
     answer: str
     citations: list[AssistantCitation]
     page_context: PageContextType
-    ai_provider: str
-    ai_model: str

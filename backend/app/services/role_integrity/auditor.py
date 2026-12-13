@@ -283,9 +283,9 @@ def audit_role_description(
     role = Role(
         id=role_id,
         organization_id=organization.id,
-        title=clean_title,
+        title=llm_output.updated_role_title.strip(),
         role_family=clean_family,
-        seniority=clean_seniority,
+        seniority=llm_output.updated_seniority.strip(),
         original_description=clean_jd,
         revised_description=verified.revised_description,
         extracted_data=verified.extracted_data.model_dump(),
@@ -802,6 +802,8 @@ def regenerate_role_audit(
 
     role.rubric_version += 1
     role.status = "draft_audited"
+    role.title = llm_output.updated_role_title.strip()
+    role.seniority = llm_output.updated_seniority.strip()
     role.revised_description = verified.revised_description
     role.extracted_data = verified.extracted_data.model_dump()
     role.competencies = [item.model_dump() for item in verified.competencies]
@@ -916,6 +918,8 @@ def revise_role_in_place(
         normalized_source=role.original_description,
     )
 
+    role.title = llm_output.updated_role_title.strip()
+    role.seniority = llm_output.updated_seniority.strip()
     role.revised_description = llm_output.revised_description.strip()
     role.rubric_version = role.rubric_version + 1
     role.rubric = {

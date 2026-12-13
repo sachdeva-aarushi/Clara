@@ -381,7 +381,7 @@ export function DecisionRecordsWorkspace() {
         <ErrorBanner
           title={
             compileError.code === "CONFIGURATION_ERROR"
-              ? "Groq AI Provider Not Configured"
+              ? "Clara Is Not Configured"
               : "Decision Record Compilation Failed"
           }
           code={compileError.code}
@@ -394,7 +394,7 @@ export function DecisionRecordsWorkspace() {
         <LoadingState
           label={
             isCompiling
-              ? "Compiling evidence-grounded decision record with Groq"
+              ? "Clara is compiling the evidence-grounded decision record"
               : "Loading decision record"
           }
           description="Gathering approved role criteria, verified transcript evidence, human scores, findings, and audit trail."

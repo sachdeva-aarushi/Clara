@@ -20,10 +20,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     allowed_origins = active_settings.cors_origin_list
     allow_credentials = "*" not in allowed_origins and bool(allowed_origins)
+    allow_local_dev_origins = active_settings.app_env.strip().lower() in {
+        "development",
+        "test",
+    }
 
     application.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
+        allow_origin_regex=(
+            r"^https?://(?:localhost|127\.0\.0\.1)(?::\d+)?$"
+            if allow_local_dev_origins
+            else None
+        ),
         allow_credentials=allow_credentials,
         allow_methods=["*"],
         allow_headers=["*"],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { EmptyState, ErrorBanner, LoadingState } from "@/components/shared";
 import { PlusIcon, XIcon } from "@/components/shared/icons";
 import {
@@ -9,15 +9,38 @@ import {
   getRole,
   getRoleExportUrl,
   getRoleWorkspace,
-  regenerateRoleAudit,
-  reviseRole,
 } from "@/lib/api/client";
 import type {
+  FindingCategory,
   RoleAuditRequest,
   RoleDetailResponse,
   RoleWorkspaceResponse,
 } from "@/types/api";
 import { RoleIntakeForm } from "./RoleIntakeForm";
+
+const CHANGE_SUMMARIES: Array<[FindingCategory, string]> = [
+  ["vague", "Replaced unclear wording with specific expectations."],
+  ["duplicated", "Combined requirements that repeated the same idea."],
+  ["inflated", "Matched experience expectations more closely to the day-to-day work."],
+  ["weakly_justified", "Clarified which qualifications are essential and which are preferred."],
+  ["unsupported_judgment", "Removed judgments that were not tied to job-related evidence."],
+  ["subjective_label", "Replaced subjective labels with clear, observable expectations."],
+  ["inconsistent_characterization", "Made expectations more consistent and easier to assess."],
+  ["missing_evidence", "Added clearer guidance about the evidence needed for assessment."],
+];
+
+function getWhatChangedSummary(role: RoleDetailResponse): string {
+  const changes = CHANGE_SUMMARIES.filter(([category]) =>
+    role.findings.some(
+      (finding) =>
+        finding.category === category && finding.review_status === "open"
+    )
+  ).map(([, summary]) => summary);
+
+  return changes.length > 0
+    ? changes.join(" ")
+    : "Clarified the description and organized the role requirements.";
+}
 
 interface ErrorState {
   code?: string;
@@ -60,7 +83,6 @@ export function RoleIntegrityWorkspace() {
   );
   const [showNewAuditForm, setShowNewAuditForm] = useState<boolean>(false);
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false);
-  const [modifyPrompt, setModifyPrompt] = useState<string>("");
 
   const [isLoadingWorkspace, setIsLoadingWorkspace] = useState<boolean>(true);
   const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
@@ -166,22 +188,6 @@ export function RoleIntegrityWorkspace() {
 
   async function handleAuditNewRole(payload: RoleAuditRequest) {
     await runWithStages(() => auditRole(payload));
-  }
-
-  async function handleModifyMore(e: FormEvent) {
-    e.preventDefault();
-    if (!selectedRole) return;
-    const instruction = modifyPrompt.trim();
-    setModifyPrompt("");
-    if (!instruction) {
-      await runWithStages(() => regenerateRoleAudit(selectedRole.id));
-      return;
-    }
-    await runWithStages(() =>
-      reviseRole(selectedRole.id, {
-        instruction,
-      })
-    );
   }
 
   const activeStageIndex = STAGES.findIndex((s) => s.key === stage);
@@ -321,35 +327,19 @@ export function RoleIntegrityWorkspace() {
             </div>
           </section>
 
-          {/* Ask Clara to Modify Card */}
-          <section className="rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-6 shadow-[0_8px_24px_rgba(20,20,20,0.04)]">
-            <h3 className="text-sm font-semibold text-[#141414]">
-              Refine Job Description
-            </h3>
-            <p className="mt-1 text-xs text-[#7A7A7A]">
-              Ask Clara to refine wording, clarify essential vs. preferred requirements, or adjust seniority expectations using only this job description and approved company policies.
-            </p>
-
-            {/* Ask Clara to modify it more */}
-            <form
-              onSubmit={handleModifyMore}
-              className="mt-4 flex flex-wrap items-center gap-2"
+          <section
+            aria-labelledby="what-changed-heading"
+            className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] px-5 py-4 shadow-[0_6px_20px_rgba(20,20,20,0.04)]"
+          >
+            <h3
+              id="what-changed-heading"
+              className="text-xs font-semibold uppercase tracking-wide text-[#141414]"
             >
-              <input
-                type="text"
-                value={modifyPrompt}
-                onChange={(e) => setModifyPrompt(e.target.value)}
-                placeholder="Ask Clara to modify it more (e.g. emphasize distributed systems, soften years requirement)..."
-                className="min-w-[260px] flex-1 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs text-[#141414] placeholder:text-[#7A7A7A] focus:border-[#141414] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={isBusy}
-                className="rounded-full bg-[#141414] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2A2A2A] disabled:opacity-50"
-              >
-                {isBusy ? "Modifying..." : "Ask Clara to Modify"}
-              </button>
-            </form>
+              What Changed
+            </h3>
+            <p className="mt-1.5 text-xs leading-5 text-[#525252]">
+              {getWhatChangedSummary(selectedRole)}
+            </p>
           </section>
         </div>
       ) : null}

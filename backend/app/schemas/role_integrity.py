@@ -78,6 +78,8 @@ class LLMRubricCriterion(BaseModel):
 class RoleAuditLLMOutput(BaseModel):
     """Schema passed to AIProvider.generate_structured for Stage 1 role audit."""
 
+    updated_role_title: str = Field(min_length=2, max_length=200)
+    updated_seniority: str = Field(min_length=2, max_length=80)
     responsibilities: list[LLMExtractedResponsibility]
     requirements: list[LLMExtractedRequirement]
     skills: list[LLMExtractedSkill]
@@ -88,6 +90,14 @@ class RoleAuditLLMOutput(BaseModel):
     rubric_summary: str = Field(min_length=10, max_length=1000)
     rubric_criteria: list[LLMRubricCriterion]
     revised_description: str = Field(min_length=30, max_length=15000)
+
+    @field_validator("updated_role_title", "updated_seniority")
+    @classmethod
+    def _strip_updated_metadata(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Updated role metadata cannot be blank.")
+        return cleaned
 
 
 # ---------------------------------------------------------------------------

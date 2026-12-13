@@ -252,7 +252,7 @@ export function HealthStatusCard() {
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#7A7A7A] uppercase">
               <CpuIcon className="h-3.5 w-3.5 text-[#141414]" />
-              <span>AI Provider</span>
+              <span>Clara Assistant</span>
             </span>
             <StatusBadge
               variant={health.ai.configured ? "teal" : "warning"}
@@ -260,24 +260,14 @@ export function HealthStatusCard() {
               label={health.ai.configured ? "Configured" : "Not Configured"}
             />
           </div>
-          <dl className="mt-3 space-y-1.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#7A7A7A]">Provider</dt>
-              <dd className="font-mono font-medium uppercase text-[#141414]">
-                {health.ai.provider}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#7A7A7A]">Model</dt>
-              <dd className="truncate font-mono font-medium text-[#141414]">
-                {health.ai.model}
-              </dd>
-            </div>
-          </dl>
+          <p className="mt-3 text-xs leading-5 text-[#7A7A7A]">
+            Clara&apos;s assistant service is{" "}
+            {health.ai.configured ? "ready" : "not configured"}.
+          </p>
           {!health.ai.configured ? (
             <p className="mt-2 text-[11px] leading-4 text-[#141414]">
-              Set GROQ_API_KEY in backend environment before running AI
-              endpoints.
+              Contact your administrator to configure Clara&apos;s assistant
+              service.
             </p>
           ) : null}
         </div>
