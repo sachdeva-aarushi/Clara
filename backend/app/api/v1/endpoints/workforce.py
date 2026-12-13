@@ -1,6 +1,8 @@
 """Workforce Equity Intelligence API routes."""
 
-from fastapi import APIRouter, Body, Depends, Request, status
+import uuid
+
+from fastapi import APIRouter, Body, Depends, File, Form, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -18,6 +20,19 @@ from app.services.workforce_equity.analytics import (
     compute_pay_gap_analytics,
     compute_representation_analytics,
     explain_workforce_analytics,
+)
+from app.services.workforce_equity.csv_intake import (
+    DatasetType,
+    WorkforceAnalyzeImportsResponse,
+    WorkforceImportCommitRequest,
+    WorkforceImportListResponse,
+    WorkforceImportSummary,
+    analyze_workforce_imports,
+    archive_workforce_import,
+    commit_csv_import,
+    delete_workforce_import,
+    list_workforce_imports,
+    preview_csv_import,
 )
 from app.services.workforce_equity.intelligence import compute_workforce_intelligence
 
@@ -95,3 +110,81 @@ def explain_workforce_endpoint(
         settings=settings,
         ai_provider_resolver=provider_resolver,
     )
+
+
+@router.get(
+    "/imports",
+    response_model=WorkforceImportListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List uploaded workforce CSV datasets and active versions",
+)
+def list_workforce_imports_endpoint(
+    db: Session = Depends(get_db),
+) -> WorkforceImportListResponse:
+    return list_workforce_imports(db)
+
+
+@router.post(
+    "/imports/preview",
+    response_model=WorkforceImportSummary,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload a workforce CSV, auto-map columns, validate, and preview rows",
+)
+async def preview_workforce_import_endpoint(
+    dataset_type: DatasetType = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> WorkforceImportSummary:
+    content = await file.read()
+    return preview_csv_import(db, dataset_type=dataset_type, filename=file.filename or "upload.csv", content=content)
+
+
+@router.post(
+    "/imports/{import_id}/commit",
+    response_model=WorkforceImportSummary,
+    status_code=status.HTTP_200_OK,
+    summary="Confirm column mapping and activate a versioned workforce CSV import",
+)
+def commit_workforce_import_endpoint(
+    import_id: uuid.UUID,
+    payload: WorkforceImportCommitRequest,
+    db: Session = Depends(get_db),
+) -> WorkforceImportSummary:
+    return commit_csv_import(db, import_id=import_id, payload=payload)
+
+
+@router.post(
+    "/imports/{import_id}/archive",
+    response_model=WorkforceImportSummary,
+    status_code=status.HTTP_200_OK,
+    summary="Archive a workforce CSV import record",
+)
+def archive_workforce_import_endpoint(
+    import_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> WorkforceImportSummary:
+    return archive_workforce_import(db, import_id=import_id)
+
+
+@router.delete(
+    "/imports/{import_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Delete a workforce CSV import record",
+)
+def delete_workforce_import_endpoint(
+    import_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    return delete_workforce_import(db, import_id=import_id)
+
+
+@router.post(
+    "/imports/analyze",
+    response_model=WorkforceAnalyzeImportsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Join active roster, compensation, and progression CSVs by employee_id and refresh analytics",
+)
+def analyze_workforce_imports_endpoint(
+    db: Session = Depends(get_db),
+) -> WorkforceAnalyzeImportsResponse:
+    return analyze_workforce_imports(db)

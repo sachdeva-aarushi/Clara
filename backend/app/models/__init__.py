@@ -11,6 +11,7 @@ from app.models.interview import Interview
 from app.models.organization import Organization
 from app.models.role import Role
 from app.models.workforce import HiringFunnelRecord, WorkforceEmployee
+from app.models.workforce_import import WorkforceImport
 
 __all__ = [
     "AuditEvent",
@@ -25,4 +26,5 @@ __all__ = [
     "Organization",
     "Role",
     "WorkforceEmployee",
+    "WorkforceImport",
 ]

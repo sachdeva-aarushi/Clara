@@ -111,12 +111,19 @@ class OverviewAggregateComposition(BaseModel):
     privacy_notice: str
 
 
+class WorkforceOverviewSummary(BaseModel):
+    workforce_headcount: int
+    leadership_representation_pct: float
+    active_datasets_count: int
+
+
 class HiringOperationsOverviewResponse(BaseModel):
     organization_name: str
     is_demo: bool
     departments: list[str]
     stages: list[str]
     kpis: OverviewKPIs
+    workforce_summary: WorkforceOverviewSummary
     active_recruitment: list[ActiveRequisitionItem]
     candidate_activity: list[CandidateActivityItem]
     interviews: list[UpcomingInterviewItem]

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { StatusBadge } from "@/components/shared";
 import { RefreshCwIcon, ShieldCheckIcon } from "@/components/shared/icons";
+import { getRoleExportUrl } from "@/lib/api/client";
 import type {
   FindingCategory,
   FindingResponse,
@@ -92,6 +93,9 @@ export function RoleImprovementStudio({
   const [reviewerName, setReviewerName] = useState("Priya Nair");
   const [approvalNotes, setApprovalNotes] = useState("");
   const [showApproveBox, setShowApproveBox] = useState(false);
+  const [showFullEditor, setShowFullEditor] = useState(false);
+  const [editingInsightId, setEditingInsightId] = useState<string | null>(null);
+  const [insightDraftText, setInsightDraftText] = useState("");
   const [busyFindingId, setBusyFindingId] = useState<string | null>(null);
 
   const selectedFinding: FindingResponse | null =
@@ -204,6 +208,18 @@ export function RoleImprovementStudio({
             <span>{isSavingDraft ? "Saving..." : "Save Draft"}</span>
           </button>
 
+          <a
+            href={getRoleExportUrl(role.id, "pdf")}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#141414] hover:border-[#141414]"
+          >
+            Download PDF
+          </a>
+          <a
+            href={getRoleExportUrl(role.id, "docx")}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#141414] hover:border-[#141414]"
+          >
+            Download DOCX
+          </a>
           <button
             type="button"
             onClick={() => setShowApproveBox((prev) => !prev)}
@@ -271,41 +287,173 @@ export function RoleImprovementStudio({
         </div>
       ) : null}
 
-      {/* Side-by-Side Comparison: Original JD vs Improved JD with Black/Orange Contrast Headers */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="overflow-hidden rounded-[18px] border border-[#E7E7E7] bg-[#F6F6F6] shadow-[0_8px_22px_-8px_rgba(20,20,20,0.08)]">
-          <div className="flex items-center justify-between bg-[#141414] px-4 py-3 text-white">
-            <span className="text-xs font-semibold">
-              Original Job Description (Preserved)
-            </span>
-            <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-              Source Span Highlighted
-            </span>
+      {/* Concise Visual Clara Insight Cards (Replacing large full-JD text walls) */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-[#141414]">
+              Clara Insight Cards ({role.findings.length})
+            </h3>
+            <p className="text-xs text-[#7A7A7A]">
+              Accept, reject, or edit individual wording changes before approving or exporting
+            </p>
           </div>
-          <div className="max-h-72 overflow-y-auto p-4">
-            {renderHighlightedOriginal()}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowFullEditor((prev) => !prev)}
+            className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3.5 py-1.5 text-xs font-semibold text-[#141414] hover:border-[#141414]"
+          >
+            {showFullEditor ? "Hide Full JD Document" : "Open Full JD Editor"}
+          </button>
         </div>
 
-        <div className="overflow-hidden rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] shadow-[0_8px_22px_-8px_rgba(20,20,20,0.08)]">
-          <div className="flex items-center justify-between border-b border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3">
-            <span className="text-xs font-semibold text-[#141414]">
-              Improved Job Description (Editable)
-            </span>
-            <span className="rounded-full border border-[#141414]/35 bg-[#141414]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#141414]">
-              Manual Edits Supported
-            </span>
+        {role.findings.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {role.findings.map((finding) => {
+              const info = buildContextualGuidance(finding);
+              const isEditingThis = editingInsightId === finding.id;
+              return (
+                <article
+                  key={finding.id}
+                  className="flex flex-col justify-between rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_8px_22px_-8px_rgba(20,20,20,0.08)]"
+                >
+                  <div className="space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7] pb-2">
+                      <span className="font-bold capitalize text-[#141414]">
+                        {finding.category.replaceAll("_", " ")}
+                      </span>
+                      <StatusBadge
+                        variant={
+                          finding.review_status === "accepted"
+                            ? "black"
+                            : "neutral"
+                        }
+                        label={finding.review_status.replaceAll("_", " ")}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-2.5">
+                        <p className="text-[10px] font-semibold uppercase text-[#7A7A7A]">
+                          Original Excerpt
+                        </p>
+                        <p className="mt-1 italic text-[#141414]">
+                          &ldquo;{finding.excerpt}&rdquo;
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#141414]/25 bg-[#FFFFFF] p-2.5">
+                        <p className="text-[10px] font-semibold uppercase text-[#141414]">
+                          Suggested Replacement
+                        </p>
+                        {isEditingThis ? (
+                          <textarea
+                            rows={2}
+                            value={insightDraftText}
+                            onChange={(e) => setInsightDraftText(e.target.value)}
+                            className="mt-1 w-full rounded border border-[#141414] p-1.5 text-xs text-[#141414]"
+                          />
+                        ) : (
+                          <p className="mt-1 font-medium text-[#141414]">
+                            {finding.suggested_revision ?? "Remove or reframe around observable skills."}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-[#141414]">
+                      <span className="font-semibold">Why Clara changed it: </span>
+                      {finding.rationale}
+                    </p>
+                    <p className="text-[#7A7A7A]">
+                      <span className="font-semibold text-[#141414]">Fairness implication: </span>
+                      {info.barrierType}
+                    </p>
+                    <p className="text-[11px] font-medium text-[#7A7A7A]">
+                      Competency:{" "}
+                      {role.rubric?.criteria[0]?.competency_name ?? role.role_family}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E7E7E7] pt-3">
+                    <button
+                      type="button"
+                      disabled={busyFindingId === finding.id}
+                      onClick={() => {
+                        if (finding.suggested_revision) {
+                          setEditedRevised((prev) =>
+                            prev.replace(
+                              finding.excerpt,
+                              isEditingThis && insightDraftText.trim()
+                                ? insightDraftText.trim()
+                                : finding.suggested_revision!
+                            )
+                          );
+                        }
+                        setEditingInsightId(null);
+                        void handleFindingAction(finding, "accepted");
+                      }}
+                      className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyFindingId === finding.id}
+                      onClick={() => void handleFindingAction(finding, "dismissed")}
+                      className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#141414] hover:border-[#141414] disabled:opacity-50"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isEditingThis) {
+                          setEditingInsightId(null);
+                        } else {
+                          setInsightDraftText(
+                            finding.suggested_revision ?? finding.excerpt
+                          );
+                          setEditingInsightId(finding.id);
+                        }
+                      }}
+                      className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1 text-[11px] font-semibold text-[#141414] hover:border-[#141414]"
+                    >
+                      {isEditingThis ? "Done" : "Edit"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-          <div className="p-4">
-            <textarea
-              value={editedRevised}
-              onChange={(e) => setEditedRevised(e.target.value)}
-              rows={12}
-              aria-label="Improved job description editor"
-              className="w-full rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs leading-6 text-[#141414] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
-            />
+        ) : null}
+
+        {showFullEditor ? (
+          <div className="grid grid-cols-1 gap-5 pt-2 lg:grid-cols-2">
+            <div className="overflow-hidden rounded-[18px] border border-[#E7E7E7] bg-[#F6F6F6]">
+              <div className="bg-[#141414] px-4 py-3 text-xs font-semibold text-white">
+                Original Job Description (Preserved)
+              </div>
+              <div className="max-h-72 overflow-y-auto p-4">
+                {renderHighlightedOriginal()}
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF]">
+              <div className="border-b border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3 text-xs font-semibold text-[#141414]">
+                Improved Job Description (Editable)
+              </div>
+              <div className="p-4">
+                <textarea
+                  value={editedRevised}
+                  onChange={(e) => setEditedRevised(e.target.value)}
+                  rows={12}
+                  aria-label="Improved job description editor"
+                  className="w-full rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs leading-6 text-[#141414] focus:border-[#141414] focus:bg-[#FFFFFF] focus:outline-none"
+                />
+              </div>
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
 
       {/* Clara's Audit & Contextual Explanation Tabs */}

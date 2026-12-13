@@ -184,3 +184,136 @@ def regenerate_role_audit_endpoint(
         settings=settings,
         role_id=role_id,
     )
+
+
+@router.get(
+    "/{role_id}/export",
+    status_code=status.HTTP_200_OK,
+    summary="Download improved job description and rubric as PDF or DOCX",
+)
+def export_role_endpoint(
+    role_id: uuid.UUID,
+    format: str = "pdf",
+    db: Session = Depends(get_db),
+):
+    import io
+    from fastapi.responses import Response
+    from app.core.exceptions import NotFoundError, ValidationError
+    from app.models.role import Role
+
+    role = db.get(Role, role_id)
+    if role is None:
+        raise NotFoundError("Role not found.")
+
+    fmt = format.lower().strip()
+    title_slug = (role.title or "job-description").lower().replace(" ", "-")
+    text_body = role.revised_description or role.original_description or ""
+    rubric_criteria = (role.rubric or {}).get("criteria") or []
+
+    if fmt == "docx":
+        import docx
+
+        doc = docx.Document()
+        doc.add_heading(f"{role.title} ({role.seniority})", level=1)
+        doc.add_paragraph(f"Role Family: {role.role_family} | Rubric Version: v{role.rubric_version}")
+        doc.add_heading("Improved Job Description", level=2)
+        for para in text_body.split("\n"):
+            if para.strip():
+                doc.add_paragraph(para.strip())
+        if rubric_criteria:
+            doc.add_heading("Structured Competency Rubric", level=2)
+            for item in rubric_criteria:
+                doc.add_paragraph(
+                    f"- {item.get('competency_name', '')}: {item.get('question_prompt', '')}"
+                )
+        buf = io.BytesIO()
+        doc.save(buf)
+        return Response(
+            content=buf.getvalue(),
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": f'attachment; filename="{title_slug}-improved.docx"'},
+        )
+
+    if fmt == "pdf":
+        import fitz
+
+        pdf_doc = fitz.open()
+        page = pdf_doc.new_page()
+        y = 50
+        page.insert_text((50, y), f"{role.title} ({role.seniority})", fontsize=16)
+        y += 22
+        page.insert_text((50, y), f"Role Family: {role.role_family} | Rubric v{role.rubric_version}", fontsize=10)
+        y += 24
+        for line in text_body.splitlines():
+            if y > 760:
+                page = pdf_doc.new_page()
+                y = 50
+            page.insert_text((50, y), line[:95], fontsize=10)
+            y += 14
+        if rubric_criteria:
+            y += 14
+            if y > 740:
+                page = pdf_doc.new_page()
+                y = 50
+            page.insert_text((50, y), "Structured Competency Rubric", fontsize=12)
+            y += 18
+            for item in rubric_criteria:
+                if y > 760:
+                    page = pdf_doc.new_page()
+                    y = 50
+                page.insert_text(
+                    (50, y),
+                    f"- {item.get('competency_name', '')}: {item.get('question_prompt', '')}"[:95],
+                    fontsize=10,
+                )
+                y += 14
+        pdf_bytes = pdf_doc.tobytes()
+        pdf_doc.close()
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{title_slug}-improved.pdf"'},
+        )
+
+    raise ValidationError("Export format must be 'pdf' or 'docx'.")
+
+
+@router.post(
+    "/{role_id}/archive",
+    status_code=status.HTTP_200_OK,
+    summary="Archive a job description",
+)
+def archive_role_endpoint(
+    role_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    from app.core.exceptions import NotFoundError
+    from app.models.role import Role
+
+    role = db.get(Role, role_id)
+    if role is None:
+        raise NotFoundError("Role not found.")
+    role.status = "archived"
+    db.commit()
+    return {"id": str(role.id), "status": role.status}
+
+
+@router.delete(
+    "/{role_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Delete a job description",
+)
+def delete_role_endpoint(
+    role_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    from app.core.exceptions import NotFoundError
+    from app.models.role import Role
+
+    role = db.get(Role, role_id)
+    if role is None:
+        raise NotFoundError("Role not found.")
+    deleted_id = str(role.id)
+    db.delete(role)
+    db.commit()
+    return {"deleted_id": deleted_id}

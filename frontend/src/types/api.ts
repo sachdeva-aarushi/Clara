@@ -976,12 +976,19 @@ export interface OverviewAggregateComposition {
   privacy_notice: string;
 }
 
+export interface WorkforceOverviewSummary {
+  workforce_headcount: number;
+  leadership_representation_pct: number;
+  active_datasets_count: number;
+}
+
 export interface HiringOperationsOverviewResponse {
   organization_name: string;
   is_demo: boolean;
   departments: string[];
   stages: string[];
   kpis: OverviewKPIs;
+  workforce_summary?: WorkforceOverviewSummary;
   active_recruitment: ActiveRequisitionItem[];
   candidate_activity: CandidateActivityItem[];
   interviews: UpcomingInterviewItem[];
@@ -1213,4 +1220,55 @@ export interface FullComparisonResponse {
   claras_take: ClarasTake;
   demographic_data_provided: boolean;
   analysis_source: "groq" | "deterministic";
+}
+
+// ---------------------------------------------------------------------------
+// Workforce CSV Data Intake Contracts
+// ---------------------------------------------------------------------------
+
+export type WorkforceDatasetType = "roster" | "compensation" | "progression";
+
+export interface ValidationReport {
+  is_valid: boolean;
+  missing_required_columns: string[];
+  duplicate_employee_ids: string[];
+  invalid_dates: string[];
+  inconsistent_currencies: string[];
+  missing_values_count: number;
+  unmatched_employee_ids: string[];
+  warnings: string[];
+}
+
+export interface WorkforceImportSummary {
+  id: string;
+  dataset_type: WorkforceDatasetType;
+  dataset_version: number;
+  file_name: string;
+  status: string;
+  is_active: boolean;
+  record_count: number;
+  detected_columns: string[];
+  column_mapping: Record<string, string>;
+  validation_summary: ValidationReport;
+  preview_rows: Array<Record<string, unknown>>;
+  created_at: string;
+}
+
+export interface WorkforceImportListResponse {
+  items: WorkforceImportSummary[];
+  active_by_type: Record<string, WorkforceImportSummary | null>;
+}
+
+export interface WorkforceImportCommitRequest {
+  column_mapping: Record<string, string>;
+  replace_active?: boolean;
+}
+
+export interface WorkforceAnalyzeImportsResponse {
+  joined_employees_count: number;
+  unmatched_compensation_ids: string[];
+  unmatched_progression_ids: string[];
+  snapshot_period: string;
+  active_datasets: string[];
+  message: string;
 }

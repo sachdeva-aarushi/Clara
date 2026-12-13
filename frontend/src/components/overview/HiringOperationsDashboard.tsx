@@ -14,10 +14,10 @@ import {
 import { ApiClientError, getOverview } from "@/lib/api/client";
 import type { HiringOperationsOverviewResponse } from "@/types/api";
 import { ActiveRecruitmentTable } from "./ActiveRecruitmentTable";
-import { CandidateAndInterviewsSection } from "./CandidateAndInterviewsSection";
-import { IntegrityAndActivitySection } from "./IntegrityAndActivitySection";
+import { CandidateInterviewIntakeSection } from "./CandidateInterviewIntakeSection";
 import { OverviewChartsSection } from "./OverviewChartsSection";
 import { OverviewKpiGrid } from "./OverviewKpiGrid";
+import { WorkforceDataUploadSection } from "./WorkforceDataUploadSection";
 
 export function HiringOperationsDashboard() {
   const [selectedDepartment, setSelectedDepartment] = useState<string>("");
@@ -238,18 +238,55 @@ export function HiringOperationsDashboard() {
             totalFunnelRecords={data.aggregate_composition.total_funnel_records}
           />
 
+          {/* Workforce Headcount & Leadership Representation Summary */}
+          {data.workforce_summary ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
+                  Workforce Headcount
+                </p>
+                <p className="mt-2 text-3xl font-semibold">
+                  {data.workforce_summary.workforce_headcount}
+                </p>
+                <p className="mt-1 text-[11px] text-[#D4D4D4]">
+                  Persisted employee records
+                </p>
+              </div>
+              <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
+                  Leadership Representation
+                </p>
+                <p className="mt-2 text-3xl font-semibold">
+                  {data.workforce_summary.leadership_representation_pct.toFixed(1)}%
+                </p>
+                <p className="mt-1 text-[11px] text-[#D4D4D4]">
+                  Share of total workforce
+                </p>
+              </div>
+              <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
+                  Active CSV Datasets
+                </p>
+                <p className="mt-2 text-3xl font-semibold">
+                  {data.workforce_summary.active_datasets_count} / 3
+                </p>
+                <p className="mt-1 text-[11px] text-[#D4D4D4]">
+                  Connected via employee_id
+                </p>
+              </div>
+            </div>
+          ) : null}
+
           <OverviewChartsSection composition={data.aggregate_composition} />
 
           <ActiveRecruitmentTable items={filteredRecruitment} />
 
-          <CandidateAndInterviewsSection
-            candidates={filteredCandidates}
-            interviews={filteredInterviews}
+          <WorkforceDataUploadSection
+            onAnalyzed={() => triggerReload(selectedDepartment)}
           />
 
-          <IntegrityAndActivitySection
-            findings={filteredFindings}
-            recentActivity={data.recent_activity}
+          <CandidateInterviewIntakeSection
+            onInterviewCreated={() => triggerReload(selectedDepartment)}
           />
         </>
       ) : null}

@@ -31,6 +31,11 @@ import type {
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
   ResumeExtractResponse,
+  WorkforceAnalyzeImportsResponse,
+  WorkforceDatasetType,
+  WorkforceImportCommitRequest,
+  WorkforceImportListResponse,
+  WorkforceImportSummary,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
@@ -655,6 +660,102 @@ export async function compareCandidatesFull(
     {
       method: "POST",
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function listWorkforceImports(
+  signal?: AbortSignal
+): Promise<WorkforceImportListResponse> {
+  return apiRequest<WorkforceImportListResponse>("/api/workforce/imports", {
+    method: "GET",
+    cache: "no-store",
+    signal,
+  });
+}
+
+export async function previewWorkforceImport(
+  datasetType: WorkforceDatasetType,
+  file: File
+): Promise<WorkforceImportSummary> {
+  const formData = new FormData();
+  formData.append("dataset_type", datasetType);
+  formData.append("file", file);
+  return apiRequest<WorkforceImportSummary>("/api/workforce/imports/preview", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function commitWorkforceImport(
+  importId: string,
+  payload: WorkforceImportCommitRequest
+): Promise<WorkforceImportSummary> {
+  return apiRequest<WorkforceImportSummary>(
+    `/api/workforce/imports/${encodeURIComponent(importId)}/commit`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function archiveWorkforceImport(
+  importId: string
+): Promise<WorkforceImportSummary> {
+  return apiRequest<WorkforceImportSummary>(
+    `/api/workforce/imports/${encodeURIComponent(importId)}/archive`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function deleteWorkforceImport(
+  importId: string
+): Promise<{ deleted_id: string }> {
+  return apiRequest<{ deleted_id: string }>(
+    `/api/workforce/imports/${encodeURIComponent(importId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+export async function analyzeWorkforceImports(): Promise<WorkforceAnalyzeImportsResponse> {
+  return apiRequest<WorkforceAnalyzeImportsResponse>(
+    "/api/workforce/imports/analyze",
+    {
+      method: "POST",
+    }
+  );
+}
+
+export function getRoleExportUrl(
+  roleId: string,
+  format: "pdf" | "docx"
+): string {
+  return `${frontendEnv.apiBaseUrl}/api/roles/${encodeURIComponent(roleId)}/export?format=${format}`;
+}
+
+export async function archiveRole(
+  roleId: string
+): Promise<{ id: string; status: string }> {
+  return apiRequest<{ id: string; status: string }>(
+    `/api/roles/${encodeURIComponent(roleId)}/archive`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function deleteRole(
+  roleId: string
+): Promise<{ deleted_id: string }> {
+  return apiRequest<{ deleted_id: string }>(
+    `/api/roles/${encodeURIComponent(roleId)}`,
+    {
+      method: "DELETE",
     }
   );
 }

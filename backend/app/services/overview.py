@@ -26,7 +26,9 @@ from app.schemas.overview import (
     OverviewKPIs,
     RecentActivityItem,
     UpcomingInterviewItem,
+    WorkforceOverviewSummary,
 )
+from app.models.workforce_import import WorkforceImport
 from app.schemas.workforce_equity import WorkforceAnalyticsRequest
 from app.seed.run import DEMO_ORGANIZATION_NAME, DEMO_ORGANIZATION_SLUG
 from app.services.workforce_equity.analytics import compute_representation_analytics
@@ -521,12 +523,28 @@ def get_hiring_operations_overview(
         ),
     )
 
+    active_datasets_count = len(
+        list(
+            session.scalars(
+                select(WorkforceImport.id).where(
+                    WorkforceImport.is_active.is_(True),
+                    WorkforceImport.status == "imported",
+                )
+            ).all()
+        )
+    )
+
     return HiringOperationsOverviewResponse(
         organization_name=org_name,
         is_demo=is_demo,
         departments=combined_departments,
         stages=stages,
         kpis=kpis,
+        workforce_summary=WorkforceOverviewSummary(
+            workforce_headcount=rep.employee_coverage.total_records,
+            leadership_representation_pct=rep.leadership_summary.leadership_share_of_workforce_pct,
+            active_datasets_count=active_datasets_count,
+        ),
         active_recruitment=active_recruitment,
         candidate_activity=candidate_activity,
         interviews=interview_items,
