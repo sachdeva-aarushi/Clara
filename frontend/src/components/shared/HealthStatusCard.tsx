@@ -275,7 +275,7 @@ export function HealthStatusCard() {
             </div>
           </dl>
           {!health.ai.configured ? (
-            <p className="mt-2 text-[11px] leading-4 text-[#EF6131]">
+            <p className="mt-2 text-[11px] leading-4 text-[#141414]">
               Set GROQ_API_KEY in backend environment before running AI
               endpoints.
             </p>

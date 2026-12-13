@@ -154,6 +154,8 @@ def _serialize_interview(interview: Interview) -> InterviewDetailResponse:
         rubric_version=interview.rubric_version,
         status=interview.status,  # type: ignore[arg-type]
         audio_url=interview.audio_url,
+        resume_filename=interview.resume_filename,
+        resume_text=interview.resume_text,
         interviewer_name=interview.interviewer_name,
         interviewer_designation=interview.interviewer_designation,
         department=interview.department,

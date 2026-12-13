@@ -52,7 +52,7 @@ export function EmptyState({
                 <li key={item} className="flex items-start gap-2">
                   <span
                     aria-hidden="true"
-                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#EF6131]"
+                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#141414]"
                   />
                   <span>{item}</span>
                 </li>
@@ -68,7 +68,7 @@ export function EmptyState({
                   href={action.href}
                   className={
                     action.variant === "primary"
-                      ? "inline-flex items-center rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131]"
+                      ? "inline-flex items-center rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414]"
                       : "inline-flex items-center rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414]"
                   }
                 >

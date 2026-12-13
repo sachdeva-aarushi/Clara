@@ -5,9 +5,8 @@ import {
   EmptyState,
   ErrorBanner,
   LoadingState,
-  StatusBadge,
 } from "@/components/shared";
-import { InfoIcon, ShieldCheckIcon } from "@/components/shared/icons";
+import { InfoIcon } from "@/components/shared/icons";
 import {
   ApiClientError,
   explainWorkforceAnalytics,
@@ -21,15 +20,8 @@ import type {
   WorkforceAnalyticsRequest,
   WorkforceExplainResponse,
   WorkforceIntelligenceResponse,
-  WorkforceSectionTab,
 } from "@/types/api";
-import { WorkforceCompensationTab } from "./WorkforceCompensationTab";
-import { WorkforceFilterBar } from "./WorkforceFilterBar";
-import { WorkforceFindingsTab } from "./WorkforceFindingsTab";
-import { WorkforceHiringTab } from "./WorkforceHiringTab";
-import { WorkforceLeadershipTab } from "./WorkforceLeadershipTab";
-import { WorkforceOverviewTab } from "./WorkforceOverviewTab";
-import { WorkforceRepresentationTab } from "./WorkforceRepresentationTab";
+import { WorkforceUnifiedDashboard } from "./WorkforceUnifiedDashboard";
 
 interface ErrorState {
   code?: string;
@@ -51,20 +43,7 @@ function toErrorState(err: unknown, fallback: string): ErrorState {
   };
 }
 
-const SECTION_TABS: ReadonlyArray<{
-  id: WorkforceSectionTab;
-  label: string;
-}> = [
-  { id: "overview", label: "Overview" },
-  { id: "compensation", label: "Compensation Analysis" },
-  { id: "representation", label: "Gender Representation" },
-  { id: "leadership", label: "Leadership & Progression" },
-  { id: "hiring", label: "Hiring Analytics" },
-  { id: "findings", label: "Anomalies & Findings" },
-];
-
 export function WorkforceEquityWorkspace() {
-  const [activeTab, setActiveTab] = useState<WorkforceSectionTab>("overview");
   const [period, setPeriod] = useState<string>("");
   const [department, setDepartment] = useState<string>("");
   const [jobFamily, setJobFamily] = useState<string>("");
@@ -170,23 +149,6 @@ export function WorkforceEquityWorkspace() {
     }
   }
 
-  function handleResetFilters() {
-    setPeriod("");
-    setDepartment("");
-    setJobFamily("");
-    setLevel("");
-    setMinCohortSize(10);
-    void loadAnalytics(buildPayload({ reset: true }));
-  }
-
-  const availableFilters = payGap?.available_filters ?? {
-    periods: [],
-    departments: [],
-    job_families: [],
-    levels: [],
-    demographic_groups: [],
-  };
-
   const hasData =
     payGap !== null &&
     representation !== null &&
@@ -194,86 +156,8 @@ export function WorkforceEquityWorkspace() {
     (payGap.data_coverage.total_records > 0 ||
       representation.funnel_coverage.total_records > 0);
 
-  const findingCount = intelligence?.findings.length ?? 0;
-  const highFindingCount = intelligence?.finding_counts_by_severity.high ?? 0;
-
   return (
     <div className="space-y-6">
-      {/* Guardrail & Synthetic Disclosure Strip */}
-      <div className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
-            <p className="text-xs leading-5 text-[#7A7A7A]">
-              {payGap?.synthetic_notice ??
-                "Synthetic demo data only (Northstar Technologies). All compensation, representation, progression, and funnel metrics are computed deterministically in Python/Pandas from aggregate records."}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusBadge variant="teal" label="Synthetic demo data" showDot />
-            <StatusBadge
-              variant="navy"
-              label={`Min cohort ${payGap?.min_cohort_size ?? minCohortSize}`}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <WorkforceFilterBar
-        available={availableFilters}
-        period={period}
-        department={department}
-        jobFamily={jobFamily}
-        level={level}
-        minCohortSize={minCohortSize}
-        isLoading={isLoading}
-        onPeriodChange={setPeriod}
-        onDepartmentChange={setDepartment}
-        onJobFamilyChange={setJobFamily}
-        onLevelChange={setLevel}
-        onMinCohortSizeChange={setMinCohortSize}
-        onApply={() => void loadAnalytics(buildPayload())}
-        onReset={handleResetFilters}
-      />
-
-      {/* 6-Section Navigation Bar */}
-      <nav
-        aria-label="Workforce Equity sections"
-        className="flex gap-1.5 overflow-x-auto rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-1.5 shadow-xs"
-      >
-        {SECTION_TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex shrink-0 items-center gap-2 rounded px-3.5 py-2 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-[#141414] text-white"
-                  : "text-[#141414] hover:bg-[#F6F6F6] hover:text-[#141414]"
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.id === "findings" && findingCount > 0 ? (
-                <span
-                  className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                    isActive
-                      ? "bg-white text-[#141414]"
-                      : highFindingCount > 0
-                        ? "bg-[#EF6131] text-white"
-                        : "bg-[#EF6131] text-white"
-                  }`}
-                >
-                  {findingCount}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
-
       {loadError ? (
         <ErrorBanner
           title="Unable to Load Workforce Analytics"
@@ -298,55 +182,22 @@ export function WorkforceEquityWorkspace() {
 
       {hasData && payGap && representation && intelligence ? (
         <>
-          {activeTab === "overview" ? (
-            <WorkforceOverviewTab
-              payGap={payGap}
-              representation={representation}
-              intelligence={intelligence}
-              onSelectTab={setActiveTab}
+          {explainError ? (
+            <ErrorBanner
+              title="Unable to Refresh AI Summary"
+              code={explainError.code}
+              message={explainError.message}
+              detail={explainError.detail}
             />
           ) : null}
-
-          {activeTab === "compensation" ? (
-            <WorkforceCompensationTab
-              payGap={payGap}
-              baseVsBonus={intelligence.base_vs_bonus}
-              compensationFindings={intelligence.findings.filter(
-                (f) => f.category === "compensation_difference"
-              )}
-              onInspectFindings={() => setActiveTab("findings")}
-            />
-          ) : null}
-
-          {activeTab === "representation" ? (
-            <WorkforceRepresentationTab
-              representation={representation}
-              departmentRepresentation={intelligence.department_representation}
-              jobFamilyRepresentation={intelligence.job_family_representation}
-            />
-          ) : null}
-
-          {activeTab === "leadership" ? (
-            <WorkforceLeadershipTab
-              representation={representation}
-              managementVsExecutive={intelligence.management_vs_executive}
-            />
-          ) : null}
-
-          {activeTab === "hiring" ? (
-            <WorkforceHiringTab representation={representation} />
-          ) : null}
-
-          {activeTab === "findings" ? (
-            <WorkforceFindingsTab
-              findings={intelligence.findings}
-              explanation={explanation}
-              isExplaining={isExplaining}
-              explainError={explainError}
-              onExplain={() => void handleExplain()}
-              onJumpToSection={(tab) => setActiveTab(tab)}
-            />
-          ) : null}
+          <WorkforceUnifiedDashboard
+            payGap={payGap}
+            representation={representation}
+            intelligence={intelligence}
+            explanation={explanation}
+            isExplaining={isExplaining}
+            onExplain={() => void handleExplain()}
+          />
 
           <div className="flex items-start gap-2 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] px-4 py-3 text-xs text-[#7A7A7A]">
             <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141414]" />

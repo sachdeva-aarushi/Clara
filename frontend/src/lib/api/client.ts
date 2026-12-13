@@ -16,6 +16,8 @@ import type {
   FindingReviewRequest,
   FindingReviewStatus,
   FindingSeverity,
+  FullComparisonRequest,
+  FullComparisonResponse,
   HealthResponse,
   HeroDemoResponse,
   HiringOperationsOverviewResponse,
@@ -28,6 +30,7 @@ import type {
   NotificationListResponse,
   PayGapAnalyticsResponse,
   RepresentationAnalyticsResponse,
+  ResumeExtractResponse,
   RoleApproveRequest,
   RoleAuditRequest,
   RoleDetailResponse,
@@ -608,6 +611,21 @@ export async function chatWithClara(
   });
 }
 
+export async function uploadInterviewResume(
+  interviewId: string,
+  file: File
+): Promise<InterviewDetailResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest<InterviewDetailResponse>(
+    `/api/interviews/${encodeURIComponent(interviewId)}/resume`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+}
+
 export async function listNotifications(
   signal?: AbortSignal
 ): Promise<NotificationListResponse> {
@@ -616,4 +634,27 @@ export async function listNotifications(
     cache: "no-store",
     signal,
   });
+}
+
+export async function extractResume(
+  file: File
+): Promise<ResumeExtractResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest<ResumeExtractResponse>("/api/evaluations/extract-resume", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function compareCandidatesFull(
+  payload: FullComparisonRequest
+): Promise<FullComparisonResponse> {
+  return apiRequest<FullComparisonResponse>(
+    "/api/evaluations/compare-candidates-full",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }

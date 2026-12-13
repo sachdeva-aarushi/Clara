@@ -207,7 +207,7 @@ export function WorkforceFindingsTab({
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-[#7A7A7A]">
-                    <ShieldCheckIcon className="h-3.5 w-3.5 text-[#EF6131]" />
+                    <ShieldCheckIcon className="h-3.5 w-3.5 text-[#141414]" />
                     Descriptive metric only; does not establish causation or legal discrimination.
                   </span>
                   <button

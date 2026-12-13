@@ -64,6 +64,8 @@ class Interview(Base):
         index=True,
     )
     audio_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    resume_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resume_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     interviewer_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     interviewer_designation: Mapped[str | None] = mapped_column(String(120), nullable=True)
     department: Mapped[str | None] = mapped_column(String(120), nullable=True)

@@ -1,46 +1,32 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import {
-  ErrorBanner,
-  LoadingState,
-  StatusBadge,
-  type StatusVariant,
-} from "@/components/shared";
-import { ApiClientError } from "@/lib/api/client";
-import type {
-  EvidenceStrengthOrGap,
-  FindingCategory,
-  FindingSeverity,
-  InterviewDetailResponse,
-  InterviewStatus,
-  TranscriptUpdateRequest,
-} from "@/types/api";
+import { useState, type ChangeEvent, type ReactNode } from "react";
+import { ErrorBanner, StatusBadge } from "@/components/shared";
+import { UploadIcon, XIcon } from "@/components/shared/icons";
+import { ApiClientError, extractResume, uploadInterviewResume } from "@/lib/api/client";
+import type { InterviewDetailResponse, InterviewStatus } from "@/types/api";
 import { DemoAudioPlayer } from "./DemoAudioPlayer";
+
+export interface CandidateResumeData {
+  fileName: string;
+  wordCount: number;
+  yearsExperience: number;
+  matchedSkills: string[];
+  rawText: string;
+}
 
 interface CandidateInterviewCardProps {
   interview: InterviewDetailResponse;
   accentTheme?: "black" | "orange";
   highlightedExcerpts?: ReadonlyArray<string>;
-  onTranscribe: (interviewId: string) => Promise<InterviewDetailResponse>;
-  onSaveTranscript: (
+  resumeData?: CandidateResumeData | null;
+  onUploadResume: (
     interviewId: string,
-    payload: TranscriptUpdateRequest
-  ) => Promise<InterviewDetailResponse>;
-  onAnalyze: (interviewId: string) => Promise<InterviewDetailResponse>;
+    resume: CandidateResumeData,
+    updatedInterview?: InterviewDetailResponse
+  ) => void;
+  onTranscribe: (interviewId: string) => Promise<InterviewDetailResponse>;
 }
-
-interface ScopedErrorState {
-  code?: string;
-  message: string;
-  detail?: string | null;
-}
-
-const INTERVIEW_STATUS_VARIANTS: Record<InterviewStatus, StatusVariant> = {
-  scheduled: "neutral",
-  transcribed: "teal",
-  analyzed: "ok",
-};
 
 const INTERVIEW_STATUS_LABELS: Record<InterviewStatus, string> = {
   scheduled: "Scheduled",
@@ -48,664 +34,335 @@ const INTERVIEW_STATUS_LABELS: Record<InterviewStatus, string> = {
   analyzed: "Analyzed",
 };
 
-const EVIDENCE_BADGE_VARIANTS: Record<EvidenceStrengthOrGap, StatusVariant> = {
-  strength: "ok",
-  adequate: "teal",
-  gap: "warning",
-  unclear: "neutral",
-};
-
-const SEVERITY_VARIANTS: Record<FindingSeverity, StatusVariant> = {
-  high: "critical",
-  medium: "warning",
-  low: "neutral",
-};
-
-const STAGE2_CATEGORY_LABELS: Partial<Record<FindingCategory, string>> = {
-  unsupported_judgment: "Unsupported Judgment",
-  subjective_label: "Subjective Label",
-  inconsistent_characterization: "Inconsistent Characterization",
-  missing_evidence: "Missing Evidence",
-};
-
-const EVALUATIVE_TERMS = [
-  "confident",
-  "aggressive",
-  "assertive",
-  "abrasive",
-  "arrogant",
-  "bossy",
-  "commanding",
-  "pushy",
-  "collaborative",
-  "defensive",
+const KNOWN_SKILLS = [
+  "Python",
+  "TypeScript",
+  "JavaScript",
+  "React",
+  "Next.js",
+  "FastAPI",
+  "PostgreSQL",
+  "SQL",
+  "Docker",
+  "Kubernetes",
+  "AWS",
+  "System Design",
+  "Microservices",
+  "Testing",
+  "CI/CD",
+  "Leadership",
+  "Mentorship",
 ];
 
-function extractErrorState(
-  err: unknown,
-  fallbackMessage: string
-): ScopedErrorState {
-  if (err instanceof ApiClientError) {
-    let detail: string | null = null;
-    if (typeof err.details === "string") {
-      detail = err.details;
-    } else if (Array.isArray(err.details)) {
-      detail = err.details
-        .map((item) =>
-          typeof item === "object" && item !== null && "msg" in item
-            ? String(item.msg)
-            : JSON.stringify(item)
-        )
-        .join(" ");
-    } else if (err.details && typeof err.details === "object") {
-      detail = JSON.stringify(err.details);
-    }
-    return {
-      code: err.code,
-      message: err.message,
-      detail,
-    };
-  }
+function parseResumeText(fileName: string, text: string): CandidateResumeData {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const wordCount = normalized ? normalized.split(" ").length : 0;
+  const yearsMatch = normalized.match(/(\d{1,2})\+?\s*(?:years?|yrs?)/i);
+  const yearsExperience = yearsMatch ? Number(yearsMatch[1]) : 0;
+  const lower = normalized.toLowerCase();
+  const matchedSkills = KNOWN_SKILLS.filter((skill) =>
+    lower.includes(skill.toLowerCase())
+  );
   return {
-    code: "UNKNOWN_ERROR",
-    message: err instanceof Error ? err.message : fallbackMessage,
+    fileName,
+    wordCount,
+    yearsExperience,
+    matchedSkills,
+    rawText: normalized.slice(0, 4000),
   };
 }
 
 function renderHighlightedComment(
-  text: string,
-  explicitExcerpts: ReadonlyArray<string>
+  comment: string,
+  highlightedExcerpts: ReadonlyArray<string>
 ): ReactNode {
-  const candidates = explicitExcerpts
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0 && text.includes(item));
-
-  if (candidates.length > 0) {
-    const primary = candidates.reduce((longest, current) =>
-      current.length > longest.length ? current : longest
-    );
-    const idx = text.indexOf(primary);
+  if (!comment || highlightedExcerpts.length === 0) {
+    return comment;
+  }
+  const lowered = comment.toLowerCase();
+  for (const excerpt of highlightedExcerpts) {
+    const clean = excerpt.trim();
+    if (!clean) continue;
+    const idx = lowered.indexOf(clean.toLowerCase());
     if (idx !== -1) {
-      const before = text.slice(0, idx);
-      const match = text.slice(idx, idx + primary.length);
-      const after = text.slice(idx + primary.length);
       return (
         <>
-          {before}
-          <mark className="rounded-xs border-b border-[#EF6131] bg-[#EF6131]/12 px-0.5 text-[#141414]">
-            {match}
+          <span>{comment.slice(0, idx)}</span>
+          <mark className="rounded bg-[#141414]/15 px-1 font-medium text-[#141414] underline decoration-[#141414]">
+            {comment.slice(idx, idx + clean.length)}
           </mark>
-          {after}
+          <span>{comment.slice(idx + clean.length)}</span>
         </>
       );
     }
   }
-
-  const pattern = new RegExp(`\\b(${EVALUATIVE_TERMS.join("|")})\\b`, "gi");
-  const segments: ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null = pattern.exec(text);
-
-  while (match !== null) {
-    if (match.index > lastIndex) {
-      segments.push(text.slice(lastIndex, match.index));
-    }
-    const matchedWord = match[0];
-    segments.push(
-      <mark
-        key={`${match.index}-${matchedWord}`}
-        className="rounded-xs border-b border-[#EF6131] bg-[#EF6131]/10 px-1 font-medium text-[#141414]"
-      >
-        {matchedWord}
-      </mark>
-    );
-    lastIndex = match.index + matchedWord.length;
-    match = pattern.exec(text);
-  }
-
-  if (lastIndex < text.length) {
-    segments.push(text.slice(lastIndex));
-  }
-
-  return segments.length > 0 ? segments : text;
+  return comment;
 }
 
 export function CandidateInterviewCard({
   interview,
   accentTheme = "black",
   highlightedExcerpts = [],
+  resumeData,
+  onUploadResume,
   onTranscribe,
-  onSaveTranscript,
-  onAnalyze,
 }: CandidateInterviewCardProps) {
-  const [draftTranscript, setDraftTranscript] = useState(
-    interview.verified_transcript ?? ""
-  );
-  const [editedBy, setEditedBy] = useState("HR Reviewer");
-  const [showStructure, setShowStructure] = useState(false);
+  const [isTranscriptModalOpen, setIsTranscriptModalOpen] = useState(false);
+  const [isLoadingTranscript, setIsLoadingTranscript] = useState(false);
+  const [transcriptError, setTranscriptError] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
 
-  const [isTranscribing, setIsTranscribing] = useState(false);
-  const [isSavingTranscript, setIsSavingTranscript] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [transcriptSavedMessage, setTranscriptSavedMessage] = useState<
-    string | null
-  >(null);
+  const isOrangeTheme = accentTheme === "orange";
+  const hasTranscript = Boolean(interview.verified_transcript?.trim());
+  const evaluation = interview.evaluations[0] ?? null;
 
-  const [transcriptError, setTranscriptError] =
-    useState<ScopedErrorState | null>(null);
-  const [analyzeError, setAnalyzeError] = useState<ScopedErrorState | null>(
-    null
-  );
-
-  const savedServerTranscript = interview.verified_transcript ?? "";
-  const isTranscriptDirty = draftTranscript !== savedServerTranscript;
-  const hasVerifiedTranscript = savedServerTranscript.trim().length > 0;
-
-  async function handleLoadReferenceTranscript() {
+  async function handleViewTranscription() {
     setTranscriptError(null);
-    setTranscriptSavedMessage(null);
-    setIsTranscribing(true);
+    if (hasTranscript) {
+      setIsTranscriptModalOpen(true);
+      return;
+    }
+    setIsLoadingTranscript(true);
     try {
-      const updated = await onTranscribe(interview.id);
-      setDraftTranscript(updated.verified_transcript ?? "");
-      setTranscriptSavedMessage("Verified reference transcript loaded.");
+      await onTranscribe(interview.id);
+      setIsTranscriptModalOpen(true);
     } catch (err) {
       setTranscriptError(
-        extractErrorState(err, "Unable to load verified reference transcript.")
+        err instanceof ApiClientError
+          ? err.message
+          : "Unable to load transcription."
       );
     } finally {
-      setIsTranscribing(false);
+      setIsLoadingTranscript(false);
     }
   }
 
-  async function handleSaveTranscript() {
-    setTranscriptError(null);
-    setTranscriptSavedMessage(null);
+  async function handleResumeFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setResumeError(null);
 
-    const normalized = draftTranscript.trim();
-    if (normalized.length < 20) {
-      setTranscriptError({
-        code: "VALIDATION_ERROR",
-        message:
-          "Verified transcript must contain at least 20 characters before saving.",
-      });
+    if (file.size === 0) {
+      setResumeError("Selected resume file is empty.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setResumeError("Resume file exceeds 5 MB limit.");
       return;
     }
 
-    setIsSavingTranscript(true);
     try {
-      const updated = await onSaveTranscript(interview.id, {
-        verified_transcript: draftTranscript,
-        edited_by: editedBy.trim() || "HR Reviewer",
-      });
-      setDraftTranscript(updated.verified_transcript ?? "");
-      setTranscriptSavedMessage("Transcript edits saved.");
-    } catch (err) {
-      setTranscriptError(
-        extractErrorState(err, "Unable to save verified transcript.")
+      const updated = await uploadInterviewResume(interview.id, file);
+      const parsed = parseResumeText(
+        updated.resume_filename ?? file.name,
+        updated.resume_text ?? ""
       );
-    } finally {
-      setIsSavingTranscript(false);
+      onUploadResume(interview.id, parsed, updated);
+    } catch (err) {
+      try {
+        const extracted = await extractResume(file);
+        onUploadResume(interview.id, {
+          fileName: extracted.filename,
+          wordCount: extracted.word_count,
+          yearsExperience: extracted.years_experience,
+          matchedSkills: extracted.matched_skills,
+          rawText: extracted.text,
+        });
+      } catch {
+        setResumeError(
+          err instanceof Error ? err.message : "Unable to store resume file."
+        );
+      }
     }
   }
-
-  async function handleAnalyzeInterview() {
-    setAnalyzeError(null);
-    setIsAnalyzing(true);
-    try {
-      await onAnalyze(interview.id);
-    } catch (err) {
-      setAnalyzeError(
-        extractErrorState(
-          err,
-          "Unable to extract competency evidence from transcript."
-        )
-      );
-    } finally {
-      setIsAnalyzing(false);
-    }
-  }
-
-  const transcriptFindings = interview.findings.filter(
-    (finding) => finding.source_type === "interview_transcript"
-  );
-
-  const isOrangeTheme = accentTheme === "orange";
 
   return (
-    <article
-      className={`overflow-hidden rounded-[20px] border bg-[#FFFFFF] shadow-[0_14px_34px_-12px_rgba(20,20,20,0.12)] transition-all duration-200 hover:-translate-y-0.5 ${
-        isOrangeTheme ? "border-[#EF6131]/50" : "border-[#141414]"
-      }`}
-    >
-      {/* Distinct Black / Orange Candidate Header */}
-      <header
-        className={`space-y-3 p-5 ${
-          isOrangeTheme ? "bg-[#EF6131] text-white" : "bg-[#141414] text-white"
-        }`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
+    <>
+      <article className="overflow-hidden rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] shadow-[0_14px_34px_-12px_rgba(20,20,20,0.12)] transition-all duration-200 hover:-translate-y-0.5">
+        {/* Solid Black Candidate Header */}
+        <header className="flex flex-wrap items-center justify-between gap-2 bg-[#141414] p-5 text-white">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold tracking-tight text-white">
+              <h2 className="text-lg font-bold tracking-tight text-white">
                 {interview.candidate.display_name}
               </h2>
               <code className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 font-mono text-[11px] text-white">
                 {interview.candidate.candidate_code}
               </code>
-              {interview.candidate.is_demo ? (
-                <span className="rounded-full border border-white/20 px-2.5 py-0.5 text-[11px] text-white/90">
-                  Synthetic Demo
-                </span>
-              ) : null}
             </div>
-            <p className="mt-1 text-xs text-white/85">
-              {interview.role_title} · Rubric v{interview.rubric_version}
+            <p className="mt-0.5 text-xs text-white/85">
+              {interview.role_title}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <StatusBadge
-              variant={isOrangeTheme ? "black" : "orange"}
-              label={INTERVIEW_STATUS_LABELS[interview.status]}
-              showDot
-            />
-            <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white">
-              Rubric v{interview.rubric_version}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <div className="space-y-5 p-5">
-        <div className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-            Baseline Qualifications Summary
-          </p>
-          <p className="mt-1 text-xs leading-5 text-[#141414]">
-            {interview.candidate.qualifications_summary}
-          </p>
-        </div>
-
-      {/* Synthetic Audio Player with Graceful Fallback */}
-      <DemoAudioPlayer
-        audioUrl={interview.audio_url}
-        candidateName={interview.candidate.display_name}
-      />
-
-      {/* Editable Verified Reference Transcript */}
-      <section className="space-y-3" aria-label="Verified Reference Transcript">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-[#141414]">
-              Verified Reference Transcript
-            </h3>
-            <p className="text-xs text-[#7A7A7A]">
-              {hasVerifiedTranscript
-                ? "Verified transcript active for competency evidence extraction."
-                : "Not loaded yet — load the reference transcript fallback or enter transcript text."}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={isTranscribing || isSavingTranscript}
-              onClick={() => void handleLoadReferenceTranscript()}
-              className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] transition-colors hover:border-[#141414] disabled:opacity-50"
-            >
-              {isTranscribing
-                ? "Loading Reference..."
-                : "Load Reference Transcript"}
-            </button>
-            <button
-              type="button"
-              disabled={isSavingTranscript || isTranscribing}
-              onClick={() => void handleSaveTranscript()}
-              className="rounded-md border border-[#141414] bg-[#141414] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
-            >
-              {isSavingTranscript ? "Saving..." : "Save Transcript"}
-            </button>
-          </div>
-        </div>
-
-        {transcriptError ? (
-          <ErrorBanner
-            title="Transcript Action Failed"
-            code={transcriptError.code}
-            message={transcriptError.message}
-            detail={transcriptError.detail}
+          <StatusBadge
+            variant={isOrangeTheme ? "black" : "orange"}
+            label={INTERVIEW_STATUS_LABELS[interview.status]}
+            showDot
           />
-        ) : null}
+        </header>
 
-        {transcriptSavedMessage && !isTranscriptDirty ? (
-          <p className="text-xs font-medium text-[#141414]">
-            {transcriptSavedMessage}
-          </p>
-        ) : null}
+        <div className="space-y-4 p-5">
+          {/* Audio Player */}
+          <DemoAudioPlayer
+            audioUrl={interview.audio_url}
+            candidateName={interview.candidate.display_name}
+          />
 
-        <textarea
-          aria-label={`${interview.candidate.display_name} verified reference transcript`}
-          rows={8}
-          value={draftTranscript}
-          onChange={(e) => {
-            setDraftTranscript(e.target.value);
-            setTranscriptSavedMessage(null);
-          }}
-          placeholder="Click 'Load Reference Transcript' to load the verified reference transcript fallback, or enter transcript text..."
-          className="w-full rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 font-mono text-xs leading-5 text-[#141414] focus:border-[#141414] focus:outline-none"
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7A7A7A]">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor={`editor-${interview.id}`}
-              className="text-xs text-[#7A7A7A]"
+          {/* Action Row: View Transcription + Upload Resume */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3">
+            <button
+              type="button"
+              disabled={isLoadingTranscript}
+              onClick={() => void handleViewTranscription()}
+              className="rounded-full bg-[#141414] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
             >
-              Edited by
+              {isLoadingTranscript
+                ? "Loading Transcription..."
+                : "View Transcription"}
+            </button>
+
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#141414] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#141414] transition-colors hover:bg-[#141414] hover:text-white">
+              <UploadIcon className="h-3.5 w-3.5" />
+              <span>
+                {resumeData?.fileName || interview.resume_filename
+                  ? `Resume: ${resumeData?.fileName ?? interview.resume_filename}`
+                  : "Upload Resume"}
+              </span>
+              <input
+                type="file"
+                accept=".txt,.md,.pdf,.doc,.docx"
+                onChange={handleResumeFileChange}
+                className="sr-only"
+              />
             </label>
-            <input
-              id={`editor-${interview.id}`}
-              type="text"
-              value={editedBy}
-              onChange={(e) => setEditedBy(e.target.value)}
-              className="w-36 rounded border border-[#E7E7E7] bg-[#FFFFFF] px-2 py-1 text-xs text-[#141414]"
-            />
-            {isTranscriptDirty ? (
-              <StatusBadge variant="warning" label="Unsaved edits" />
-            ) : null}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowStructure((prev) => !prev)}
-            className="text-xs font-medium text-[#141414] underline-offset-2 hover:underline"
-          >
-            {showStructure
-              ? "Hide Question Set & Parsed Turns"
-              : `View Question Set (${interview.question_set.length}) & Turns (${interview.transcript_turns.length})`}
-          </button>
-        </div>
+          {transcriptError ? (
+            <ErrorBanner
+              title="Transcription Unavailable"
+              code="TRANSCRIPT_ERROR"
+              message={transcriptError}
+            />
+          ) : null}
 
-        {showStructure ? (
-          <div className="space-y-3 rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-                Rubric-Aligned Interview Questions ({interview.question_set.length})
-              </p>
-              <ol className="mt-2 space-y-1.5">
-                {interview.question_set.map((q) => (
-                  <li
-                    key={`${q.question_index}-${q.competency_key}`}
-                    className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2 text-xs"
+          {resumeError ? (
+            <p className="text-xs font-medium text-[#141414]">{resumeError}</p>
+          ) : null}
+
+          {/* Compact Evaluator Scores & Remarks */}
+          {evaluation ? (
+            <div className="space-y-3 rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4">
+              <div className="flex items-center justify-between border-b border-[#E7E7E7] pb-2">
+                <span className="text-xs font-semibold text-[#141414]">
+                  Evaluator: {evaluation.evaluator_name}
+                </span>
+                <span className="text-[11px] text-[#7A7A7A]">
+                  {evaluation.scores.length} rubric criteria
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {evaluation.scores.map((s) => (
+                  <div
+                    key={s.competency_key}
+                    className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-2.5 py-2"
                   >
-                    <span className="font-semibold text-[#141414]">
-                      Q{q.question_index} · {q.competency_name}:
-                    </span>{" "}
-                    <span className="text-[#141414]">{q.prompt}</span>
-                  </li>
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#141414]">
+                      <span className="truncate pr-1">{s.competency_name}</span>
+                      <span
+                        className={
+                          s.score <= 2 ? "text-[#141414]" : "text-[#141414]"
+                        }
+                      >
+                        {s.score}/4
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#E7E7E7]">
+                      <div
+                        className={`h-full rounded-full ${
+                          s.score <= 2 ? "bg-[#141414]" : "bg-[#141414]"
+                        }`}
+                        style={{ width: `${(s.score / 4) * 100}%` }}
+                      />
+                    </div>
+                  </div>
                 ))}
-              </ol>
+              </div>
+
+              <p className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs leading-5 text-[#141414]">
+                {renderHighlightedComment(
+                  evaluation.comments,
+                  highlightedExcerpts
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3.5 text-xs text-[#7A7A7A]">
+              No evaluator remarks recorded yet.
+            </div>
+          )}
+        </div>
+      </article>
+
+      {/* Transcription Modal — only shown when "View Transcription" is clicked */}
+      {isTranscriptModalOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`transcript-modal-${interview.id}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] shadow-[0_24px_60px_-16px_rgba(20,20,20,0.3)] flex flex-col">
+            <div className="flex items-center justify-between bg-[#141414] px-6 py-4 text-white">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#141414]">
+                  Interview Transcription
+                </p>
+                <h3
+                  id={`transcript-modal-${interview.id}`}
+                  className="text-base font-bold"
+                >
+                  {interview.candidate.display_name} — {interview.role_title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTranscriptModalOpen(false)}
+                aria-label="Close transcription modal"
+                className="rounded-full border border-white/20 p-1.5 text-white hover:border-[#141414]"
+              >
+                <XIcon className="h-4 w-4" />
+              </button>
             </div>
 
-            {interview.transcript_turns.length > 0 ? (
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-                  Parsed Transcript Turns ({interview.transcript_turns.length})
-                </p>
-                <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                  {interview.transcript_turns.map((turn, idx) => (
-                    <div
-                      key={`${idx}-${turn.char_start}-${turn.char_end}`}
-                      className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#141414]">
-                          {turn.speaker}
-                          {turn.question_index !== null
-                            ? ` · Q${turn.question_index}`
-                            : ""}
-                          {turn.competency_key ? ` (${turn.competency_key})` : ""}
-                        </span>
-                        <span className="font-mono text-[11px] text-[#7A7A7A]">
-                          chars {turn.char_start}–{turn.char_end}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[#141414]">{turn.text}</p>
+            <div className="overflow-y-auto p-6 space-y-3">
+              {interview.transcript_turns.length > 0 ? (
+                interview.transcript_turns.map((turn, idx) => (
+                  <div
+                    key={`${idx}-${turn.char_start}`}
+                    className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between font-semibold text-[#141414]">
+                      <span>{turn.speaker}</span>
+                      <span className="font-mono text-[10px] text-[#7A7A7A]">
+                        {turn.char_start}–{turn.char_end}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-
-      {/* Transcript-to-Competency Evidence Extraction */}
-      <section
-        className="space-y-3 border-t border-[#E7E7E7] pt-4"
-        aria-label="Competency Evidence Extraction"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-[#141414]">
-              Competency Evidence Extracted from Transcript
-            </h3>
-            <p className="text-xs text-[#7A7A7A]">
-              Maps verbatim transcript answers to approved rubric competencies.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={isAnalyzing || !hasVerifiedTranscript || isTranscriptDirty}
-            onClick={() => void handleAnalyzeInterview()}
-            className="rounded-md border border-[#141414] bg-[#141414] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
-          >
-            {isAnalyzing
-              ? "Extracting Evidence..."
-              : "Extract Competency Evidence"}
-          </button>
-        </div>
-
-        {!hasVerifiedTranscript ? (
-          <p className="text-xs text-[#7A7A7A]">
-            Load or save the verified transcript above before running evidence
-            extraction.
-          </p>
-        ) : isTranscriptDirty ? (
-          <p className="text-xs text-[#EF6131]">
-            Save your transcript edits before extracting competency evidence.
-          </p>
-        ) : null}
-
-        {isAnalyzing ? (
-          <LoadingState
-            label={`Analyzing ${interview.candidate.display_name}'s transcript`}
-            description="Extracting rubric-mapped competency evidence and verifying verbatim character spans via Groq."
-          />
-        ) : null}
-
-        {analyzeError ? (
-          <ErrorBanner
-            title={
-              analyzeError.code === "CONFIGURATION_ERROR"
-                ? "AI Provider Configuration Required"
-                : "Competency Evidence Extraction Failed"
-            }
-            code={analyzeError.code}
-            message={analyzeError.message}
-            detail={
-              analyzeError.code === "CONFIGURATION_ERROR"
-                ? "Configure GROQ_API_KEY in backend/.env to run transcript analysis. No fabricated results are shown."
-                : analyzeError.detail
-            }
-            onRetry={
-              hasVerifiedTranscript && !isTranscriptDirty
-                ? () => void handleAnalyzeInterview()
-                : undefined
-            }
-          />
-        ) : null}
-
-        {interview.extracted_evidence.length === 0 ? (
-          <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#7A7A7A]">
-            No extracted competency evidence persisted yet. Run{" "}
-            <span className="font-medium text-[#141414]">
-              Extract Competency Evidence
-            </span>{" "}
-            after loading the verified transcript.
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {interview.extracted_evidence.map((item, idx) => (
-              <div
-                key={`${item.competency_key}-${item.question_index}-${idx}`}
-                className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-[#141414]">
-                      Q{item.question_index} · {item.competency_name}
-                    </span>
-                    <StatusBadge
-                      variant={EVIDENCE_BADGE_VARIANTS[item.strength_or_gap]}
-                      label={item.strength_or_gap}
-                    />
+                    <p className="mt-1 leading-5 text-[#141414]">{turn.text}</p>
                   </div>
-                  <span className="font-mono text-[11px] text-[#7A7A7A]">
-                    chars {item.char_start}–{item.char_end}
-                  </span>
-                </div>
-                <p className="text-xs leading-5 text-[#141414]">
-                  {item.summary}
-                </p>
-                <blockquote className="rounded border-l-2 border-[#141414] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#141414]">
-                  &ldquo;{item.excerpt}&rdquo;
-                </blockquote>
-              </div>
-            ))}
+                ))
+              ) : (
+                <pre className="whitespace-pre-wrap font-mono text-xs leading-5 text-[#141414]">
+                  {interview.verified_transcript ||
+                    interview.reference_transcript ||
+                    "No transcription text available."}
+                </pre>
+              )}
+            </div>
           </div>
-        )}
-
-        {transcriptFindings.length > 0 ? (
-          <div className="space-y-2 pt-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#7A7A7A]">
-              Transcript-Level Findings ({transcriptFindings.length})
-            </p>
-            {transcriptFindings.map((finding) => (
-              <div
-                key={finding.id}
-                className="rounded-md border border-[#E7E7E7] bg-[#FFFFFF] p-3 space-y-1.5"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    variant={SEVERITY_VARIANTS[finding.severity]}
-                    label={`${finding.severity.toUpperCase()} severity`}
-                    showDot
-                  />
-                  <StatusBadge
-                    variant="navy"
-                    label={
-                      STAGE2_CATEGORY_LABELS[finding.category] ??
-                      finding.category.replace(/_/g, " ")
-                    }
-                  />
-                  <span className="font-mono text-[11px] text-[#7A7A7A]">
-                    chars {finding.char_start}–{finding.char_end}
-                  </span>
-                </div>
-                <p className="text-xs text-[#141414]">{finding.rationale}</p>
-                <blockquote className="rounded border-l-2 border-[#EF6131] bg-[#F6F6F6] px-2.5 py-1.5 text-xs text-[#141414]">
-                  &ldquo;{finding.excerpt}&rdquo;
-                </blockquote>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </section>
-
-      {/* Seeded Evaluator Feedback & Scores */}
-      <section
-        className="space-y-3 border-t border-[#E7E7E7] pt-4"
-        aria-label="Human Evaluator Feedback and Scores"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#141414]">
-            Human Evaluator Scores &amp; Narrative Feedback
-          </h3>
-          <span className="text-xs text-[#7A7A7A]">
-            {interview.evaluations.length} evaluation
-            {interview.evaluations.length === 1 ? "" : "s"}
-          </span>
         </div>
-
-        {interview.evaluations.length === 0 ? (
-          <div className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3 text-xs text-[#7A7A7A]">
-            No evaluator feedback recorded for this interview.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {interview.evaluations.map((evaluation) => (
-              <div
-                key={evaluation.id}
-                className="rounded-md border border-[#E7E7E7] bg-[#F6F6F6] p-3.5 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E7]/70 pb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-[#141414]">
-                      Evaluator: {evaluation.evaluator_name}
-                    </span>
-                    <StatusBadge
-                      variant="neutral"
-                      label={`Rubric v${evaluation.rubric_version}`}
-                    />
-                  </div>
-                  {evaluation.submitted_at ? (
-                    <span className="text-[11px] text-[#7A7A7A]">
-                      Submitted{" "}
-                      {new Date(evaluation.submitted_at).toLocaleDateString()}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {evaluation.scores.map((scoreEntry) => (
-                    <div
-                      key={scoreEntry.competency_key}
-                      className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#141414]">
-                          {scoreEntry.competency_name}
-                        </span>
-                        <span className="rounded border border-[#141414]/25 bg-[#141414]/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#141414]">
-                          {scoreEntry.score} / 4
-                        </span>
-                      </div>
-                      {scoreEntry.notes ? (
-                        <p className="mt-1 text-[11px] text-[#7A7A7A]">
-                          {scoreEntry.notes}
-                        </p>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="rounded border border-[#E7E7E7] bg-[#FFFFFF] p-3 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
-                    Narrative Evaluator Comment
-                  </p>
-                  <p className="text-xs leading-5 text-[#141414]">
-                    {renderHighlightedComment(
-                      evaluation.comments,
-                      highlightedExcerpts
-                    )}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-      </div>
-    </article>
+      ) : null}
+    </>
   );
 }

@@ -224,7 +224,7 @@ export function RoleIntakeForm({
             </label>
             <div className="flex items-center gap-2">
               {selectedFile ? (
-                <span className="inline-flex items-center gap-2 rounded border border-[#EF6131]/30 bg-[#EF6131]/10 px-2 py-1 text-xs font-medium text-[#EF6131]">
+                <span className="inline-flex items-center gap-2 rounded border border-[#141414]/30 bg-[#141414]/10 px-2 py-1 text-xs font-medium text-[#141414]">
                   <span>Uploaded: {selectedFile.name}</span>
                   <button
                     type="button"

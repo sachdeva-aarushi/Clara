@@ -20,7 +20,7 @@ export default function GlobalError({
           <button
             type="button"
             onClick={reset}
-            className="mt-4 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white hover:bg-[#EF6131]"
+            className="mt-4 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white hover:bg-[#141414]"
           >
             Reload Workspace
           </button>

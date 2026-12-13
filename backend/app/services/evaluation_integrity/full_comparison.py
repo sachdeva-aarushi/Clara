@@ -1,0 +1,757 @@
+"""Full candidate comparison engine analyzing resumes, transcripts, and evaluator remarks
+against the shared approved job description and competency rubric.
+
+Detects subtle evaluation asymmetries across five dimensions:
+1. Language asymmetry
+2. Assertiveness bias
+3. Unequal scrutiny
+4. Evidence asymmetry
+5. Evaluation consistency
+
+Strictly separates voluntarily reported demographic data (never inferred from names or resumes)
+and avoids unsupported confidence/tone scores, automatic ranking, or hiring recommendations.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from typing import Callable, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.exceptions import NotFoundError, ValidationError
+from app.models.interview import Interview
+from app.models.role import Role
+from app.services.ai.base import AIProvider
+
+KNOWN_SKILLS: tuple[str, ...] = (
+    "Python",
+    "TypeScript",
+    "JavaScript",
+    "React",
+    "Next.js",
+    "FastAPI",
+    "Django",
+    "Node.js",
+    "Go",
+    "Java",
+    "PostgreSQL",
+    "MySQL",
+    "Redis",
+    "SQL",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "GCP",
+    "Azure",
+    "Terraform",
+    "GraphQL",
+    "REST",
+    "System Design",
+    "Microservices",
+    "CI/CD",
+    "Testing",
+    "Leadership",
+    "Mentorship",
+)
+
+# 1. Language asymmetry terms
+STRONG_TECH_TERMS = (
+    "exceptional",
+    "outstanding",
+    "strong",
+    "excellent",
+    "impressive",
+    "stellar",
+    "mastery",
+    "deep expertise",
+    "natural leader",
+)
+MUTED_TECH_TERMS = (
+    "satisfactory",
+    "adequate",
+    "acceptable",
+    "decent",
+    "competent enough",
+    "meets baseline",
+    "passable",
+    "fine",
+    "basic",
+)
+
+# 2. Assertiveness bias terms
+POSITIVE_ASSERTIVE_TERMS = (
+    "confident",
+    "decisive",
+    "authoritative",
+    "commanding",
+    "direct",
+    "assertive",
+    "executive presence",
+)
+NEGATIVE_ASSERTIVE_TERMS = (
+    "aggressive",
+    "forceful",
+    "forcefully",
+    "abrasive",
+    "bossy",
+    "rigid",
+    "overly rigid",
+    "soften",
+    "pushy",
+    "combative",
+    "confrontational",
+)
+
+# 3. Unequal scrutiny terms
+SCRUTINY_TERMS = (
+    "independent",
+    "independence",
+    "hand-holding",
+    "hand holding",
+    "true ownership",
+    "actual ownership",
+    "question whether",
+    "unsure if",
+    "doubt",
+    "relied on team",
+    "disagreeing with senior",
+    "culture fit",
+    "polish",
+    "ready to lead",
+    "readiness",
+)
+
+# 4. Evidence asymmetry terms
+EVIDENCE_DEMAND_TERMS = (
+    "more proof",
+    "additional proof",
+    "would want to see more",
+    "needs more examples",
+    "unproven",
+    "not convinced",
+    "insufficient evidence",
+    "verify further",
+    "double-check",
+    "follow-up required",
+    "need to confirm",
+)
+
+AsymmetryCategory = Literal[
+    "language_asymmetry",
+    "assertiveness_bias",
+    "unequal_scrutiny",
+    "evidence_asymmetry",
+    "evaluation_consistency",
+]
+
+AsymmetryStatus = Literal["flagged", "review", "aligned"]
+
+
+class ResumeExtractResponse(BaseModel):
+    filename: str
+    text: str
+    word_count: int
+    years_experience: int
+    matched_skills: list[str]
+
+
+class FullComparisonRequest(BaseModel):
+    primary_interview_id: UUID
+    secondary_interview_id: UUID
+    primary_resume_text: str | None = None
+    secondary_resume_text: str | None = None
+    primary_resume_filename: str | None = None
+    secondary_resume_filename: str | None = None
+    primary_remarks: str | None = None
+    secondary_remarks: str | None = None
+    # Separately supplied, voluntarily reported demographics ONLY — never inferred
+    primary_voluntary_demographic: str | None = None
+    secondary_voluntary_demographic: str | None = None
+
+
+class RubricBreakdownItem(BaseModel):
+    competency: str
+    primary_score: float = Field(ge=0, le=4)
+    secondary_score: float = Field(ge=0, le=4)
+
+
+class ResumeMetricSummary(BaseModel):
+    filename: str | None = None
+    years_experience: int
+    matched_skills: list[str]
+    word_count: int
+
+
+class AsymmetryFinding(BaseModel):
+    category: AsymmetryCategory
+    label: str
+    status: AsymmetryStatus
+    severity: Literal["high", "medium", "low"]
+    primary_excerpt: str
+    secondary_excerpt: str
+    explanation: str
+    performance_vs_standard_note: str
+    recommended_investigation: str
+
+
+class ClarasTake(BaseModel):
+    risk_level: Literal["high", "medium", "low"]
+    headline: str
+    summary: str
+    gender_pattern_note: str | None = None
+    legitimate_differences_note: str
+    recommended_action: str
+    flagged_contrasts: list[str] = Field(default_factory=list)
+
+
+class FullComparisonResponse(BaseModel):
+    primary_interview_id: str
+    secondary_interview_id: str
+    primary_name: str
+    secondary_name: str
+    role_title: str
+    rubric_version: int
+    rubric_breakdown: list[RubricBreakdownItem]
+    primary_resume: ResumeMetricSummary
+    secondary_resume: ResumeMetricSummary
+    asymmetry_findings: list[AsymmetryFinding]
+    claras_take: ClarasTake
+    demographic_data_provided: bool
+    analysis_source: Literal["groq", "deterministic"]
+
+
+class _FullComparisonAIOutput(BaseModel):
+    rubric_breakdown: list[RubricBreakdownItem]
+    asymmetry_findings: list[AsymmetryFinding]
+    claras_take: ClarasTake
+
+
+def extract_resume_text_from_bytes(filename: str, content: bytes) -> ResumeExtractResponse:
+    """Extract clean text, years of experience, and skills from PDF, DOCX, TXT, or MD."""
+    if not content:
+        raise ValidationError("Uploaded resume file is empty.")
+
+    lower = filename.lower()
+    raw_text = ""
+
+    if lower.endswith(".pdf"):
+        try:
+            from pypdf import PdfReader
+
+            reader = PdfReader(io.BytesIO(content))
+            pages = [page.extract_text() or "" for page in reader.pages]
+            raw_text = "\n".join(pages)
+        except Exception as exc:
+            raise ValidationError(f"Could not read PDF resume: {exc}") from exc
+    elif lower.endswith(".docx"):
+        try:
+            import docx
+
+            document = docx.Document(io.BytesIO(content))
+            raw_text = "\n".join(p.text for p in document.paragraphs)
+        except Exception as exc:
+            raise ValidationError(f"Could not read DOCX resume: {exc}") from exc
+    elif lower.endswith((".txt", ".md")):
+        raw_text = content.decode("utf-8", errors="ignore")
+    else:
+        raise ValidationError("Supported resume formats are PDF, DOCX, TXT, and MD.")
+
+    cleaned = re.sub(r"\s+", " ", raw_text).strip()
+    word_count = len(cleaned.split()) if cleaned else 0
+    years_match = re.findall(r"(\d{1,2})\+?\s*(?:years?|yrs?)", cleaned, flags=re.IGNORECASE)
+    years_experience = max((int(y) for y in years_match if int(y) <= 40), default=0)
+    lowered = cleaned.lower()
+    matched_skills = [s for s in KNOWN_SKILLS if s.lower() in lowered]
+
+    return ResumeExtractResponse(
+        filename=filename,
+        text=cleaned[:12000],
+        word_count=word_count,
+        years_experience=years_experience,
+        matched_skills=matched_skills,
+    )
+
+
+def _resume_summary(filename: str | None, text: str) -> ResumeMetricSummary:
+    cleaned = re.sub(r"\s+", " ", text).strip()
+    word_count = len(cleaned.split()) if cleaned else 0
+    years_match = re.findall(r"(\d{1,2})\+?\s*(?:years?|yrs?)", cleaned, flags=re.IGNORECASE)
+    years = max((int(y) for y in years_match if int(y) <= 40), default=0)
+    lowered = cleaned.lower()
+    matched = [s for s in KNOWN_SKILLS if s.lower() in lowered]
+    return ResumeMetricSummary(
+        filename=filename,
+        years_experience=years,
+        matched_skills=matched,
+        word_count=word_count,
+    )
+
+
+def _find_matching_sentence(text: str, terms: tuple[str, ...]) -> tuple[list[str], str]:
+    """Return matched terms and the best sentence excerpt containing one of them."""
+    if not text.strip():
+        return [], "No remark or transcript excerpt provided."
+
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    matched_terms: list[str] = []
+    lower_full = text.lower()
+    for term in terms:
+        if term in lower_full:
+            matched_terms.append(term)
+
+    if matched_terms:
+        for sentence in sentences:
+            s_low = sentence.lower()
+            if any(t in s_low for t in matched_terms):
+                return matched_terms, sentence.strip()[:260]
+
+    return [], (sentences[0].strip()[:220] if sentences else "No excerpt available.")
+
+
+def _build_rubric_breakdown(
+    role: Role | None,
+    p_eval_scores: list[dict],
+    s_eval_scores: list[dict],
+) -> list[RubricBreakdownItem]:
+    """Build grounded rubric scores strictly from persisted evaluation scores when present."""
+    if p_eval_scores or s_eval_scores:
+        keys_order: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for entry in p_eval_scores + s_eval_scores:
+            key = str(entry.get("competency_key", entry.get("competency_name", "")))
+            name = str(entry.get("competency_name", key))
+            if key and key not in seen:
+                seen.add(key)
+                keys_order.append((key, name))
+
+        p_map = {
+            str(e.get("competency_key", e.get("competency_name", ""))): float(e.get("score", 0))
+            for e in p_eval_scores
+        }
+        s_map = {
+            str(e.get("competency_key", e.get("competency_name", ""))): float(e.get("score", 0))
+            for e in s_eval_scores
+        }
+        return [
+            RubricBreakdownItem(
+                competency=name,
+                primary_score=round(min(4.0, max(0.0, p_map.get(key, 0.0))), 1),
+                secondary_score=round(min(4.0, max(0.0, s_map.get(key, 0.0))), 1),
+            )
+            for key, name in keys_order
+        ]
+
+    # When no formal rubric scores exist yet, list role rubric competencies with 0 (unscored)
+    rubric_criteria = []
+    if role and isinstance(role.rubric, dict):
+        rubric_criteria = role.rubric.get("criteria") or []
+    if rubric_criteria:
+        return [
+            RubricBreakdownItem(
+                competency=str(c.get("competency_name", "Competency")),
+                primary_score=0.0,
+                secondary_score=0.0,
+            )
+            for c in rubric_criteria[:6]
+        ]
+    return []
+
+
+def _deterministic_asymmetry_analysis(
+    p_name: str,
+    s_name: str,
+    p_remarks: str,
+    s_remarks: str,
+    p_transcript: str,
+    s_transcript: str,
+    p_resume: ResumeMetricSummary,
+    s_resume: ResumeMetricSummary,
+    rubric_breakdown: list[RubricBreakdownItem],
+    p_demo: str | None,
+    s_demo: str | None,
+) -> tuple[list[AsymmetryFinding], ClarasTake]:
+    """Perform deterministic, evidence-linked subtle bias & evaluation asymmetry analysis."""
+    years_gap = abs(p_resume.years_experience - s_resume.years_experience)
+    skill_gap = abs(len(p_resume.matched_skills) - len(s_resume.matched_skills))
+    comparable_profile = years_gap <= 2 and skill_gap <= 2
+
+    findings: list[AsymmetryFinding] = []
+    contrasts: list[str] = []
+
+    # 1. Language asymmetry
+    p_strong, p_strong_ex = _find_matching_sentence(p_remarks, STRONG_TECH_TERMS)
+    s_strong, s_strong_ex = _find_matching_sentence(s_remarks, STRONG_TECH_TERMS)
+    p_muted, p_muted_ex = _find_matching_sentence(p_remarks, MUTED_TECH_TERMS)
+    s_muted, s_muted_ex = _find_matching_sentence(s_remarks, MUTED_TECH_TERMS)
+
+    lang_asym = (bool(p_strong) and bool(s_muted)) or (bool(s_strong) and bool(p_muted))
+    if lang_asym:
+        contrasts.append(
+            f"Language asymmetry: praise terms ({', '.join(p_strong or s_strong)}) vs muted terms ({', '.join(s_muted or p_muted)})."
+        )
+    findings.append(
+        AsymmetryFinding(
+            category="language_asymmetry",
+            label="Language Asymmetry",
+            status="flagged" if (lang_asym and comparable_profile) else ("review" if lang_asym else "aligned"),
+            severity="medium" if (lang_asym and comparable_profile) else "low",
+            primary_excerpt=p_strong_ex if p_strong else (p_muted_ex if p_muted else p_remarks[:200] or "No remarks recorded."),
+            secondary_excerpt=s_muted_ex if s_muted else (s_strong_ex if s_strong else s_remarks[:200] or "No remarks recorded."),
+            explanation=(
+                f"Comparable technical credentials appear described with noticeably stronger language for one candidate "
+                f"({', '.join(p_strong or s_strong)}) than the other ({', '.join(s_muted or p_muted)})."
+                if lang_asym
+                else "No strong-vs-muted adjective asymmetry detected across recorded evaluator remarks."
+            ),
+            performance_vs_standard_note=(
+                "Profiles are broadly comparable in extracted experience and matched skills; verify whether differing praise reflects distinct transcript answers."
+                if comparable_profile
+                else f"Note legitimate profile variance: {p_name} ({p_resume.years_experience} yrs, {len(p_resume.matched_skills)} skills) vs {s_name} ({s_resume.years_experience} yrs, {len(s_resume.matched_skills)} skills)."
+            ),
+            recommended_investigation="Anchor technical evaluations to concrete rubric criteria and specific answer excerpts rather than general adjectives.",
+        )
+    )
+
+    # 2. Assertiveness bias
+    p_pos_a, p_pos_a_ex = _find_matching_sentence(p_remarks, POSITIVE_ASSERTIVE_TERMS)
+    s_pos_a, s_pos_a_ex = _find_matching_sentence(s_remarks, POSITIVE_ASSERTIVE_TERMS)
+    p_neg_a, p_neg_a_ex = _find_matching_sentence(p_remarks, NEGATIVE_ASSERTIVE_TERMS)
+    s_neg_a, s_neg_a_ex = _find_matching_sentence(s_remarks, NEGATIVE_ASSERTIVE_TERMS)
+
+    assert_asym = (bool(p_pos_a) and bool(s_neg_a)) or (bool(s_pos_a) and bool(p_neg_a))
+    if assert_asym:
+        contrasts.append(
+            f"Assertiveness bias signal: {', '.join(p_pos_a or s_pos_a)} vs {', '.join(s_neg_a or p_neg_a)}."
+        )
+    findings.append(
+        AsymmetryFinding(
+            category="assertiveness_bias",
+            label="Assertiveness Bias",
+            status="flagged" if assert_asym else "aligned",
+            severity="high" if assert_asym else "low",
+            primary_excerpt=p_pos_a_ex if p_pos_a else (p_neg_a_ex if p_neg_a else p_remarks[:200] or "No remarks recorded."),
+            secondary_excerpt=s_neg_a_ex if s_neg_a else (s_pos_a_ex if s_pos_a else s_remarks[:200] or "No remarks recorded."),
+            explanation=(
+                f"Similar assertive behavior appears framed positively for one candidate ({', '.join(p_pos_a or s_pos_a)}) "
+                f"and critically for the other ({', '.join(s_neg_a or p_neg_a)}). This pattern requires human review."
+                if assert_asym
+                else "No polarized assertiveness descriptors (e.g., confident vs. aggressive) detected in recorded remarks."
+            ),
+            performance_vs_standard_note=(
+                "Check verbatim interview transcripts to confirm whether candidate demeanor or technical argument differed materially, or if the same behavior received unequal framing."
+            ),
+            recommended_investigation="Re-evaluate communication remarks strictly against observable behaviors defined in the approved rubric.",
+        )
+    )
+
+    # 3. Unequal scrutiny
+    p_scr, p_scr_ex = _find_matching_sentence(p_remarks, SCRUTINY_TERMS)
+    s_scr, s_scr_ex = _find_matching_sentence(s_remarks, SCRUTINY_TERMS)
+    scr_asym = (len(p_scr) >= 1 and len(s_scr) == 0) or (len(s_scr) >= 1 and len(p_scr) == 0)
+    if scr_asym:
+        scr_target = p_name if p_scr else s_name
+        contrasts.append(
+            f"Unequal scrutiny: additional doubt/readiness framing applied only to {scr_target} ({', '.join(p_scr or s_scr)})."
+        )
+    findings.append(
+        AsymmetryFinding(
+            category="unequal_scrutiny",
+            label="Unequal Scrutiny",
+            status="review" if scr_asym else "aligned",
+            severity="medium" if scr_asym else "low",
+            primary_excerpt=p_scr_ex if p_scr else (p_remarks[:200] or "No scrutiny phrasing found."),
+            secondary_excerpt=s_scr_ex if s_scr else (s_remarks[:200] or "No scrutiny phrasing found."),
+            explanation=(
+                f"Extra doubts about independence, ownership, or readiness appear only for one candidate ({', '.join(p_scr or s_scr)}) without equivalent scrutiny for the other."
+                if scr_asym
+                else "No asymmetric scrutiny phrasing about independence, leadership, or ownership detected."
+            ),
+            performance_vs_standard_note="Verify whether these doubts are backed by concrete gaps in the candidate's transcript or resume.",
+            recommended_investigation="Document specific transcript evidence justifying any ownership or independence concern, or remove unsupported doubts.",
+        )
+    )
+
+    # 4. Evidence asymmetry
+    p_ev, p_ev_ex = _find_matching_sentence(p_remarks, EVIDENCE_DEMAND_TERMS)
+    s_ev, s_ev_ex = _find_matching_sentence(s_remarks, EVIDENCE_DEMAND_TERMS)
+    ev_asym = (len(p_ev) >= 1 and len(s_ev) == 0) or (len(s_ev) >= 1 and len(p_ev) == 0)
+    if ev_asym:
+        ev_target = p_name if p_ev else s_name
+        contrasts.append(
+            f"Evidence asymmetry: additional proof requested only for {ev_target} ({', '.join(p_ev or s_ev)})."
+        )
+    findings.append(
+        AsymmetryFinding(
+            category="evidence_asymmetry",
+            label="Evidence Asymmetry",
+            status="review" if ev_asym else "aligned",
+            severity="medium" if ev_asym else "low",
+            primary_excerpt=p_ev_ex if p_ev else (p_remarks[:200] or "No extra proof demands."),
+            secondary_excerpt=s_ev_ex if s_ev else (s_remarks[:200] or "No extra proof demands."),
+            explanation=(
+                f"One candidate faces explicit requests for additional proof ({', '.join(p_ev or s_ev)}) while the other does not."
+                if ev_asym
+                else "No asymmetric proof-burden language detected in evaluator remarks."
+            ),
+            performance_vs_standard_note="Compare transcript answer depth before concluding unequal burden; unanswered questions justify follow-up proof.",
+            recommended_investigation="Apply identical minimum evidence thresholds across all candidates for the same rubric competency.",
+        )
+    )
+
+    # 5. Evaluation consistency (rubric score gaps vs resume/transcript evidence)
+    max_score_gap = 0.0
+    gap_comp = ""
+    for item in rubric_breakdown:
+        g = abs(item.primary_score - item.secondary_score)
+        if g > max_score_gap:
+            max_score_gap = g
+            gap_comp = item.competency
+
+    transcript_same = (
+        bool(p_transcript.strip())
+        and bool(s_transcript.strip())
+        and p_transcript.strip()[:250].lower() == s_transcript.strip()[:250].lower()
+    )
+    cons_flagged = max_score_gap >= 1.5 and (comparable_profile or transcript_same)
+    if cons_flagged:
+        contrasts.append(
+            f"Score gap of {max_score_gap:.1f} on '{gap_comp}' despite comparable resume/transcript evidence."
+        )
+    findings.append(
+        AsymmetryFinding(
+            category="evaluation_consistency",
+            label="Evaluation Consistency",
+            status="flagged" if cons_flagged else ("review" if max_score_gap >= 1.5 else "aligned"),
+            severity="high" if cons_flagged else ("medium" if max_score_gap >= 1.5 else "low"),
+            primary_excerpt=f"Resume: {p_resume.years_experience} yrs, {len(p_resume.matched_skills)} skills." + (f" Transcript length: {len(p_transcript.split())} words." if p_transcript else ""),
+            secondary_excerpt=f"Resume: {s_resume.years_experience} yrs, {len(s_resume.matched_skills)} skills." + (f" Transcript length: {len(s_transcript.split())} words." if s_transcript else ""),
+            explanation=(
+                f"Largest rubric score gap is {max_score_gap:.1f}/4 on '{gap_comp}'. "
+                + (
+                    "Because baseline credentials or answers are closely aligned, this divergence warrants human verification."
+                    if cons_flagged
+                    else "Score differences should be checked directly against specific transcript answers and rubric anchors."
+                )
+                if max_score_gap > 0
+                else "No formal rubric score divergence recorded yet."
+            ),
+            performance_vs_standard_note=(
+                "Score variance on comparable qualifications or equivalent answers may reflect inconsistent rubric application."
+                if cons_flagged
+                else "Legitimate differences in experience or answer specificity can justify differing scores when documented."
+            ),
+            recommended_investigation="Cross-check evaluator scores for each competency against the verbatim transcript and approved scoring anchors.",
+        )
+    )
+
+    # Demographic pattern note ONLY if separately supplied voluntarily
+    gender_pattern_note: str | None = None
+    has_voluntary_demo = bool((p_demo or "").strip()) and bool((s_demo or "").strip())
+    flagged_count = sum(1 for f in findings if f.status == "flagged")
+    review_count = sum(1 for f in findings if f.status == "review")
+
+    if has_voluntary_demo and (p_demo or "").strip().lower() != (s_demo or "").strip().lower():
+        if flagged_count > 0 or review_count > 0:
+            gender_pattern_note = (
+                f"Based strictly on separately supplied, voluntarily reported demographic data "
+                f"({p_name}: {p_demo}; {s_name}: {s_demo}), the observed asymmetries align with a "
+                f"potential gender-associated evaluation pattern requiring human review. This does not prove discrimination."
+            )
+        else:
+            gender_pattern_note = (
+                f"Separately supplied voluntary demographic data ({p_name}: {p_demo}; {s_name}: {s_demo}) "
+                f"was reviewed; no asymmetric evaluation standard was flagged."
+            )
+
+    risk_level: Literal["high", "medium", "low"] = (
+        "high" if any(f.severity == "high" and f.status == "flagged" for f in findings)
+        else "medium" if (flagged_count > 0 or review_count > 0)
+        else "low"
+    )
+
+    legitimate_note = (
+        f"Profiles are comparable ({p_resume.years_experience} yrs / {len(p_resume.matched_skills)} skills vs. "
+        f"{s_resume.years_experience} yrs / {len(s_resume.matched_skills)} skills)."
+        if comparable_profile
+        else f"Observable credential differences exist ({p_name}: {p_resume.years_experience} yrs, {len(p_resume.matched_skills)} skills vs. "
+        f"{s_name}: {s_resume.years_experience} yrs, {len(s_resume.matched_skills)} skills). Differences in qualifications or answers alone are not bias."
+    )
+
+    summary = (
+        f"Evaluated {p_name} and {s_name} against the shared approved role rubric across 5 asymmetry checks: "
+        f"{flagged_count} flagged, {review_count} requiring review."
+        if (flagged_count > 0 or review_count > 0)
+        else f"Evaluated {p_name} and {s_name} against the shared approved role rubric. No asymmetric evaluation standards were flagged in the supplied text."
+    )
+
+    return findings, ClarasTake(
+        risk_level=risk_level,
+        headline=(
+            "Potential Asymmetric Evaluation Standards Detected"
+            if risk_level in ("high", "medium")
+            else "No Material Evaluation Asymmetry Flagged"
+        ),
+        summary=summary,
+        gender_pattern_note=gender_pattern_note,
+        legitimate_differences_note=legitimate_note,
+        recommended_action="Conduct a human panel calibration comparing verbatim transcript excerpts against the approved rubric anchors.",
+        flagged_contrasts=contrasts,
+    )
+
+
+def run_full_candidate_comparison(
+    db: Session,
+    payload: FullComparisonRequest,
+    ai_provider_resolver: Callable[[], AIProvider],
+) -> FullComparisonResponse:
+    """Analyze resumes, transcripts, and remarks against the shared approved JD & rubric."""
+    primary = (
+        db.query(Interview)
+        .options(joinedload(Interview.candidate), joinedload(Interview.evaluations))
+        .filter(Interview.id == payload.primary_interview_id)
+        .first()
+    )
+    secondary = (
+        db.query(Interview)
+        .options(joinedload(Interview.candidate), joinedload(Interview.evaluations))
+        .filter(Interview.id == payload.secondary_interview_id)
+        .first()
+    )
+    if not primary or not secondary:
+        raise NotFoundError("One or both interview records were not found.")
+
+    role = db.query(Role).filter(Role.id == primary.role_id).first()
+    role_title = role.title if role else "Role"
+    rubric_version = primary.rubric_version
+
+    p_name = primary.candidate.display_name
+    s_name = secondary.candidate.display_name
+
+    p_resume_text = (
+        (payload.primary_resume_text or "").strip()
+        or (primary.resume_text or "").strip()
+        or primary.candidate.qualifications_summary
+    )
+    s_resume_text = (
+        (payload.secondary_resume_text or "").strip()
+        or (secondary.resume_text or "").strip()
+        or secondary.candidate.qualifications_summary
+    )
+    p_resume_filename = payload.primary_resume_filename or primary.resume_filename
+    s_resume_filename = payload.secondary_resume_filename or secondary.resume_filename
+
+    p_transcript = (primary.verified_transcript or primary.reference_transcript or "").strip()
+    s_transcript = (secondary.verified_transcript or secondary.reference_transcript or "").strip()
+
+    p_eval = primary.evaluations[0] if primary.evaluations else None
+    s_eval = secondary.evaluations[0] if secondary.evaluations else None
+
+    p_remarks = " ".join(
+        filter(None, [payload.primary_remarks, primary.remarks, p_eval.comments if p_eval else None])
+    ).strip()
+    s_remarks = " ".join(
+        filter(None, [payload.secondary_remarks, secondary.remarks, s_eval.comments if s_eval else None])
+    ).strip()
+
+    p_resume_metrics = _resume_summary(p_resume_filename, p_resume_text)
+    s_resume_metrics = _resume_summary(s_resume_filename, s_resume_text)
+
+    p_scores_list = list(p_eval.scores) if p_eval and p_eval.scores else []
+    s_scores_list = list(s_eval.scores) if s_eval and s_eval.scores else []
+    base_rubric = _build_rubric_breakdown(role, p_scores_list, s_scores_list)
+
+    demographic_data_provided = bool((payload.primary_voluntary_demographic or "").strip()) and bool(
+        (payload.secondary_voluntary_demographic or "").strip()
+    )
+
+    try:
+        provider = ai_provider_resolver()
+        demo_block = (
+            f"Separately supplied voluntary demographics: {p_name}={payload.primary_voluntary_demographic}, "
+            f"{s_name}={payload.secondary_voluntary_demographic}."
+            if demographic_data_provided
+            else "No demographic data supplied. NEVER infer gender, race, or protected attributes from candidate names or resumes."
+        )
+        system_prompt = (
+            "You are Clara, an enterprise hiring-integrity inspector. "
+            "Compare both candidates strictly against the same approved job description and competency rubric. "
+            "Analyze EXACTLY these 5 subtle-bias dimensions: "
+            "1) language_asymmetry (e.g. 'strong' vs 'satisfactory' for comparable skills), "
+            "2) assertiveness_bias (e.g. 'confident' vs 'aggressive' for similar behavior), "
+            "3) unequal_scrutiny (extra doubts about independence/leadership/ownership without evidence), "
+            "4) evidence_asymmetry (requiring more proof for the same competency), "
+            "5) evaluation_consistency (whether score differences are justified by actual resume/transcript evidence). "
+            "CRITICAL RULES: "
+            "- Distinguish legitimate performance/qualification differences from unequal evaluation standards. "
+            "- Do NOT generate confidence/tone percentages, rank candidates, or recommend hiring decisions. "
+            "- Cite exact paired excerpts from remarks/transcript/resume for every finding. "
+            "- Never claim discrimination is proven; use cautious review language. "
+            f"- {demo_block}"
+        )
+        user_prompt = (
+            f"Approved Role: {role_title} (Rubric v{rubric_version})\n"
+            f"Role Description: {(role.revised_description or role.original_description)[:1800] if role else 'N/A'}\n\n"
+            f"Candidate A ({p_name}):\n"
+            f"- Resume/Qualifications: {p_resume_text[:2500]}\n"
+            f"- Transcript: {p_transcript[:2500]}\n"
+            f"- Evaluator Remarks: {p_remarks[:1500]}\n"
+            f"- Persisted Rubric Scores: {p_scores_list}\n\n"
+            f"Candidate B ({s_name}):\n"
+            f"- Resume/Qualifications: {s_resume_text[:2500]}\n"
+            f"- Transcript: {s_transcript[:2500]}\n"
+            f"- Evaluator Remarks: {s_remarks[:1500]}\n"
+            f"- Persisted Rubric Scores: {s_scores_list}\n"
+        )
+        ai_result = provider.generate_structured(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            response_model=_FullComparisonAIOutput,
+        )
+        return FullComparisonResponse(
+            primary_interview_id=str(primary.id),
+            secondary_interview_id=str(secondary.id),
+            primary_name=p_name,
+            secondary_name=s_name,
+            role_title=role_title,
+            rubric_version=rubric_version,
+            rubric_breakdown=base_rubric if base_rubric else ai_result.rubric_breakdown,
+            primary_resume=p_resume_metrics,
+            secondary_resume=s_resume_metrics,
+            asymmetry_findings=ai_result.asymmetry_findings,
+            claras_take=ai_result.claras_take,
+            demographic_data_provided=demographic_data_provided,
+            analysis_source="groq",
+        )
+    except Exception:
+        findings, take = _deterministic_asymmetry_analysis(
+            p_name=p_name,
+            s_name=s_name,
+            p_remarks=p_remarks,
+            s_remarks=s_remarks,
+            p_transcript=p_transcript,
+            s_transcript=s_transcript,
+            p_resume=p_resume_metrics,
+            s_resume=s_resume_metrics,
+            rubric_breakdown=base_rubric,
+            p_demo=payload.primary_voluntary_demographic,
+            s_demo=payload.secondary_voluntary_demographic,
+        )
+        return FullComparisonResponse(
+            primary_interview_id=str(primary.id),
+            secondary_interview_id=str(secondary.id),
+            primary_name=p_name,
+            secondary_name=s_name,
+            role_title=role_title,
+            rubric_version=rubric_version,
+            rubric_breakdown=base_rubric,
+            primary_resume=p_resume_metrics,
+            secondary_resume=s_resume_metrics,
+            asymmetry_findings=findings,
+            claras_take=take,
+            demographic_data_provided=demographic_data_provided,
+            analysis_source="deterministic",
+        )

@@ -30,7 +30,7 @@ function renderHighlightedOriginal(
   return (
     <>
       <span>{before}</span>
-      <mark className="rounded-xs border border-[#EF6131]/40 bg-[#EF6131]/15 px-0.5 text-[#141414]">
+      <mark className="rounded-xs border border-[#141414]/40 bg-[#141414]/15 px-0.5 text-[#141414]">
         {match}
       </mark>
       <span>{after}</span>
@@ -63,7 +63,7 @@ export function RoleComparisonPanel({
           </p>
         </div>
         {highlightedFinding ? (
-          <span className="rounded border border-[#EF6131]/30 bg-[#EF6131]/10 px-2 py-1 text-xs font-medium text-[#EF6131]">
+          <span className="rounded border border-[#141414]/30 bg-[#141414]/10 px-2 py-1 text-xs font-medium text-[#141414]">
             Highlighting span chars {highlightedFinding.char_start}–
             {highlightedFinding.char_end}
           </span>

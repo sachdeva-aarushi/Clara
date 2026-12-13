@@ -20,8 +20,8 @@ interface WorkforceHiringTabProps {
 
 const GROUP_COLORS: Record<string, string> = {
   Men: "#141414",
-  Women: "#EF6131",
-  "Non-binary / Other": "#EF6131",
+  Women: "#141414",
+  "Non-binary / Other": "#141414",
 };
 
 export function WorkforceHiringTab({
@@ -136,7 +136,7 @@ export function WorkforceHiringTab({
                   <td className="px-3 py-2.5 font-medium text-[#141414]">
                     <div>{row.demographic_group}</div>
                     {row.is_suppressed ? (
-                      <div className="text-[11px] text-[#EF6131]">
+                      <div className="text-[11px] text-[#141414]">
                         {row.suppression_reason ?? "Suppressed (< min cohort)"}
                       </div>
                     ) : null}
@@ -164,7 +164,7 @@ export function WorkforceHiringTab({
                       ? "Suppressed"
                       : `${row.hired_count} (${row.offer_to_hired_pct?.toFixed(1) ?? "—"}%)`}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-semibold text-[#EF6131]">
+                  <td className="px-3 py-2.5 text-right font-semibold text-[#141414]">
                     {row.is_suppressed || row.applied_to_hired_pct === null
                       ? "Suppressed"
                       : `${row.applied_to_hired_pct.toFixed(1)}%`}
@@ -176,7 +176,7 @@ export function WorkforceHiringTab({
         </div>
 
         <div className="mt-4 flex items-start gap-2 rounded border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2.5 text-[11px] leading-5 text-[#7A7A7A]">
-          <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EF6131]" />
+          <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141414]" />
           <span>
             Aggregate funnel metrics are computed strictly from voluntarily
             self-reported demographic records ({representation.funnel_coverage.reported_count} of{" "}

@@ -63,8 +63,8 @@ export function EvaluationOverviewCards({
 
   const chartData = [
     { name: "Strength", count: ratingCounts.strength, fill: "#141414" },
-    { name: "Adequate", count: ratingCounts.adequate, fill: "#7A7A7A" },
-    { name: "Gap", count: ratingCounts.gap, fill: "#EF6131" },
+    { name: "Adequate", count: ratingCounts.adequate, fill: "#525252" },
+    { name: "Gap", count: ratingCounts.gap, fill: "#7A7A7A" },
     { name: "Unclear", count: ratingCounts.unclear, fill: "#D4D4D4" },
   ];
 
@@ -84,60 +84,60 @@ export function EvaluationOverviewCards({
             </p>
           </div>
 
-          <div className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5">
-            <p className="text-[10px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
+          <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.28)] transition-all duration-200 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold tracking-wider text-[#A3A3A3] uppercase">
               Scheduled
             </p>
-            <p className="mt-2.5 text-3xl font-semibold text-[#141414]">
+            <p className="mt-2.5 text-3xl font-semibold text-white">
               {scheduledInterviews}
             </p>
-            <p className="mt-1.5 text-[11px] text-[#7A7A7A]">
+            <p className="mt-1.5 text-[11px] text-[#D4D4D4]">
               Awaiting transcript
             </p>
           </div>
 
-          <div className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5">
-            <p className="text-[10px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
+          <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.28)] transition-all duration-200 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold tracking-wider text-[#A3A3A3] uppercase">
               Completed
             </p>
-            <p className="mt-2.5 text-3xl font-semibold text-[#141414]">
+            <p className="mt-2.5 text-3xl font-semibold text-white">
               {completedInterviews}
             </p>
-            <p className="mt-1.5 text-[11px] text-[#7A7A7A]">
+            <p className="mt-1.5 text-[11px] text-[#D4D4D4]">
               Transcript verified
             </p>
           </div>
 
-          <div className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5">
-            <p className="text-[10px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
+          <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.28)] transition-all duration-200 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold tracking-wider text-[#A3A3A3] uppercase">
               Analysed
             </p>
-            <p className="mt-2.5 text-3xl font-semibold text-[#141414]">
+            <p className="mt-2.5 text-3xl font-semibold text-white">
               {analyzedInterviews}
             </p>
-            <p className="mt-1.5 text-[11px] text-[#7A7A7A]">
+            <p className="mt-1.5 text-[11px] text-[#D4D4D4]">
               Rubric evidence mapped
             </p>
           </div>
 
-          <div className="rounded-[18px] border border-[#EF6131] bg-[#EF6131] p-4 text-white shadow-[0_14px_32px_-10px_rgba(239,97,49,0.35)] transition-all duration-200 hover:-translate-y-0.5">
-            <p className="text-[10px] font-semibold tracking-wider text-white/85 uppercase">
+          <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.28)] transition-all duration-200 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold tracking-wider text-[#A3A3A3] uppercase">
               Open Findings
             </p>
-            <p className="mt-2.5 text-3xl font-semibold">{openFindings}</p>
-            <p className="mt-1.5 text-[11px] text-white/90">
+            <p className="mt-2.5 text-3xl font-semibold text-white">{openFindings}</p>
+            <p className="mt-1.5 text-[11px] text-[#D4D4D4]">
               Inconsistencies flagged
             </p>
           </div>
 
-          <div className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5">
-            <p className="text-[10px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
+          <div className="rounded-[18px] border border-[#141414] bg-[#141414] p-4 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.28)] transition-all duration-200 hover:-translate-y-0.5">
+            <p className="text-[10px] font-semibold tracking-wider text-[#A3A3A3] uppercase">
               Pending Reviews
             </p>
-            <p className="mt-2.5 text-3xl font-semibold text-[#141414]">
+            <p className="mt-2.5 text-3xl font-semibold text-white">
               {pendingHumanReviews}
             </p>
-            <p className="mt-1.5 text-[11px] text-[#EF6131]">
+            <p className="mt-1.5 text-[11px] text-[#D4D4D4]">
               Human action needed
             </p>
           </div>

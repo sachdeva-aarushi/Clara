@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ShieldCheckIcon } from "@/components/shared/icons";
 import { ApiClientError, chatWithClara } from "@/lib/api/client";
@@ -59,6 +59,16 @@ const SUGGESTED_QUESTIONS: Record<PageContextType, string[]> = {
     "Summarize the compensation and leadership findings.",
   ],
 };
+
+export interface OpenClaraDetail {
+  question?: string;
+  autoSend?: boolean;
+}
+
+export function openTalkToClara(detail?: OpenClaraDetail) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent<OpenClaraDetail>("clara:open", { detail }));
+}
 
 export function TalkToClaraWidget() {
   const pathname = usePathname();
@@ -127,6 +137,23 @@ export function TalkToClaraWidget() {
     void askQuestion(question);
   }
 
+  useEffect(() => {
+    function onClaraOpen(event: Event) {
+      const custom = event as CustomEvent<OpenClaraDetail | undefined>;
+      setOpen(true);
+      const q = custom.detail?.question?.trim();
+      if (q) {
+        if (custom.detail?.autoSend) {
+          void askQuestion(q);
+        } else {
+          setQuestion(q);
+        }
+      }
+    }
+    window.addEventListener("clara:open", onClaraOpen);
+    return () => window.removeEventListener("clara:open", onClaraOpen);
+  });
+
   return (
     <>
       {/* Persistent Floating Button on Right Side */}
@@ -134,9 +161,9 @@ export function TalkToClaraWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Talk to Clara"
-        className="no-print fixed right-6 bottom-6 z-40 inline-flex items-center gap-2.5 rounded-full border border-[#141414] bg-[#141414] px-5 py-3 text-xs font-semibold text-white shadow-[0_14px_32px_-8px_rgba(20,20,20,0.4)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131] hover:border-[#EF6131] print:hidden"
+        className="no-print fixed right-6 bottom-6 z-40 inline-flex items-center gap-2.5 rounded-full border border-[#141414] bg-[#141414] px-5 py-3 text-xs font-semibold text-white shadow-[0_14px_32px_-8px_rgba(20,20,20,0.4)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414] hover:border-[#141414] print:hidden"
       >
-        <span className="h-2 w-2 rounded-full bg-[#EF6131]" aria-hidden="true" />
+        <span className="h-2 w-2 rounded-full bg-[#141414]" aria-hidden="true" />
         <span>Talk to Clara</span>
       </button>
 
@@ -148,7 +175,7 @@ export function TalkToClaraWidget() {
         >
           <div className="flex items-center justify-between border-b border-[#E7E7E7] bg-[#141414] px-5 py-4 text-white">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EF6131] text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#141414] text-white">
                 <ShieldCheckIcon className="h-4 w-4" />
               </div>
               <div>
@@ -179,7 +206,7 @@ export function TalkToClaraWidget() {
                   type="button"
                   onClick={() => void askQuestion(prompt)}
                   disabled={isSending}
-                  className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-[11px] font-medium text-[#141414] transition-colors hover:border-[#EF6131] hover:text-[#EF6131] disabled:opacity-60"
+                  className="rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-3 py-1 text-[11px] font-medium text-[#141414] transition-colors hover:border-[#141414] hover:text-[#141414] disabled:opacity-60"
                 >
                   {prompt}
                 </button>
@@ -203,7 +230,7 @@ export function TalkToClaraWidget() {
                     msg.role === "user"
                       ? "ml-6 bg-[#141414] text-white"
                       : msg.isError
-                        ? "border border-[#EF6131]/50 bg-[#FFF5F2] text-[#141414]"
+                        ? "border border-[#141414]/50 bg-[#F6F6F6] text-[#141414]"
                         : "mr-4 border border-[#E7E7E7] bg-[#F6F6F6] text-[#141414]"
                   }`}
                 >
@@ -229,7 +256,7 @@ export function TalkToClaraWidget() {
                           key={`${cit.record_id}-${idx}`}
                           className="rounded-xl border border-[#E7E7E7] bg-[#FFFFFF] p-2.5"
                         >
-                          <div className="flex items-center justify-between text-[10px] font-semibold text-[#EF6131]">
+                          <div className="flex items-center justify-between text-[10px] font-semibold text-[#141414]">
                             <span>{cit.label}</span>
                             <span className="text-[#7A7A7A]">
                               {cit.source_type}
@@ -262,7 +289,7 @@ export function TalkToClaraWidget() {
               <button
                 type="submit"
                 disabled={isSending || question.trim().length < 3}
-                className="rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#EF6131] disabled:opacity-50"
+                className="rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#141414] disabled:opacity-50"
               >
                 {isSending ? "..." : "Ask"}
               </button>

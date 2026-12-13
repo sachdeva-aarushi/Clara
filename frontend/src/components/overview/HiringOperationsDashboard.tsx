@@ -5,13 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ErrorBanner,
   LoadingState,
-  StatusBadge,
 } from "@/components/shared";
 import {
   ArrowRightIcon,
   RefreshCwIcon,
   SearchIcon,
-  ShieldCheckIcon,
 } from "@/components/shared/icons";
 import { ApiClientError, getOverview } from "@/lib/api/client";
 import type { HiringOperationsOverviewResponse } from "@/types/api";
@@ -253,28 +251,6 @@ export function HiringOperationsDashboard() {
             findings={filteredFindings}
             recentActivity={data.recent_activity}
           />
-
-          {/* Human Assurance & Synthetic Demo Footer */}
-          <section className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-4 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] transition-all duration-200">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
-                <p className="text-xs leading-5 text-[#7A7A7A]">
-                  Clara supports human-led hiring governance and does not rank,
-                  select, or reject candidates. All Northstar Technologies
-                  requisitions, candidates, interviews, and workforce figures
-                  are{" "}
-                  <span className="font-semibold text-[#141414]">
-                    Synthetic demo data
-                  </span>
-                  .
-                </p>
-              </div>
-              {data.is_demo ? (
-                <StatusBadge variant="teal" label="Synthetic demo data" showDot />
-              ) : null}
-            </div>
-          </section>
         </>
       ) : null}
     </div>

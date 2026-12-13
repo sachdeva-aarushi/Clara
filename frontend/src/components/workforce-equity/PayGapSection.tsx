@@ -162,7 +162,7 @@ export function PayGapSection({ data }: PayGapSectionProps) {
                 <Bar
                   dataKey="medianTotal"
                   name="Median Total Comp"
-                  fill="#EF6131"
+                  fill="#525252"
                   radius={[3, 3, 0, 0]}
                 />
               </BarChart>

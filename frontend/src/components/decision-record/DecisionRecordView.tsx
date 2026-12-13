@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { openTalkToClara } from "@/components/layout/TalkToClaraWidget";
 import { StatusBadge } from "@/components/shared";
 import {
   AlertTriangleIcon,
@@ -78,6 +80,8 @@ export function DecisionRecordView({
   onSignOff,
 }: DecisionRecordViewProps) {
   const snap = record.compiled_snapshot;
+  const [showAssessments, setShowAssessments] = useState(false);
+  const [showCompiledInputs, setShowCompiledInputs] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -126,7 +130,7 @@ export function DecisionRecordView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#EF6131] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#141414]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#141414]"
               >
                 <FileTextIcon className="h-3.5 w-3.5" />
                 <span>Print / Save PDF</span>
@@ -162,7 +166,7 @@ export function DecisionRecordView({
         </div>
 
         <div className="flex items-start gap-2.5 bg-[#F6F6F6] px-6 py-3.5 text-xs text-[#7A7A7A]">
-          <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
+          <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#141414]" />
           <p>
             <span className="font-semibold text-[#141414]">
               Human-Only Hiring Authority:
@@ -177,10 +181,10 @@ export function DecisionRecordView({
       {!record.is_complete ? (
         <section
           aria-label="Completeness and Blocking Items"
-          className="rounded-[18px] border border-[#EF6131]/50 border-l-4 border-l-[#EF6131] bg-[#FFF5F2] p-5 shadow-[0_10px_28px_-10px_rgba(239,97,49,0.16)] space-y-3"
+          className="rounded-[18px] border border-[#141414]/50 border-l-4 border-l-[#141414] bg-[#F6F6F6] p-5 shadow-[0_10px_28px_-10px_rgba(239,97,49,0.16)] space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[#EF6131]">
+            <div className="flex items-center gap-2 text-[#141414]">
               <AlertTriangleIcon className="h-4 w-4 shrink-0" />
               <h3 className="text-sm font-semibold">
                 Incomplete Record — Human Approval Blocked Until Resolved
@@ -198,7 +202,7 @@ export function DecisionRecordView({
               {record.missing_evidence.map((item) => (
                 <div
                   key={item.code}
-                  className="rounded-xl border border-[#EF6131]/30 bg-[#FFFFFF] p-3 text-xs"
+                  className="rounded-xl border border-[#141414]/30 bg-[#FFFFFF] p-3 text-xs"
                 >
                   <p className="font-semibold text-[#141414]">
                     Missing ({item.source}): {item.code}
@@ -228,15 +232,29 @@ export function DecisionRecordView({
               Compiled strictly from persisted role, transcript, and evaluation inputs
             </p>
           </div>
-          <StatusBadge
-            variant={record.candidate_explanation_unlocked ? "ok" : "orange"}
-            label={
-              record.candidate_explanation_unlocked
-                ? "Candidate Explanation Unlocked"
-                : "Candidate Explanation Locked"
-            }
-            showDot
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                openTalkToClara({
+                  question: `Summarize the evidence and any open findings blocking sign-off for ${snap.candidate_name} (${snap.role_title}).`,
+                  autoSend: true,
+                })
+              }
+              className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:border-[#141414] hover:bg-[#141414]"
+            >
+              Ask Clara
+            </button>
+            <StatusBadge
+              variant={record.candidate_explanation_unlocked ? "ok" : "orange"}
+              label={
+                record.candidate_explanation_unlocked
+                  ? "Candidate Explanation Unlocked"
+                  : "Candidate Explanation Locked"
+              }
+              showDot
+            />
+          </div>
         </div>
 
         <div className="space-y-5 p-6">
@@ -249,12 +267,63 @@ export function DecisionRecordView({
             </p>
           </div>
 
+          {/* Visual Competency Score Summary */}
+          {snap.evaluation_scores.length > 0 ? (
+            <div className="rounded-2xl border border-[#E7E7E7] bg-[#FFFFFF] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
+                  Visual Competency Score Summary ({snap.evaluator_name ?? "Evaluator"})
+                </p>
+                <span className="text-[11px] font-medium text-[#7A7A7A]">
+                  Rubric Scale 0–4
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {snap.evaluation_scores.map((s) => (
+                  <div
+                    key={s.competency_key}
+                    className="rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] p-2.5"
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#141414]">
+                      <span className="truncate pr-2">{s.competency_name}</span>
+                      <span
+                        className={
+                          s.score <= 2 ? "text-[#141414]" : "text-[#141414]"
+                        }
+                      >
+                        {s.score}/4
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E7E7E7]">
+                      <div
+                        className={`h-full rounded-full ${
+                          s.score <= 2 ? "bg-[#141414]" : "bg-[#141414]"
+                        }`}
+                        style={{ width: `${(s.score / 4) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="space-y-3">
-            <h3 className="text-[11px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
-              Competency-by-Competency Grounded Assessments (
-              {record.rationale_draft.competency_assessments.length})
-            </h3>
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[11px] font-semibold tracking-wider text-[#7A7A7A] uppercase">
+                Competency-by-Competency Grounded Assessments (
+                {record.rationale_draft.competency_assessments.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAssessments((prev) => !prev)}
+                className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-1 text-[11px] font-semibold text-[#141414] hover:border-[#141414]"
+              >
+                {showAssessments ? "Hide Assessments" : "Expand Evidence Assessments"}
+              </button>
+            </div>
+            {showAssessments ? (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {record.rationale_draft.competency_assessments.map((item, idx) => (
                 <div
                   key={`${item.competency_key}-${idx}`}
@@ -286,14 +355,15 @@ export function DecisionRecordView({
                   <p className="text-xs leading-5 text-[#141414]">
                     {item.evidence_summary}
                   </p>
-                  <p className="rounded-xl border-l-2 border-[#EF6131] bg-[#F6F6F6] px-3 py-2 font-mono text-[11px] text-[#7A7A7A]">
+                  <p className="rounded-xl border-l-2 border-[#141414] bg-[#F6F6F6] px-3 py-2 font-mono text-[11px] text-[#7A7A7A]">
                     {item.source_type === "missing"
                       ? "No stored source excerpt available."
                       : `"${item.source_excerpt}" (chars ${item.char_start ?? 0}–${item.char_end ?? 0})`}
                   </p>
                 </div>
               ))}
-            </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -311,7 +381,7 @@ export function DecisionRecordView({
                 <p className="text-[11px] font-semibold tracking-wider text-[#141414] uppercase">
                   Candidate-Facing Explanation Draft
                 </p>
-                <span className="text-[11px] font-medium text-[#EF6131]">
+                <span className="text-[11px] font-medium text-[#141414]">
                   {record.candidate_explanation_unlocked
                     ? "Approved for sharing"
                     : "Requires human approval before sharing"}
@@ -325,22 +395,36 @@ export function DecisionRecordView({
         </div>
       </section>
 
-      {/* Human-Entered Evaluations, Role Criteria & Transcript Evidence */}
+      {/* Collapsible Human-Entered Evaluations, Role Criteria & Transcript Evidence */}
       <section
         aria-labelledby="compiled-inputs-heading"
         className="rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-6 shadow-[0_12px_30px_-10px_rgba(20,20,20,0.08)] space-y-5"
       >
-        <div className="border-b border-[#E7E7E7] pb-3">
-          <h2
-            id="compiled-inputs-heading"
-            className="text-base font-semibold text-[#141414]"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2
+              id="compiled-inputs-heading"
+              className="text-base font-semibold text-[#141414]"
+            >
+              Approved Rubric, Human Scores &amp; Transcript Evidence
+            </h2>
+            <p className="mt-0.5 text-xs text-[#7A7A7A]">
+              Rubric v{snap.rubric_version} · {snap.evaluation_scores.length} scores · {snap.extracted_evidence.length} transcript evidence items
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCompiledInputs((prev) => !prev)}
+            className="rounded-full border border-[#E7E7E7] bg-[#F6F6F6] px-3.5 py-1.5 text-xs font-semibold text-[#141414] hover:border-[#141414]"
           >
-            Human-Entered Evaluations, Approved Rubric &amp; Transcript Evidence
-          </h2>
-          <p className="mt-0.5 text-xs text-[#7A7A7A]">
-            Distinguishes human evaluator scores and comments from AI-compiled summaries
-          </p>
+            {showCompiledInputs
+              ? "Hide Compiled Inputs"
+              : "Expand Role Brief & Transcript Evidence"}
+          </button>
         </div>
+
+        {showCompiledInputs ? (
+          <>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="space-y-2 rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4">
@@ -358,7 +442,7 @@ export function DecisionRecordView({
               {snap.evaluator_name ?? "No Evaluator"})
             </p>
             {snap.evaluation_scores.length === 0 ? (
-              <p className="text-xs text-[#EF6131]">
+              <p className="text-xs text-[#141414]">
                 No human-entered evaluation scores stored.
               </p>
             ) : (
@@ -392,7 +476,7 @@ export function DecisionRecordView({
             Verified Transcript Evidence ({snap.extracted_evidence.length})
           </h3>
           {snap.extracted_evidence.length === 0 ? (
-            <p className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#EF6131]">
+            <p className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#141414]">
               No transcript-to-competency evidence extracted yet.
             </p>
           ) : (
@@ -414,6 +498,8 @@ export function DecisionRecordView({
             </div>
           )}
         </div>
+          </>
+        ) : null}
       </section>
 
       <FindingResolutionList

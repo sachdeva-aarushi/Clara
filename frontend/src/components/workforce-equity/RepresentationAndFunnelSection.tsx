@@ -17,7 +17,7 @@ interface RepresentationAndFunnelSectionProps {
   data: RepresentationAnalyticsResponse;
 }
 
-const CHART_PALETTE = ["#141414", "#EF6131", "#7A7A7A", "#EF6131"] as const;
+const CHART_PALETTE = ["#141414", "#141414", "#7A7A7A", "#141414"] as const;
 
 function formatPct(val: number | null): string {
   return val === null ? "—" : `${val.toFixed(1)}%`;
@@ -246,7 +246,7 @@ export function RepresentationAndFunnelSection({
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="Applied" fill="#141414" radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Screen" fill="#7A7A7A" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="Onsite" fill="#EF6131" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="Onsite" fill="#525252" radius={[3, 3, 0, 0]} />
                   <Bar dataKey="Hired" fill="#141414" radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

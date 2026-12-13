@@ -52,9 +52,9 @@ export function WorkforceCompensationTab({
   return (
     <div className="space-y-6">
       {compensationFindings.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#EF6131/35] bg-[#FFF5F2] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#141414/35] bg-[#F6F6F6] p-4">
           <div className="flex items-start gap-2.5">
-            <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
+            <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#141414]" />
             <div>
               <p className="text-xs font-semibold text-[#141414]">
                 {compensationFindings.length} Comparable-Cohort Compensation Signal(s) Detected
@@ -67,7 +67,7 @@ export function WorkforceCompensationTab({
           <button
             type="button"
             onClick={onInspectFindings}
-            className="rounded-md border border-[#EF6131] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] hover:bg-[#FFF5F2]"
+            className="rounded-md border border-[#141414] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141414] hover:bg-[#F6F6F6]"
           >
             Inspect in Anomalies &amp; Findings
           </button>
@@ -133,7 +133,7 @@ export function WorkforceCompensationTab({
                     dataKey="bonus"
                     name="Mean Bonus"
                     stackId="comp"
-                    fill="#EF6131"
+                    fill="#525252"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={48}
                   />
@@ -176,7 +176,7 @@ export function WorkforceCompensationTab({
                         ? "Suppressed"
                         : formatCurrency(row.mean_bonus)}
                     </td>
-                    <td className="px-3 py-2.5 text-right text-[#EF6131]">
+                    <td className="px-3 py-2.5 text-right text-[#141414]">
                       {row.is_suppressed || row.bonus_share_pct === null
                         ? "—"
                         : `${row.bonus_share_pct.toFixed(1)}%`}

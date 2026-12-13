@@ -95,7 +95,7 @@ export function SidebarNav() {
             >
               <Icon
                 className={`h-4 w-4 shrink-0 ${
-                  active ? "text-[#EF6131]" : "text-[#7A7A7A]"
+                  active ? "text-[#141414]" : "text-[#7A7A7A]"
                 }`}
               />
               <span className="whitespace-nowrap">{item.label}</span>
