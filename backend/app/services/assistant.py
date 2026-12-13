@@ -425,9 +425,10 @@ def chat_with_clara(
     try:
         llm_output = ai_provider.generate_structured(
             ASSISTANT_SYSTEM_PROMPT,
-            user_prompt,
+            user_prompt[:6000],
             AssistantLLMOutput,
             temperature=0.1,
+            max_tokens=1500,
         )
     except AIProviderError as exc:
         details = exc.details if isinstance(exc.details, dict) else {}

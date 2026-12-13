@@ -12,7 +12,7 @@ from app.services.ai.base import AIProvider
 TModel = TypeVar("TModel", bound=BaseModel)
 
 DEFAULT_GROQ_ROOT_URL = "https://api.groq.com"
-DEFAULT_STRUCTURED_MAX_TOKENS = 5000
+DEFAULT_STRUCTURED_MAX_TOKENS = 2500
 _STRIPPED_SCHEMA_KEYS = {"default", "title"}
 _GROQ_PLACEHOLDER_MARKERS = (
     "your_gro",
@@ -227,18 +227,31 @@ class GroqAIProvider(AIProvider):
             response = self._call_with_fallback(lambda c: c.chat.completions.create(**kwargs))
         except GroqError as exc:
             status_code = getattr(exc, "status_code", None)
-            if status_code == 413 or "rate_limit_exceeded" in str(exc):
-                message = "Groq token or rate limit reached; please wait a moment and retry."
-            else:
-                message = f"Groq structured request failed: {exc.__class__.__name__}."
-            raise AIProviderError(
-                message,
-                details={
-                    "provider": self.provider_name,
-                    "model": self.model_name,
-                    "status_code": status_code,
-                },
-            ) from exc
+            if status_code == 413 and int(kwargs.get("max_tokens") or 0) > 1200:
+                compact_kwargs = dict(kwargs)
+                compact_kwargs["max_tokens"] = 1200
+                try:
+                    response = self._call_with_fallback(
+                        lambda c: c.chat.completions.create(**compact_kwargs)
+                    )
+                except GroqError as retry_exc:
+                    exc = retry_exc
+                    status_code = getattr(retry_exc, "status_code", None)
+                else:
+                    exc = None  # type: ignore[assignment]
+            if exc is not None:
+                if status_code == 413 or "rate_limit_exceeded" in str(exc):
+                    message = "Groq token or rate limit reached; please wait a moment and retry."
+                else:
+                    message = f"Groq structured request failed: {exc.__class__.__name__}."
+                raise AIProviderError(
+                    message,
+                    details={
+                        "provider": self.provider_name,
+                        "model": self.model_name,
+                        "status_code": status_code,
+                    },
+                ) from exc
 
         raw_content = response.choices[0].message.content if response.choices else None
         if not raw_content or not raw_content.strip():
