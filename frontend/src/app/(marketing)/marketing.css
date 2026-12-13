@@ -1,0 +1,55 @@
+@import url("https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Manrope:wght@200..800&display=swap");
+
+/* Scoped to .clara-site so the existing workspace styles are untouched. */
+.clara-site {
+  --font-display: "Bodoni Moda";
+  --font-body: "Manrope";
+  --ink: #111111;
+  --ivory: #f5f3ed;
+  --white: #ffffff;
+  --graphite: #424242;
+  --stone: #b8b5ac;
+  --orange: #c85b32;
+  --border: #d9d6ce;
+  font-family: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+.clara-site *,
+.clara-site *::before,
+.clara-site *::after {
+  box-sizing: border-box;
+}
+.clara-site .display {
+  font-family: var(--font-display), "Bodoni 72", "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 0.96;
+}
+.clara-site a {
+  color: inherit;
+  text-decoration: none;
+}
+.clara-site :focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+#clara-site:focus,
+#clara-site:focus-visible {
+  outline: none;
+}
+.clara-site ::selection {
+  background: var(--orange);
+  color: var(--ink);
+}
+.clara-site section[id] {
+  scroll-margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clara-site {
+    scroll-behavior: auto;
+  }
+}
