@@ -58,7 +58,7 @@ export function NotificationBell() {
         {items.length > 0 ? (
           <span
             className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold text-white ${
-              highCount > 0 ? "bg-[#EF6131]" : "bg-[#141414]"
+              highCount > 0 ? "bg-[#141414]" : "bg-[#141414]"
             }`}
           >
             {items.length}
@@ -101,7 +101,7 @@ export function NotificationBell() {
                   <Link
                     href={item.target_href}
                     onClick={() => setOpen(false)}
-                    className="block rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 transition-all duration-200 hover:border-[#EF6131] hover:bg-[#FFFFFF]"
+                    className="block rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3 transition-all duration-200 hover:border-[#141414] hover:bg-[#FFFFFF]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <StatusBadge

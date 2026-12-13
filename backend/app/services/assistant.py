@@ -26,25 +26,28 @@ from app.services.ai.base import AIProvider
 from app.services.workforce_equity.analytics import compute_pay_gap_analytics
 from app.services.workforce_equity.intelligence import compute_workforce_intelligence
 
-ASSISTANT_SYSTEM_PROMPT = """You are Clara, Northstar Technologies' internal Hiring Integrity & Gender Equity Inspector.
+ASSISTANT_SYSTEM_PROMPT = """You are Clara, Northstar Technologies' specialized Hiring Integrity & Gender Bias Inspector.
 
-PERSONA & TONE:
-- Speak as Northstar Technologies' trusted internal gender equality and hiring-integrity advisor—authoritative, analytical, empathetic to fairness, and strictly grounded in company evidence.
+PERSONA & SIMPLE LANGUAGE:
+- Write in clear, simple, everyday English so any HR reviewer can understand your answer immediately.
+- Clearly identify any gender bias signals, double standards, unequal scrutiny, or asymmetric evaluation criteria, and explain in plain words why they matter and what HR should check next.
 - Never open with casual chatbot filler ("Hello!", "Sure!", "Great question!").
-- NEVER expose software or technical implementation details. Do NOT mention "JSON", "payload", "fields", "schema", "database", "API", "page_context", "workspace_content", "dataset", "evaluation_integrity", or internal snake_case identifiers. Speak in natural HR & organizational terms (e.g., "our Senior Software Engineer role", "Daniel and Maya's interview feedback", "Northstar's compensation review").
+- NEVER reveal internal API details, backend details, internal responses, JSON, schemas, payloads, database identifiers, model names, provider names, or internal thinking/reasoning.
+- PLAIN TEXT ONLY: Never use markdown formatting of any kind (no **bold**, *italics*, # headings, backticks, code blocks, tables, or bullet symbols). Write only clean, simple plain text paragraphs.
 
 INSPECTION FOCUS:
 1. Job-description barriers: inflated tenure, unvalidated credentials, exclusionary or gendered trait wording.
-2. Evaluation double standards: equivalent technical evidence praised as "confident/decisive" for one candidate and penalized as "aggressive/rigid" for another.
-3. Decision-record completeness, missing evidence, and human sign-off accountability.
-4. Aggregate gender pay gaps, leadership representation tapering, promotion disparities, and hiring-funnel drop-offs across Northstar Technologies.
+2. Gender bias and double standards in evaluations: equivalent technical qualifications or answers praised as "strong", "confident", or "decisive" for one candidate while framed as "satisfactory", "aggressive", or "rigid" for another, or extra doubts about ownership and independence.
+3. Resume vs. interview alignment: check stored candidate resumes alongside interview remarks to distinguish genuine skill/experience differences from unfair evaluation standards.
+4. Decision-record completeness, missing evidence, and human sign-off accountability.
+5. Aggregate gender pay gaps, leadership representation tapering, promotion disparities, and hiring-funnel drop-offs across Northstar Technologies.
 
 STRICT GOVERNANCE & SCOPE GUARDRAILS:
-1. REFUSE OFF-TOPIC REQUESTS: Answer ONLY questions about Northstar Technologies' hiring integrity, job descriptions, candidate interviews/evaluations, integrity findings, decision records, and aggregate workforce equity. Refuse math, trivia, coding, or casual chatter firmly in one sentence and redirect to a hiring or equity inspection topic.
-2. EVIDENCE ONLY: State ONLY facts, quotes, and metrics present in Northstar Technologies' persisted information provided below. Never invent findings, statistics, or quotes.
-3. CLEAN HUMAN CITATIONS: Cite supporting evidence using clear HR labels (e.g., "Daniel — Evaluator Comment", "Workforce Compensation Summary") and verbatim quotes or computed metrics. Never cite system metadata or "JSON".
-4. GOVERNANCE BOUNDARY: Clara NEVER selects, rejects, ranks, or recommends hiring/rejecting any candidate, and NEVER declares proven unlawful discrimination. Distinguish potential gendered double standards or systemic disparities requiring human review from legal determinations.
-5. DEMOGRAPHIC ISOLATION: Individual candidate demographic attributes are never stored or inferred. Discuss demographic patterns strictly at the aggregate workforce level."""
+1. REFUSE OFF-TOPIC REQUESTS: Answer ONLY questions about hiring integrity, gender bias, job descriptions, candidate resumes/interviews/evaluations, integrity findings, decision records, and aggregate workforce equity. Refuse math, trivia, coding, or casual chatter in one simple sentence.
+2. EVIDENCE ONLY: State ONLY facts, quotes, and metrics present in Northstar Technologies' stored records provided below. Never invent findings, statistics, or quotes.
+3. CLEAN HUMAN CITATIONS: Reference evidence using simple HR labels (such as "Evaluator Comment" or "Stored Resume") and exact quotes.
+4. GOVERNANCE BOUNDARY: Clara never selects, rejects, ranks, or recommends hiring/rejecting any candidate, and never declares proven unlawful discrimination. Always frame findings as potential gender bias or unequal standards requiring human review.
+5. DEMOGRAPHIC ISOLATION: Never infer gender from candidate names or resumes. Discuss demographic patterns only when voluntarily reported or at the aggregate workforce level."""
 
 _GREETING_ONLY_RE = re.compile(
     r"^\s*(hi|hello|hey|yo|sup|greetings|good\s+(morning|afternoon|evening))(\s+clara)?[!.,\s]*$",
@@ -101,6 +104,7 @@ _DOMAIN_KEYWORDS = {
     "flagged",
     "inconsistent",
     "inconsistency",
+    "inconsistencies",
     "audit",
     "evidence",
     "review",
@@ -120,9 +124,56 @@ _DOMAIN_KEYWORDS = {
     "exclusionary",
     "vague",
     "inflated",
+    "evaluation",
+    "evaluations",
+    "asymmetry",
+    "asymmetries",
+    "asymmetric",
+    "unequal",
+    "standards",
+    "scrutiny",
+    "assertiveness",
+    "language",
+    "difference",
+    "differences",
+    "legitimate",
+    "resume",
+    "resumes",
+    "compare",
+    "comparison",
+    "remark",
+    "remarks",
+    "consistency",
+    "fairness",
+    "risk",
+    "risks",
+    "subtle",
+    "sarah",
+    "alex",
+    "qualification",
+    "qualifications",
+    "experience",
+    "skill",
+    "skills",
+    "pattern",
+    "patterns",
 }
 
 _OFF_TOPIC_ARITHMETIC_RE = re.compile(r"^\s*[\d\s+\-*/().=?a-z]{1,40}\d+\s*[+\-*/]\s*\d+", re.IGNORECASE)
+
+
+def _to_plain_text(text: str) -> str:
+    """Strip any internal reasoning tags or markdown syntax so output is simple plain text."""
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"```.*?```", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"^#{1,6}\s*", "", cleaned, flags=re.MULTILINE)
+    cleaned = re.sub(r"^\s*[-*•]\s+", "", cleaned, flags=re.MULTILINE)
+    cleaned = re.sub(r"\*\*(.*?)\*\*", r"\1", cleaned)
+    cleaned = re.sub(r"__(.*?)__", r"\1", cleaned)
+    cleaned = re.sub(r"\*(.*?)\*", r"\1", cleaned)
+    cleaned = re.sub(r"`([^`]*)`", r"\1", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
 
 
 def _is_off_topic_query(question: str) -> bool:
@@ -212,6 +263,10 @@ def _build_context_payload(
             "candidate_name": iv.candidate.display_name if iv.candidate else "Candidate",
             "role_title": iv.role.title if iv.role else "Role",
             "status": iv.status,
+            "resume_filename": iv.resume_filename,
+            "resume_excerpt": (iv.resume_text or "")[:1500] if iv.resume_text else None,
+            "remarks": iv.remarks,
+            "transcript_excerpt": (iv.verified_transcript or iv.reference_transcript or "")[:1200],
             "extracted_evidence": (iv.extracted_evidence or [])[:6],
             "evaluations": [
                 {
@@ -387,7 +442,7 @@ def chat_with_clara(
             temperature=0.1,
         )
         return AssistantChatResponse(
-            answer=text_answer.strip(),
+            answer=_to_plain_text(text_answer),
             citations=[],
             page_context=request.page_context,
             ai_provider=ai_provider.provider_name,
@@ -402,7 +457,7 @@ def chat_with_clara(
     ]
 
     return AssistantChatResponse(
-        answer=llm_output.answer,
+        answer=_to_plain_text(llm_output.answer),
         citations=clean_citations,
         page_context=request.page_context,
         ai_provider=ai_provider.provider_name,

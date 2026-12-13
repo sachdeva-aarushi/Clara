@@ -136,7 +136,7 @@ export function FindingResolutionList({
                 key={finding.id}
                 className={`rounded-md border p-4 space-y-3 ${
                   isUnresolved
-                    ? "border-[#EF6131]/40 bg-[#F6F6F6]"
+                    ? "border-[#141414]/40 bg-[#F6F6F6]"
                     : "border-[#E7E7E7] bg-[#FFFFFF]"
                 }`}
               >
@@ -276,7 +276,7 @@ export function FindingResolutionList({
                         onClick={() =>
                           void handleAction(finding.id, "needs_more_evidence")
                         }
-                        className="rounded border border-[#EF6131] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#EF6131] hover:bg-[#EF6131]/10 disabled:opacity-50"
+                        className="rounded border border-[#141414] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#141414] hover:bg-[#141414]/10 disabled:opacity-50"
                       >
                         Needs More Evidence
                       </button>

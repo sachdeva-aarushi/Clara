@@ -230,7 +230,7 @@ export function RoleIntegrityWorkspace() {
         <button
           type="button"
           onClick={() => setShowNewAuditForm((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131]"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414]"
         >
           <PlusIcon className="h-3.5 w-3.5" />
           <span>{showNewAuditForm ? "Close New JD Form" : "Audit New JD"}</span>

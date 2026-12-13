@@ -168,7 +168,7 @@ export function FindingsPanel({
                   </button>
                 </div>
 
-                <blockquote className="mt-3 rounded border-l-2 border-[#EF6131] bg-[#F6F6F6] px-3 py-2 text-sm text-[#141414]">
+                <blockquote className="mt-3 rounded border-l-2 border-[#141414] bg-[#F6F6F6] px-3 py-2 text-sm text-[#141414]">
                   &ldquo;{finding.excerpt}&rdquo;
                 </blockquote>
 
@@ -183,7 +183,7 @@ export function FindingsPanel({
                   </div>
                   {finding.suggested_revision ? (
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[#EF6131]">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[#141414]">
                         Suggested Observable Wording
                       </p>
                       <p className="mt-1 text-sm text-[#141414]">
@@ -282,7 +282,7 @@ export function FindingsPanel({
                         onClick={() =>
                           void submitDecision(finding.id, "needs_more_evidence")
                         }
-                        className="rounded border border-[#EF6131] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#EF6131] hover:bg-[#EF6131]/10 disabled:opacity-50"
+                        className="rounded border border-[#141414] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#141414] hover:bg-[#141414]/10 disabled:opacity-50"
                       >
                         Needs More Evidence
                       </button>

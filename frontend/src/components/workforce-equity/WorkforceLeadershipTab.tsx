@@ -98,7 +98,7 @@ export function WorkforceLeadershipTab({
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Bar dataKey="Women" stackId="tier" fill="#EF6131" maxBarSize={48} />
+                  <Bar dataKey="Women" stackId="tier" fill="#525252" maxBarSize={48} />
                   <Bar dataKey="Men" stackId="tier" fill="#141414" maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
@@ -194,7 +194,7 @@ export function WorkforceLeadershipTab({
                   <Bar
                     dataKey="promotion"
                     name="Promotion Rate %"
-                    fill="#EF6131"
+                    fill="#525252"
                     maxBarSize={40}
                     radius={[4, 4, 0, 0]}
                   />
@@ -237,7 +237,7 @@ export function WorkforceLeadershipTab({
                     <td className="px-3 py-2.5 text-right text-[#141414]">
                       {row.is_suppressed ? "Suppressed" : row.promoted_count}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-medium text-[#EF6131]">
+                    <td className="px-3 py-2.5 text-right font-medium text-[#141414]">
                       {row.is_suppressed || row.promotion_rate_pct === null
                         ? "Suppressed"
                         : `${row.promotion_rate_pct.toFixed(1)}%`}

@@ -219,7 +219,7 @@ export function AddInterviewModal({
       <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] shadow-[0_24px_60px_-16px_rgba(20,20,20,0.3)]">
         <div className="flex items-center justify-between border-b border-[#E7E7E7] bg-[#141414] px-6 py-4 text-[#FFFFFF]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#141414]">
               {isEditing ? "Edit Interview Record" : "Interview Intake"}
             </p>
             <h2
@@ -236,7 +236,7 @@ export function AddInterviewModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close modal"
-            className="rounded-full border border-[#2E2E2E] p-1.5 text-[#E7E7E7] transition-colors hover:border-[#EF6131] hover:text-[#FFFFFF] disabled:opacity-50"
+            className="rounded-full border border-[#2E2E2E] p-1.5 text-[#E7E7E7] transition-colors hover:border-[#141414] hover:text-[#FFFFFF] disabled:opacity-50"
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -246,16 +246,16 @@ export function AddInterviewModal({
           {error ? (
             <div
               role="alert"
-              className="rounded-[14px] border border-[#EF6131]/40 bg-[#EF6131]/5 px-4 py-3 text-xs font-medium text-[#141414]"
+              className="rounded-[14px] border border-[#141414]/40 bg-[#141414]/5 px-4 py-3 text-xs font-medium text-[#141414]"
             >
-              <span className="font-semibold text-[#EF6131]">Error: </span>
+              <span className="font-semibold text-[#141414]">Error: </span>
               {error}
             </div>
           ) : null}
 
           {stageMessage ? (
             <div className="flex items-center gap-2 rounded-[14px] border border-[#141414]/20 bg-[#F6F6F6] px-4 py-3 text-xs font-medium text-[#141414]">
-              <LoaderIcon className="h-4 w-4 animate-spin text-[#EF6131]" />
+              <LoaderIcon className="h-4 w-4 animate-spin text-[#141414]" />
               <span>{stageMessage}</span>
             </div>
           ) : null}
@@ -266,7 +266,7 @@ export function AddInterviewModal({
                 htmlFor="modal-candidate-name"
                 className="block text-xs font-semibold text-[#141414]"
               >
-                Candidate Name <span className="text-[#EF6131]">*</span>
+                Candidate Name <span className="text-[#141414]">*</span>
               </label>
               <input
                 id="modal-candidate-name"
@@ -304,7 +304,7 @@ export function AddInterviewModal({
                 className="block text-xs font-semibold text-[#141414]"
               >
                 Job Position &amp; Approved Rubric{" "}
-                <span className="text-[#EF6131]">*</span>
+                <span className="text-[#141414]">*</span>
               </label>
               <select
                 id="modal-role-id"
@@ -485,7 +485,7 @@ export function AddInterviewModal({
                       type="checkbox"
                       checked={autoTranscribe}
                       onChange={(e) => setAutoTranscribe(e.target.checked)}
-                      className="accent-[#EF6131]"
+                      className="accent-[#141414]"
                     />
                     Auto-transcribe after upload
                   </label>
@@ -523,7 +523,7 @@ export function AddInterviewModal({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-full bg-[#141414] px-5 py-2 text-xs font-semibold text-[#FFFFFF] transition-all hover:-translate-y-0.5 hover:bg-[#EF6131] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-[#141414] px-5 py-2 text-xs font-semibold text-[#FFFFFF] transition-all hover:-translate-y-0.5 hover:bg-[#141414] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <LoaderIcon className="h-3.5 w-3.5 animate-spin" /> : null}
               <span>{isEditing ? "Save Changes" : "Create Interview"}</span>

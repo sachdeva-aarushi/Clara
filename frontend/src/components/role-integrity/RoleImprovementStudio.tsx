@@ -138,7 +138,7 @@ export function RoleImprovementStudio({
     return (
       <pre className="whitespace-pre-wrap font-sans text-xs leading-6 text-[#141414]">
         {text.slice(0, char_start)}
-        <mark className="rounded bg-[#EF6131]/20 px-1 py-0.5 font-semibold text-[#141414] ring-1 ring-[#EF6131]">
+        <mark className="rounded bg-[#141414]/20 px-1 py-0.5 font-semibold text-[#141414] ring-1 ring-[#141414]">
           {text.slice(char_start, char_end)}
         </mark>
         {text.slice(char_end)}
@@ -208,7 +208,7 @@ export function RoleImprovementStudio({
             type="button"
             onClick={() => setShowApproveBox((prev) => !prev)}
             disabled={isApproving || isRegenerating}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131] disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414] disabled:opacity-60"
           >
             <ShieldCheckIcon className="h-3.5 w-3.5" />
             <span>Approve Final Version</span>
@@ -263,7 +263,7 @@ export function RoleImprovementStudio({
                 }).then(() => setShowApproveBox(false))
               }
               disabled={isApproving}
-              className="rounded-full bg-[#EF6131] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#141414] disabled:opacity-60"
+              className="rounded-full bg-[#141414] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#141414] disabled:opacity-60"
             >
               {isApproving ? "Approving..." : "Confirm & Lock Rubric"}
             </button>
@@ -278,7 +278,7 @@ export function RoleImprovementStudio({
             <span className="text-xs font-semibold">
               Original Job Description (Preserved)
             </span>
-            <span className="rounded-full bg-[#EF6131] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+            <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-[10px] font-semibold text-white">
               Source Span Highlighted
             </span>
           </div>
@@ -292,7 +292,7 @@ export function RoleImprovementStudio({
             <span className="text-xs font-semibold text-[#141414]">
               Improved Job Description (Editable)
             </span>
-            <span className="rounded-full border border-[#EF6131]/35 bg-[#EF6131]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#EF6131]">
+            <span className="rounded-full border border-[#141414]/35 bg-[#141414]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#141414]">
               Manual Edits Supported
             </span>
           </div>
@@ -347,7 +347,6 @@ export function RoleImprovementStudio({
               <ul className="space-y-2.5 lg:col-span-5">
                 {role.findings.map((finding) => {
                   const isActive = selectedFinding?.id === finding.id;
-                  const isHigh = finding.severity === "high";
                   return (
                     <li key={finding.id}>
                       <button
@@ -356,32 +355,16 @@ export function RoleImprovementStudio({
                         className={`w-full rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                           isActive
                             ? "border-[#141414] bg-[#FFFFFF] shadow-[0_10px_24px_-8px_rgba(20,20,20,0.14)]"
-                            : isHigh
-                              ? "border-[#EF6131]/40 border-l-4 border-l-[#EF6131] bg-[#FFF5F2] hover:border-[#EF6131]"
-                              : "border-[#E7E7E7] bg-[#F6F6F6] hover:border-[#141414] hover:bg-[#FFFFFF]"
+                            : "border-[#E7E7E7] bg-[#F6F6F6] hover:border-[#141414] hover:bg-[#FFFFFF]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <StatusBadge
-                            variant={
-                              isHigh
-                                ? "critical"
-                                : finding.severity === "medium"
-                                  ? "warning"
-                                  : "neutral"
-                            }
-                            label={finding.severity.toUpperCase()}
-                          />
-                          <StatusBadge
-                            variant={
-                              finding.review_status === "accepted"
-                                ? "black"
-                                : finding.review_status === "dismissed"
-                                  ? "neutral"
-                                  : "orange"
-                            }
-                            label={finding.review_status.replaceAll("_", " ")}
-                          />
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                            {finding.severity}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#7A7A7A] capitalize">
+                            {finding.review_status.replaceAll("_", " ")}
+                          </span>
                         </div>
                         <p className="mt-2 line-clamp-2 text-xs font-semibold text-[#141414]">
                           &ldquo;{finding.excerpt}&rdquo;
@@ -401,15 +384,15 @@ export function RoleImprovementStudio({
                     <span className="text-xs font-semibold tracking-wide uppercase">
                       Clara&apos;s Contextual Fairness &amp; Integrity Explanation
                     </span>
-                    <span className="rounded-full bg-[#EF6131] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-full bg-[#141414] px-2.5 py-0.5 text-[10px] font-semibold text-white">
                       Span chars {selectedFinding.char_start}–{selectedFinding.char_end}
                     </span>
                   </div>
 
                   <div className="space-y-4 p-5 text-xs">
                     {/* 1. Flagged wording */}
-                    <div className="rounded-xl border border-[#EF6131]/35 bg-[#FFF5F2] p-3.5">
-                      <p className="text-[10px] font-semibold tracking-wider text-[#EF6131] uppercase">
+                    <div className="rounded-xl border border-[#141414]/35 bg-[#F6F6F6] p-3.5">
+                      <p className="text-[10px] font-semibold tracking-wider text-[#141414] uppercase">
                         1. Flagged Wording or Requirement
                       </p>
                       <blockquote className="mt-1 font-medium italic text-[#141414]">
@@ -449,8 +432,8 @@ export function RoleImprovementStudio({
 
                     {/* 5. Recommended improvement + 6. Required evidence */}
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="rounded-xl border border-[#EF6131]/30 bg-[#FFFFFF] p-3.5">
-                        <p className="text-[10px] font-semibold tracking-wider text-[#EF6131] uppercase">
+                      <div className="rounded-xl border border-[#141414]/30 bg-[#FFFFFF] p-3.5">
+                        <p className="text-[10px] font-semibold tracking-wider text-[#141414] uppercase">
                           5. Recommended Improvement
                         </p>
                         <p className="mt-1.5 leading-5 font-medium text-[#141414]">
@@ -475,7 +458,7 @@ export function RoleImprovementStudio({
                           void handleFindingAction(selectedFinding, "accepted")
                         }
                         disabled={busyFindingId === selectedFinding.id}
-                        className="rounded-full bg-[#141414] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#EF6131] disabled:opacity-60"
+                        className="rounded-full bg-[#141414] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#141414] disabled:opacity-60"
                       >
                         Accept Suggestion
                       </button>
@@ -553,7 +536,7 @@ export function RoleImprovementStudio({
                     {crit.scoring_anchors.level_3_meets_bar}
                   </p>
                   <p>
-                    <span className="font-semibold text-[#EF6131]">
+                    <span className="font-semibold text-[#141414]">
                       Exceeds Bar (4):
                     </span>{" "}
                     {crit.scoring_anchors.level_4_exceeds_bar}
@@ -576,7 +559,7 @@ export function RoleImprovementStudio({
                     isApproved
                       ? "border-[#141414] bg-[#141414] text-white"
                       : isRegen
-                        ? "border-[#EF6131]/50 bg-[#FFF5F2] text-[#141414]"
+                        ? "border-[#141414]/50 bg-[#F6F6F6] text-[#141414]"
                         : "border-[#E7E7E7] bg-[#F6F6F6] text-[#141414]"
                   }`}
                 >

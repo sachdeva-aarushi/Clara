@@ -130,7 +130,7 @@ export function DecisionRecordView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#EF6131] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#141414]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#141414]"
               >
                 <FileTextIcon className="h-3.5 w-3.5" />
                 <span>Print / Save PDF</span>
@@ -166,7 +166,7 @@ export function DecisionRecordView({
         </div>
 
         <div className="flex items-start gap-2.5 bg-[#F6F6F6] px-6 py-3.5 text-xs text-[#7A7A7A]">
-          <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#EF6131]" />
+          <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#141414]" />
           <p>
             <span className="font-semibold text-[#141414]">
               Human-Only Hiring Authority:
@@ -181,10 +181,10 @@ export function DecisionRecordView({
       {!record.is_complete ? (
         <section
           aria-label="Completeness and Blocking Items"
-          className="rounded-[18px] border border-[#EF6131]/50 border-l-4 border-l-[#EF6131] bg-[#FFF5F2] p-5 shadow-[0_10px_28px_-10px_rgba(239,97,49,0.16)] space-y-3"
+          className="rounded-[18px] border border-[#141414]/50 border-l-4 border-l-[#141414] bg-[#F6F6F6] p-5 shadow-[0_10px_28px_-10px_rgba(239,97,49,0.16)] space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[#EF6131]">
+            <div className="flex items-center gap-2 text-[#141414]">
               <AlertTriangleIcon className="h-4 w-4 shrink-0" />
               <h3 className="text-sm font-semibold">
                 Incomplete Record — Human Approval Blocked Until Resolved
@@ -202,7 +202,7 @@ export function DecisionRecordView({
               {record.missing_evidence.map((item) => (
                 <div
                   key={item.code}
-                  className="rounded-xl border border-[#EF6131]/30 bg-[#FFFFFF] p-3 text-xs"
+                  className="rounded-xl border border-[#141414]/30 bg-[#FFFFFF] p-3 text-xs"
                 >
                   <p className="font-semibold text-[#141414]">
                     Missing ({item.source}): {item.code}
@@ -241,7 +241,7 @@ export function DecisionRecordView({
                   autoSend: true,
                 })
               }
-              className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:border-[#EF6131] hover:bg-[#EF6131]"
+              className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:border-[#141414] hover:bg-[#141414]"
             >
               Ask Clara
             </button>
@@ -288,7 +288,7 @@ export function DecisionRecordView({
                       <span className="truncate pr-2">{s.competency_name}</span>
                       <span
                         className={
-                          s.score <= 2 ? "text-[#EF6131]" : "text-[#141414]"
+                          s.score <= 2 ? "text-[#141414]" : "text-[#141414]"
                         }
                       >
                         {s.score}/4
@@ -297,7 +297,7 @@ export function DecisionRecordView({
                     <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E7E7E7]">
                       <div
                         className={`h-full rounded-full ${
-                          s.score <= 2 ? "bg-[#EF6131]" : "bg-[#141414]"
+                          s.score <= 2 ? "bg-[#141414]" : "bg-[#141414]"
                         }`}
                         style={{ width: `${(s.score / 4) * 100}%` }}
                       />
@@ -355,7 +355,7 @@ export function DecisionRecordView({
                   <p className="text-xs leading-5 text-[#141414]">
                     {item.evidence_summary}
                   </p>
-                  <p className="rounded-xl border-l-2 border-[#EF6131] bg-[#F6F6F6] px-3 py-2 font-mono text-[11px] text-[#7A7A7A]">
+                  <p className="rounded-xl border-l-2 border-[#141414] bg-[#F6F6F6] px-3 py-2 font-mono text-[11px] text-[#7A7A7A]">
                     {item.source_type === "missing"
                       ? "No stored source excerpt available."
                       : `"${item.source_excerpt}" (chars ${item.char_start ?? 0}–${item.char_end ?? 0})`}
@@ -381,7 +381,7 @@ export function DecisionRecordView({
                 <p className="text-[11px] font-semibold tracking-wider text-[#141414] uppercase">
                   Candidate-Facing Explanation Draft
                 </p>
-                <span className="text-[11px] font-medium text-[#EF6131]">
+                <span className="text-[11px] font-medium text-[#141414]">
                   {record.candidate_explanation_unlocked
                     ? "Approved for sharing"
                     : "Requires human approval before sharing"}
@@ -442,7 +442,7 @@ export function DecisionRecordView({
               {snap.evaluator_name ?? "No Evaluator"})
             </p>
             {snap.evaluation_scores.length === 0 ? (
-              <p className="text-xs text-[#EF6131]">
+              <p className="text-xs text-[#141414]">
                 No human-entered evaluation scores stored.
               </p>
             ) : (
@@ -476,7 +476,7 @@ export function DecisionRecordView({
             Verified Transcript Evidence ({snap.extracted_evidence.length})
           </h3>
           {snap.extracted_evidence.length === 0 ? (
-            <p className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#EF6131]">
+            <p className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4 text-xs text-[#141414]">
               No transcript-to-competency evidence extracted yet.
             </p>
           ) : (

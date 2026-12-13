@@ -243,3 +243,27 @@ def delete_interview_endpoint(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     return delete_interview(db, interview_id=interview_id)
+
+
+@router.post(
+    "/{interview_id}/resume",
+    response_model=InterviewDetailResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Upload and store a candidate resume (PDF, DOCX, TXT, MD) on the interview record",
+)
+async def upload_interview_resume_endpoint(
+    interview_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> InterviewDetailResponse:
+    from app.services.evaluation_integrity.analyzer import _load_interview, _serialize_interview
+    from app.services.evaluation_integrity.full_comparison import extract_resume_text_from_bytes
+
+    content = await file.read()
+    extracted = extract_resume_text_from_bytes(file.filename or "resume.txt", content)
+    interview = _load_interview(db, interview_id)
+    interview.resume_filename = extracted.filename
+    interview.resume_text = extracted.text
+    db.commit()
+    db.refresh(interview)
+    return _serialize_interview(interview)

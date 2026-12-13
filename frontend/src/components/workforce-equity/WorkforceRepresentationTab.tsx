@@ -50,8 +50,8 @@ function buildStackedData(rows: DimensionRepresentationRow[]) {
 
 const GROUP_COLORS: Record<string, string> = {
   Men: "#141414",
-  Women: "#EF6131",
-  "Non-binary / Other": "#EF6131",
+  Women: "#141414",
+  "Non-binary / Other": "#141414",
 };
 
 export function WorkforceRepresentationTab({
@@ -256,7 +256,7 @@ export function WorkforceRepresentationTab({
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Bar dataKey="Women" stackId="lvl" fill="#EF6131" maxBarSize={48} />
+                <Bar dataKey="Women" stackId="lvl" fill="#525252" maxBarSize={48} />
                 <Bar dataKey="Men" stackId="lvl" fill="#141414" maxBarSize={48} />
               </BarChart>
             </ResponsiveContainer>

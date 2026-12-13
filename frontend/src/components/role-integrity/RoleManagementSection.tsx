@@ -1,12 +1,12 @@
 "use client";
 
 import { EmptyState, StatusBadge } from "@/components/shared";
-import { ArrowRightIcon, SearchIcon } from "@/components/shared/icons";
+import { SearchIcon } from "@/components/shared/icons";
 import type { RoleManagementItem } from "@/types/api";
 
 interface RoleManagementSectionProps {
   roles: RoleManagementItem[];
-  priorityQueue: RoleManagementItem[];
+  priorityQueue?: RoleManagementItem[];
   selectedRoleId: string | null;
   searchQuery: string;
   statusFilter: string;
@@ -27,7 +27,6 @@ function formatDate(iso: string): string {
 
 export function RoleManagementSection({
   roles,
-  priorityQueue,
   selectedRoleId,
   searchQuery,
   statusFilter,
@@ -49,12 +48,10 @@ export function RoleManagementSection({
   });
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-      {/* Job Description Management Table */}
-      <section
-        aria-labelledby="jd-management-heading"
-        className="rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] xl:col-span-8"
-      >
+    <section
+      aria-labelledby="jd-management-heading"
+      className="w-full rounded-[18px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)]"
+    >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2
@@ -162,30 +159,11 @@ export function RoleManagementSection({
                       <td className="px-3 py-3 text-[#7A7A7A]">
                         {formatDate(role.last_audited_at)}
                       </td>
-                      <td className="px-3 py-3">
-                        <StatusBadge
-                          variant={
-                            role.integrity_status === "High Risk"
-                              ? "critical"
-                              : role.integrity_status === "Needs Review"
-                                ? "warning"
-                                : "ok"
-                          }
-                          label={role.integrity_status}
-                          showDot
-                        />
+                      <td className="px-3 py-3 text-[#141414]">
+                        {role.integrity_status}
                       </td>
-                      <td className="px-3 py-3">
-                        <StatusBadge
-                          variant={
-                            role.priority === "High"
-                              ? "critical"
-                              : role.priority === "Medium"
-                                ? "warning"
-                                : "neutral"
-                          }
-                          label={role.priority}
-                        />
+                      <td className="px-3 py-3 font-medium text-[#141414]">
+                        {role.priority}
                       </td>
                     </tr>
                   );
@@ -194,87 +172,6 @@ export function RoleManagementSection({
             </table>
           </div>
         )}
-      </section>
-
-      {/* Priority Review Queue */}
-      <section
-        aria-labelledby="priority-queue-heading"
-        className="rounded-[18px] border border-[#141414] bg-[#FFFFFF] shadow-[0_12px_30px_-10px_rgba(20,20,20,0.12)] xl:col-span-4 overflow-hidden"
-      >
-        <div className="bg-[#141414] px-5 py-4 text-white">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="priority-queue-heading" className="text-base font-semibold">
-              Priority Review Queue
-            </h2>
-            <span className="rounded-full bg-[#EF6131] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              Clara Queue
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-[#D4D4D4]">
-            Ranked by unresolved findings, severity, audit age, and active hiring urgency
-          </p>
-        </div>
-
-        <div className="p-4">
-          {priorityQueue.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[#7A7A7A]">
-              No roles in queue. Audit a job description to populate review priorities.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {priorityQueue.slice(0, 5).map((item, idx) => (
-                <li
-                  key={item.role_id}
-                  className="rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#EF6131] hover:bg-[#FFFFFF]"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#141414] text-[11px] font-semibold text-white">
-                        {idx + 1}
-                      </span>
-                      <span className="text-xs font-semibold text-[#141414]">
-                        {item.title}
-                      </span>
-                    </div>
-                    <StatusBadge
-                      variant={
-                        item.priority === "High"
-                          ? "critical"
-                          : item.priority === "Medium"
-                            ? "warning"
-                            : "neutral"
-                      }
-                      label={item.priority}
-                    />
-                  </div>
-
-                  <ul className="mt-2 space-y-1 pl-8 text-[11px] text-[#7A7A7A]">
-                    {item.priority_reasons.map((reason) => (
-                      <li key={reason} className="list-disc">
-                        {reason}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-3 flex items-center justify-between pl-8">
-                    <span className="text-[11px] font-medium text-[#7A7A7A]">
-                      {item.open_finding_count} open / {item.finding_count} total
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onSelectRole(item.role_id)}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#EF6131]"
-                    >
-                      <span>Review JD</span>
-                      <ArrowRightIcon className="h-3 w-3" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-    </div>
+    </section>
   );
 }

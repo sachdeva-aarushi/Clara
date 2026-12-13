@@ -199,7 +199,7 @@ export function WorkforceUnifiedDashboard({
       <section aria-label="Key Equity Gap Signals">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#EF6131]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#141414]">
               Priority Disparity Signals
             </p>
             <h2 className="text-lg font-bold tracking-tight text-[#141414]">
@@ -213,14 +213,14 @@ export function WorkforceUnifiedDashboard({
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {/* Compensation Gap Card */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_12px_30px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414]">
+          <article className="flex flex-col justify-between rounded-[20px] border border-[#141414] bg-[#141414] p-5 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5">
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
                     Compensation Gap
                   </p>
-                  <p className="mt-1 text-2xl font-bold text-[#141414]">
+                  <p className="mt-1 text-2xl font-bold text-white">
                     {compFinding?.metric_value ??
                       (payGap.weighted_like_for_like_gaps[0]?.weighted_mean_total_gap_pct !== null &&
                       payGap.weighted_like_for_like_gaps[0]?.weighted_mean_total_gap_pct !== undefined
@@ -229,15 +229,8 @@ export function WorkforceUnifiedDashboard({
                   </p>
                 </div>
                 <StatusBadge
-                  variant={
-                    compFinding?.severity === "high"
-                      ? "orange"
-                      : compFinding
-                        ? "black"
-                        : "neutral"
-                  }
+                  variant="neutral"
                   label={compFinding ? compFinding.severity.toUpperCase() : "MONITORED"}
-                  showDot
                 />
               </div>
 
@@ -253,29 +246,29 @@ export function WorkforceUnifiedDashboard({
                       type="category"
                       dataKey="group"
                       width={60}
-                      tick={{ fontSize: 10, fill: "#141414" }}
+                      tick={{ fontSize: 10, fill: "#D4D4D4" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(value) => formatCurrency(Number(value))}
-                      contentStyle={{ fontSize: 11, borderRadius: 10 }}
+                      contentStyle={{ fontSize: 11, borderRadius: 10, color: "#141414" }}
                     />
-                    <Bar dataKey="Mean" fill="#141414" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="Mean" fill="#FFFFFF" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-[#E7E7E7] pt-3">
-              <span className="text-[11px] text-[#7A7A7A]">
+            <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-3">
+              <span className="text-[11px] text-[#D4D4D4]">
                 {payGap.data_coverage.reported_count} reported employees
               </span>
               {compFinding ? (
                 <button
                   type="button"
                   onClick={() => setSelectedFinding(compFinding)}
-                  className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#EF6131]"
+                  className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#141414] transition-colors hover:bg-[#D4D4D4]"
                 >
                   Explore Finding
                 </button>
@@ -284,32 +277,25 @@ export function WorkforceUnifiedDashboard({
           </article>
 
           {/* Leadership Gap Card */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_12px_30px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414]">
+          <article className="flex flex-col justify-between rounded-[20px] border border-[#141414] bg-[#141414] p-5 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5">
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
                     Leadership Gap
                   </p>
-                  <p className="mt-1 text-2xl font-bold text-[#141414]">
+                  <p className="mt-1 text-2xl font-bold text-white">
                     {leadershipFinding?.metric_value ??
                       `${representation.leadership_summary.leadership_share_of_workforce_pct.toFixed(1)}% Workforce`}
                   </p>
                 </div>
                 <StatusBadge
-                  variant={
-                    leadershipFinding?.severity === "high"
-                      ? "orange"
-                      : leadershipFinding
-                        ? "black"
-                        : "neutral"
-                  }
+                  variant="neutral"
                   label={
                     leadershipFinding
                       ? leadershipFinding.severity.toUpperCase()
                       : "MONITORED"
                   }
-                  showDot
                 />
               </div>
 
@@ -321,36 +307,36 @@ export function WorkforceUnifiedDashboard({
                   >
                     <XAxis
                       dataKey="tier"
-                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      tick={{ fontSize: 10, fill: "#D4D4D4" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       domain={[0, 100]}
-                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      tick={{ fontSize: 10, fill: "#D4D4D4" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(val) => `${Number(val).toFixed(1)}%`}
-                      contentStyle={{ fontSize: 11, borderRadius: 10 }}
+                      contentStyle={{ fontSize: 11, borderRadius: 10, color: "#141414" }}
                     />
-                    <Bar dataKey="Women" fill="#EF6131" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="Men" fill="#141414" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="Women" fill="#FFFFFF" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="Men" fill="#7A7A7A" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-[#E7E7E7] pt-3">
-              <span className="text-[11px] text-[#7A7A7A]">
+            <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-3">
+              <span className="text-[11px] text-[#D4D4D4]">
                 {representation.leadership_summary.reported_leadership_headcount} leadership records
               </span>
               {leadershipFinding ? (
                 <button
                   type="button"
                   onClick={() => setSelectedFinding(leadershipFinding)}
-                  className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#EF6131]"
+                  className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#141414] transition-colors hover:bg-[#D4D4D4]"
                 >
                   Explore Finding
                 </button>
@@ -359,32 +345,25 @@ export function WorkforceUnifiedDashboard({
           </article>
 
           {/* Hiring Gap Card */}
-          <article className="flex flex-col justify-between rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] p-5 shadow-[0_12px_30px_-10px_rgba(20,20,20,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#141414]">
+          <article className="flex flex-col justify-between rounded-[20px] border border-[#141414] bg-[#141414] p-5 text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5">
             <div>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A7A7A]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
                     Hiring Funnel Gap
                   </p>
-                  <p className="mt-1 text-2xl font-bold text-[#141414]">
+                  <p className="mt-1 text-2xl font-bold text-white">
                     {hiringFinding?.metric_value ??
                       `${representation.funnel_coverage.reported_count} Applicants`}
                   </p>
                 </div>
                 <StatusBadge
-                  variant={
-                    hiringFinding?.severity === "high"
-                      ? "orange"
-                      : hiringFinding
-                        ? "black"
-                        : "neutral"
-                  }
+                  variant="neutral"
                   label={
                     hiringFinding
                       ? hiringFinding.severity.toUpperCase()
                       : "MONITORED"
                   }
-                  showDot
                 />
               </div>
 
@@ -396,28 +375,28 @@ export function WorkforceUnifiedDashboard({
                   >
                     <XAxis
                       dataKey="stage"
-                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      tick={{ fontSize: 10, fill: "#D4D4D4" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       domain={[0, 100]}
-                      tick={{ fontSize: 10, fill: "#7A7A7A" }}
+                      tick={{ fontSize: 10, fill: "#D4D4D4" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
                       formatter={(val) => `${Number(val).toFixed(1)}%`}
-                      contentStyle={{ fontSize: 11, borderRadius: 10 }}
+                      contentStyle={{ fontSize: 11, borderRadius: 10, color: "#141414" }}
                     />
                     {funnelGroupKeys.slice(0, 2).map((key, idx) => (
                       <Area
                         key={key}
                         type="monotone"
                         dataKey={key}
-                        stroke={idx === 0 ? "#141414" : "#EF6131"}
-                        fill={idx === 0 ? "#141414" : "#EF6131"}
-                        fillOpacity={0.12}
+                        stroke={idx === 0 ? "#FFFFFF" : "#A3A3A3"}
+                        fill={idx === 0 ? "#FFFFFF" : "#A3A3A3"}
+                        fillOpacity={0.18}
                         strokeWidth={2}
                       />
                     ))}
@@ -426,15 +405,15 @@ export function WorkforceUnifiedDashboard({
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-[#E7E7E7] pt-3">
-              <span className="text-[11px] text-[#7A7A7A]">
+            <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-3">
+              <span className="text-[11px] text-[#D4D4D4]">
                 {representation.funnel_coverage.reported_count} funnel records
               </span>
               {hiringFinding ? (
                 <button
                   type="button"
                   onClick={() => setSelectedFinding(hiringFinding)}
-                  className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#EF6131]"
+                  className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#141414] transition-colors hover:bg-[#D4D4D4]"
                 >
                   Explore Finding
                 </button>
@@ -492,7 +471,7 @@ export function WorkforceUnifiedDashboard({
                   contentStyle={{ fontSize: 12, borderRadius: 12 }}
                 />
                 <Bar dataKey="Mean" fill="#141414" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Median" fill="#EF6131" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Median" fill="#525252" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -523,7 +502,7 @@ export function WorkforceUnifiedDashboard({
                             ? "Suppressed"
                             : formatCurrency(grp.mean_total_compensation)}
                         </td>
-                        <td className="px-3 py-2 font-semibold text-[#EF6131]">
+                        <td className="px-3 py-2 font-semibold text-[#141414]">
                           {grp.is_suppressed
                             ? "Suppressed"
                             : formatPct(grp.mean_total_gap_pct)}
@@ -581,7 +560,7 @@ export function WorkforceUnifiedDashboard({
                       idx === 0
                         ? "#141414"
                         : idx === 1
-                          ? "#EF6131"
+                          ? "#141414"
                           : "#A3A3A3"
                     }
                   />
@@ -615,7 +594,7 @@ export function WorkforceUnifiedDashboard({
                       (n={row.headcount})
                     </span>
                   </span>
-                  <span className="text-[#EF6131]">
+                  <span className="text-[#141414]">
                     Promotion {row.Promotion.toFixed(1)}% · Retention{" "}
                     {row.Retention.toFixed(1)}%
                   </span>
@@ -624,7 +603,7 @@ export function WorkforceUnifiedDashboard({
                   <div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[#E7E7E7]">
                       <div
-                        className="h-full rounded-full bg-[#EF6131]"
+                        className="h-full rounded-full bg-[#141414]"
                         style={{ width: `${Math.min(100, row.Promotion * 3)}%` }}
                       />
                     </div>
@@ -687,14 +666,14 @@ export function WorkforceUnifiedDashboard({
                       idx === 0
                         ? "#141414"
                         : idx === 1
-                          ? "#EF6131"
+                          ? "#141414"
                           : "#7A7A7A"
                     }
                     fill={
                       idx === 0
                         ? "#141414"
                         : idx === 1
-                          ? "#EF6131"
+                          ? "#141414"
                           : "#7A7A7A"
                     }
                     fillOpacity={0.1}
@@ -715,7 +694,7 @@ export function WorkforceUnifiedDashboard({
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-3 lg:max-w-3xl">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-full bg-[#EF6131] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+              <span className="rounded-full bg-[#141414] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
                 Clara Workforce Intelligence
               </span>
               <span className="rounded-full border border-white/20 px-3 py-1 text-[11px] font-medium text-white/90">
@@ -740,9 +719,9 @@ export function WorkforceUnifiedDashboard({
                     key={f.id}
                     type="button"
                     onClick={() => setSelectedFinding(f)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-white transition-colors hover:border-[#EF6131] hover:bg-[#EF6131]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-white transition-colors hover:border-[#141414] hover:bg-[#141414]"
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#EF6131]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#141414]" />
                     <span>
                       {f.title}: {f.metric_value}
                     </span>
@@ -770,7 +749,7 @@ export function WorkforceUnifiedDashboard({
                   autoSend: true,
                 })
               }
-              className="rounded-full bg-[#EF6131] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_10px_24px_-8px_rgba(239,97,49,0.75)] transition-all hover:-translate-y-0.5 hover:bg-white hover:text-[#141414]"
+              className="rounded-full bg-[#141414] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_10px_24px_-8px_rgba(239,97,49,0.75)] transition-all hover:-translate-y-0.5 hover:bg-white hover:text-[#141414]"
             >
               Discuss with Clara
             </button>
@@ -789,7 +768,7 @@ export function WorkforceUnifiedDashboard({
           <div className="max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-[20px] border border-[#E7E7E7] bg-[#FFFFFF] shadow-[0_24px_60px_-16px_rgba(20,20,20,0.3)]">
             <div className="flex items-center justify-between border-b border-[#E7E7E7] bg-[#141414] px-6 py-4 text-white">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#EF6131]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#141414]">
                   {selectedFinding.severity.toUpperCase()} ·{" "}
                   {selectedFinding.category.replace(/_/g, " ")}
                 </p>
@@ -804,7 +783,7 @@ export function WorkforceUnifiedDashboard({
                 type="button"
                 onClick={() => setSelectedFinding(null)}
                 aria-label="Close finding detail"
-                className="rounded-full border border-white/20 p-1.5 text-white hover:border-[#EF6131]"
+                className="rounded-full border border-white/20 p-1.5 text-white hover:border-[#141414]"
               >
                 <XIcon className="h-4 w-4" />
               </button>
@@ -816,7 +795,7 @@ export function WorkforceUnifiedDashboard({
                   <p className="text-[10px] font-semibold uppercase text-[#7A7A7A]">
                     Calculated Metric
                   </p>
-                  <p className="mt-1 text-base font-bold text-[#EF6131]">
+                  <p className="mt-1 text-base font-bold text-[#141414]">
                     {selectedFinding.metric_value}
                   </p>
                 </div>
@@ -846,8 +825,8 @@ export function WorkforceUnifiedDashboard({
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-[#EF6131]/30 bg-[#FFF5F2] p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-[#EF6131]">
+              <div className="rounded-xl border border-[#141414]/30 bg-[#F6F6F6] p-3.5">
+                <p className="text-[11px] font-semibold uppercase text-[#141414]">
                   Recommended HR Investigation
                 </p>
                 <p className="mt-1 leading-5 text-[#141414]">
@@ -873,7 +852,7 @@ export function WorkforceUnifiedDashboard({
                       autoSend: true,
                     });
                   }}
-                  className="rounded-full bg-[#141414] px-4 py-1.5 font-semibold text-white hover:bg-[#EF6131]"
+                  className="rounded-full bg-[#141414] px-4 py-1.5 font-semibold text-white hover:bg-[#141414]"
                 >
                   Ask Clara About This Gap
                 </button>

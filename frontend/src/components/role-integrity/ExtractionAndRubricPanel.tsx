@@ -118,7 +118,7 @@ export function ExtractionAndRubricPanel({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#EF6131]">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#141414]">
                 Preferred Qualifications ({preferredReqs.length})
               </h3>
             </div>
@@ -215,7 +215,7 @@ export function ExtractionAndRubricPanel({
 
         {extractedData.ambiguous_wording.length > 0 ? (
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#EF6131]">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#141414]">
               Ambiguous Wording Detected ({extractedData.ambiguous_wording.length})
             </h3>
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -231,7 +231,7 @@ export function ExtractionAndRubricPanel({
                     </span>
                   </p>
                   <p className="text-[#7A7A7A]">{phrase.reason}</p>
-                  <p className="text-[#EF6131]">
+                  <p className="text-[#141414]">
                     Clarification: {phrase.suggested_clarification}
                   </p>
                 </div>
@@ -309,19 +309,19 @@ export function ExtractionAndRubricPanel({
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded border border-[#E7E7E7] p-2.5 text-xs">
-                  <p className="font-semibold text-[#EF6131]">1 — Below Bar</p>
+                  <p className="font-semibold text-[#141414]">1 — Below Bar</p>
                   <p className="mt-1 text-[#141414]">
                     {criterion.scoring_anchors.level_1_below_bar}
                   </p>
                 </div>
                 <div className="rounded border border-[#E7E7E7] p-2.5 text-xs">
-                  <p className="font-semibold text-[#EF6131]">2 — Developing</p>
+                  <p className="font-semibold text-[#141414]">2 — Developing</p>
                   <p className="mt-1 text-[#141414]">
                     {criterion.scoring_anchors.level_2_developing}
                   </p>
                 </div>
                 <div className="rounded border border-[#E7E7E7] p-2.5 text-xs">
-                  <p className="font-semibold text-[#EF6131]">3 — Meets Bar</p>
+                  <p className="font-semibold text-[#141414]">3 — Meets Bar</p>
                   <p className="mt-1 text-[#141414]">
                     {criterion.scoring_anchors.level_3_meets_bar}
                   </p>

@@ -18,7 +18,7 @@ export function LoadingState({
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-[#E7E7E7] border-t-[#EF6131]"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-[#E7E7E7] border-t-[#141414]"
         />
         <span className="text-sm font-medium text-[#141414]">{label}</span>
       </div>

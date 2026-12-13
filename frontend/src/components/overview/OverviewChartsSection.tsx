@@ -96,7 +96,7 @@ export function OverviewChartsSection({
                   {funnelData.map((entry, idx) => (
                     <Cell
                       key={entry.name}
-                      fill={idx === funnelData.length - 1 ? "#EF6131" : "#141414"}
+                      fill={idx === funnelData.length - 1 ? "#141414" : "#141414"}
                     />
                   ))}
                 </Bar>
@@ -180,7 +180,7 @@ export function OverviewChartsSection({
                           ? "#E7E7E7"
                           : idx % 2 === 0
                             ? "#141414"
-                            : "#EF6131"
+                            : "#141414"
                       }
                     />
                   ))}
@@ -195,7 +195,7 @@ export function OverviewChartsSection({
         </div>
 
         <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#E7E7E7] bg-[#F6F6F6] px-3 py-2 text-[11px] leading-4 text-[#7A7A7A]">
-          <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EF6131]" />
+          <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141414]" />
           <span>{composition.privacy_notice}</span>
         </div>
       </div>

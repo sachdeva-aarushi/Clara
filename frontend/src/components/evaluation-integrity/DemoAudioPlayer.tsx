@@ -75,7 +75,7 @@ export function DemoAudioPlayer({
     <div className="space-y-3 rounded-2xl border border-[#E7E7E7] bg-[#F6F6F6] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#141414]">
-          <Volume2Icon className="h-4 w-4 shrink-0 text-[#EF6131]" />
+          <Volume2Icon className="h-4 w-4 shrink-0 text-[#141414]" />
           <span>Synthetic Recording — {candidateName}</span>
         </div>
         <StatusBadge variant="black" label="Audio Ready" showDot />
@@ -98,7 +98,7 @@ export function DemoAudioPlayer({
         <button
           type="button"
           onClick={togglePlayback}
-          className="rounded-full bg-[#141414] px-3.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#EF6131]"
+          className="rounded-full bg-[#141414] px-3.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#141414]"
         >
           {isPlaying ? "Pause" : "Play"}
         </button>
@@ -106,7 +106,7 @@ export function DemoAudioPlayer({
         <div className="flex-1">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E7E7E7]">
             <div
-              className="h-full rounded-full bg-[#EF6131] transition-all duration-150"
+              className="h-full rounded-full bg-[#141414] transition-all duration-150"
               style={{ width: `${progressPct}%` }}
             />
           </div>

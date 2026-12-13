@@ -22,17 +22,18 @@ import {
   reviewFinding,
   transcribeInterview,
   transcribeInterviewAudio,
-  updateInterviewTranscript,
   uploadInterviewAudio,
 } from "@/lib/api/client";
 import type {
   EvaluationComparisonResponse,
   FindingReviewRequest,
   InterviewDetailResponse,
-  TranscriptUpdateRequest,
 } from "@/types/api";
 import { AddInterviewModal } from "./AddInterviewModal";
-import { CandidateInterviewCard } from "./CandidateInterviewCard";
+import {
+  CandidateInterviewCard,
+  type CandidateResumeData,
+} from "./CandidateInterviewCard";
 import { ComparisonPanel } from "./ComparisonPanel";
 import { EvaluationOverviewCards } from "./EvaluationOverviewCards";
 import { InterviewManagementTable } from "./InterviewManagementTable";
@@ -113,6 +114,20 @@ export function EvaluationIntegrityWorkspace() {
   const [selectedSecondaryId, setSelectedSecondaryId] = useState<string | null>(
     null
   );
+  const [resumesByInterview, setResumesByInterview] = useState<
+    Record<string, CandidateResumeData>
+  >({});
+
+  function handleUploadResume(
+    interviewId: string,
+    resume: CandidateResumeData,
+    updatedInterview?: InterviewDetailResponse
+  ) {
+    setResumesByInterview((prev) => ({ ...prev, [interviewId]: resume }));
+    if (updatedInterview) {
+      replaceInterview(updatedInterview);
+    }
+  }
   const [showArchived, setShowArchived] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingInterview, setEditingInterview] =
@@ -227,15 +242,6 @@ export function EvaluationIntegrityWorkspace() {
     const updated = await transcribeInterview(interviewId, {
       use_reference_fallback: true,
     });
-    replaceInterview(updated);
-    return updated;
-  }
-
-  async function handleSaveTranscript(
-    interviewId: string,
-    payload: TranscriptUpdateRequest
-  ): Promise<InterviewDetailResponse> {
-    const updated = await updateInterviewTranscript(interviewId, payload);
     replaceInterview(updated);
     return updated;
   }
@@ -411,7 +417,7 @@ export function EvaluationIntegrityWorkspace() {
                 setEditingInterview(null);
                 setIsModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#EF6131] px-4 py-2 text-xs font-semibold text-[#FFFFFF] shadow-[0_8px_18px_-8px_rgba(239,97,49,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-semibold text-[#FFFFFF] shadow-[0_8px_18px_-8px_rgba(239,97,49,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414]"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               <span>Add New Interview</span>
@@ -429,7 +435,7 @@ export function EvaluationIntegrityWorkspace() {
               type="button"
               disabled={isLoadingHeroDemo}
               onClick={() => void handleLoadHeroDemo()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EF6131] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-4 py-2 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(20,20,20,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141414] disabled:opacity-50"
             >
               <span>
                 {isLoadingHeroDemo
@@ -554,9 +560,9 @@ export function EvaluationIntegrityWorkspace() {
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   primaryInterview.id
                 )}
+                resumeData={resumesByInterview[primaryInterview.id] ?? null}
+                onUploadResume={handleUploadResume}
                 onTranscribe={handleTranscribe}
-                onSaveTranscript={handleSaveTranscript}
-                onAnalyze={handleAnalyze}
               />
             ) : null}
 
@@ -568,9 +574,9 @@ export function EvaluationIntegrityWorkspace() {
                 highlightedExcerpts={getHighlightedExcerptsForInterview(
                   secondaryInterview.id
                 )}
+                resumeData={resumesByInterview[secondaryInterview.id] ?? null}
+                onUploadResume={handleUploadResume}
                 onTranscribe={handleTranscribe}
-                onSaveTranscript={handleSaveTranscript}
-                onAnalyze={handleAnalyze}
               />
             ) : null}
           </div>
@@ -580,6 +586,8 @@ export function EvaluationIntegrityWorkspace() {
               primaryInterview={primaryInterview}
               secondaryInterview={secondaryInterview}
               comparison={activeComparison}
+              primaryResume={resumesByInterview[primaryInterview.id] ?? null}
+              secondaryResume={resumesByInterview[secondaryInterview.id] ?? null}
               selectedFindingId={selectedFindingId}
               onSelectFinding={setSelectedFindingId}
               onCompare={handleCompareEvaluations}

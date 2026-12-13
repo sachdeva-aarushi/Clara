@@ -407,6 +407,8 @@ export interface InterviewDetailResponse {
   rubric_version: number;
   status: InterviewStatus;
   audio_url: string | null;
+  resume_filename?: string | null;
+  resume_text?: string | null;
   transcription_mode: string;
   interviewer_name: string | null;
   interviewer_designation: string | null;
@@ -1128,4 +1130,87 @@ export interface NotificationListResponse {
   items: NotificationItem[];
   total: number;
   high_count: number;
+}
+
+// ---------------------------------------------------------------------------
+// Full Candidate Resume, Transcript & Remarks Comparison Contracts
+// ---------------------------------------------------------------------------
+
+export interface ResumeExtractResponse {
+  filename: string;
+  text: string;
+  word_count: number;
+  years_experience: number;
+  matched_skills: string[];
+}
+
+export interface FullComparisonRequest {
+  primary_interview_id: string;
+  secondary_interview_id: string;
+  primary_resume_text?: string | null;
+  secondary_resume_text?: string | null;
+  primary_resume_filename?: string | null;
+  secondary_resume_filename?: string | null;
+  primary_remarks?: string | null;
+  secondary_remarks?: string | null;
+  primary_voluntary_demographic?: string | null;
+  secondary_voluntary_demographic?: string | null;
+}
+
+export type AsymmetryCategory =
+  | "language_asymmetry"
+  | "assertiveness_bias"
+  | "unequal_scrutiny"
+  | "evidence_asymmetry"
+  | "evaluation_consistency";
+
+export interface AsymmetryFinding {
+  category: AsymmetryCategory;
+  label: string;
+  status: "flagged" | "review" | "aligned";
+  severity: "high" | "medium" | "low";
+  primary_excerpt: string;
+  secondary_excerpt: string;
+  explanation: string;
+  performance_vs_standard_note: string;
+  recommended_investigation: string;
+}
+
+export interface RubricBreakdownItem {
+  competency: string;
+  primary_score: number;
+  secondary_score: number;
+}
+
+export interface ResumeMetricSummary {
+  filename: string | null;
+  years_experience: number;
+  matched_skills: string[];
+  word_count: number;
+}
+
+export interface ClarasTake {
+  risk_level: "high" | "medium" | "low";
+  headline: string;
+  summary: string;
+  gender_pattern_note: string | null;
+  legitimate_differences_note: string;
+  recommended_action: string;
+  flagged_contrasts: string[];
+}
+
+export interface FullComparisonResponse {
+  primary_interview_id: string;
+  secondary_interview_id: string;
+  primary_name: string;
+  secondary_name: string;
+  role_title: string;
+  rubric_version: number;
+  rubric_breakdown: RubricBreakdownItem[];
+  primary_resume: ResumeMetricSummary;
+  secondary_resume: ResumeMetricSummary;
+  asymmetry_findings: AsymmetryFinding[];
+  claras_take: ClarasTake;
+  demographic_data_provided: boolean;
+  analysis_source: "groq" | "deterministic";
 }

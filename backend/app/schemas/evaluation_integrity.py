@@ -276,6 +276,8 @@ class InterviewDetailResponse(BaseModel):
     rubric_version: int
     status: InterviewStatus
     audio_url: str | None
+    resume_filename: str | None = None
+    resume_text: str | None = None
     interviewer_name: str | None = None
     interviewer_designation: str | None = None
     department: str | None = None

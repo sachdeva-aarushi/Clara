@@ -58,7 +58,7 @@ export function WorkforceOverviewTab({
       sublabel: "Voluntary self-ID",
       value: `${payGap.data_coverage.coverage_pct.toFixed(1)}%`,
       progress: Math.min(100, Math.max(0, payGap.data_coverage.coverage_pct)),
-      barColor: "bg-[#EF6131]",
+      barColor: "bg-[#141414]",
       footer: `${payGap.data_coverage.suppressed_cohort_count} small cohort(s) suppressed`,
       icon: ShieldCheckIcon,
       tab: "representation" as WorkforceSectionTab,
@@ -80,7 +80,7 @@ export function WorkforceOverviewTab({
       ),
       barColor:
         Math.abs(womenWeighted?.weighted_median_total_gap_pct ?? 0) >= 5
-          ? "bg-[#EF6131]"
+          ? "bg-[#141414]"
           : "bg-[#141414]",
       footer: `${womenWeighted?.eligible_cell_count ?? 0} comparable job-level cells`,
       icon: ScaleIcon,
@@ -109,7 +109,7 @@ export function WorkforceOverviewTab({
           ? `${womenProg.promotion_rate_pct.toFixed(1)}%`
           : "Suppressed",
       progress: Math.min(100, (womenProg?.promotion_rate_pct ?? 0) * 3),
-      barColor: "bg-[#EF6131]",
+      barColor: "bg-[#141414]",
       footer:
         womenProg?.retention_rate_pct !== null &&
         womenProg?.retention_rate_pct !== undefined
@@ -123,7 +123,7 @@ export function WorkforceOverviewTab({
       sublabel: `${highCount} high priority`,
       value: `${totalFindings}`,
       progress: totalFindings > 0 ? Math.min(100, totalFindings * 18) : 100,
-      barColor: highCount > 0 ? "bg-[#EF6131]" : "bg-[#EF6131]",
+      barColor: highCount > 0 ? "bg-[#141414]" : "bg-[#141414]",
       footer: "Click to inspect evidence & actions",
       icon: AlertTriangleIcon,
       tab: "findings" as WorkforceSectionTab,
@@ -148,7 +148,7 @@ export function WorkforceOverviewTab({
                   isBlack
                     ? "border-[#141414] bg-[#141414] text-white shadow-[0_14px_32px_-10px_rgba(20,20,20,0.3)]"
                     : isOrange
-                      ? "border-[#EF6131] bg-[#EF6131] text-white shadow-[0_14px_32px_-10px_rgba(239,97,49,0.35)]"
+                      ? "border-[#141414] bg-[#141414] text-white shadow-[0_14px_32px_-10px_rgba(239,97,49,0.35)]"
                       : "border-[#E7E7E7] bg-[#FFFFFF] text-[#141414] shadow-[0_10px_28px_-10px_rgba(20,20,20,0.08)] hover:border-[#141414] hover:shadow-[0_14px_32px_-10px_rgba(20,20,20,0.12)]"
                 }`}
               >
@@ -180,7 +180,7 @@ export function WorkforceOverviewTab({
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
                       isBlack
-                        ? "border-white/15 bg-white/10 text-[#EF6131]"
+                        ? "border-white/15 bg-white/10 text-[#141414]"
                         : isOrange
                           ? "border-white/25 bg-white/15 text-white"
                           : "border-[#E7E7E7] bg-[#F6F6F6] text-[#141414]"
@@ -197,7 +197,7 @@ export function WorkforceOverviewTab({
                   <span
                     className={`inline-flex items-center gap-1 text-[11px] font-medium ${
                       isBlack
-                        ? "text-[#EF6131]"
+                        ? "text-[#141414]"
                         : isOrange
                           ? "text-white"
                           : "text-[#141414] opacity-80 group-hover:opacity-100"
@@ -216,7 +216,7 @@ export function WorkforceOverviewTab({
                   <div
                     className={`h-full rounded-full ${
                       isBlack
-                        ? "bg-[#EF6131]"
+                        ? "bg-[#141414]"
                         : isOrange
                           ? "bg-white"
                           : card.barColor
