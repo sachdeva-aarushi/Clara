@@ -161,7 +161,7 @@ export function ClaraChatWorkspace() {
       />
 
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-4 py-8">
-        <div className="w-full max-w-3xl space-y-6">
+        <div className="w-full max-w-5xl space-y-6">
           {messages.length === 0 ? (
             <div className="space-y-6 text-center">
               <div className="space-y-2.5">
@@ -190,7 +190,7 @@ export function ClaraChatWorkspace() {
               </div>
             </div>
           ) : (
-            <div className="max-h-[56vh] space-y-4 overflow-y-auto rounded-[20px] border border-white/15 bg-[#141414]/90 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto rounded-[20px] border border-white/15 bg-[#141414]/35 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:max-h-[min(68vh,720px)]">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -241,7 +241,7 @@ export function ClaraChatWorkspace() {
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 rounded-2xl border border-white/20 bg-[#141414]/95 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] focus-within:border-white"
+            className="flex items-center gap-2 rounded-2xl border border-white/20 bg-[#141414]/55 p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] focus-within:border-white"
           >
             <input
               type="text"
