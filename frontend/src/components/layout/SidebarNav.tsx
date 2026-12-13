@@ -21,7 +21,7 @@ interface NavItem {
 const NAV_ITEMS: ReadonlyArray<NavItem> = [
   {
     label: "Overview",
-    href: "/",
+    href: "/overview",
     icon: LayoutDashboardIcon,
   },
   {
@@ -47,8 +47,8 @@ const NAV_ITEMS: ReadonlyArray<NavItem> = [
 ];
 
 function isRouteActive(pathname: string, href: string): boolean {
-  if (href === "/") {
-    return pathname === "/";
+  if (href === "/overview") {
+    return pathname === "/overview";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -67,7 +67,7 @@ export function SidebarNav() {
         </div>
         <div className="min-w-0">
           <Link
-            href="/"
+            href="/overview"
             className="block text-lg leading-tight font-semibold tracking-tight text-[#141414]"
           >
             Clara

@@ -32,7 +32,7 @@ export default function RouteError({ error, reset }: RouteErrorProps) {
               <span>Try again</span>
             </button>
             <Link
-              href="/"
+              href="/overview"
               className="inline-flex items-center rounded-full border border-[#E7E7E7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141414] hover:border-[#141414]"
             >
               Return to Overview
