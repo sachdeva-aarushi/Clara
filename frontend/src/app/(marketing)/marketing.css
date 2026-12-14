@@ -29,7 +29,7 @@
   letter-spacing: -0.025em;
   line-height: 0.96;
 }
-.clara-site a {
+:where(.clara-site) a {
   color: inherit;
   text-decoration: none;
 }
