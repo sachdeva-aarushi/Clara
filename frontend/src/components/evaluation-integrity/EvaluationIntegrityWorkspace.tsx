@@ -22,6 +22,7 @@ import {
   transcribeInterview,
   uploadInterviewAudio,
 } from "@/lib/api/client";
+import { usePageActive } from "@/components/layout/KeepAliveRoutes";
 import type {
   EvaluationComparisonResponse,
   FindingReviewRequest,
@@ -87,6 +88,7 @@ function selectCandidatePair(
 }
 
 export function EvaluationIntegrityWorkspace() {
+  const pageActive = usePageActive();
   const [interviews, setInterviews] = useState<InterviewDetailResponse[]>([]);
   const [comparisons, setComparisons] = useState<
     EvaluationComparisonResponse[]
@@ -190,6 +192,7 @@ export function EvaluationIntegrityWorkspace() {
 
   // Real backend polling while any interview is actively transcribing or analyzing
   useEffect(() => {
+    if (!pageActive) return;
     const hasInFlight = interviews.some(
       (iv) =>
         iv.processing_stage === "transcribing" ||
@@ -200,7 +203,7 @@ export function EvaluationIntegrityWorkspace() {
       void fetchWorkspace(false).catch(() => undefined);
     }, 3000);
     return () => clearInterval(timer);
-  }, [interviews, fetchWorkspace]);
+  }, [interviews, fetchWorkspace, pageActive]);
 
   async function refreshWorkspace() {
     setIsLoading(true);
